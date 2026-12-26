@@ -48,6 +48,7 @@ public class Site : WebApplicationFactory<Program>, IAsyncLifetime
         b.UseEnvironment("Development");
         b.UseSetting("ConnectionStrings:Banco", conexao);
         b.UseSetting("Limites:ContaPorMinuto", "100000");
+        b.UseSetting("Site:Pasta", "nao-existe");   // as páginas em Blazor são testadas sem o site novo por cima
         b.UseSetting("Email:Pasta", PastaDeEmails);
         b.UseSetting("Fotos:Pasta", Path.Combine(PastaDeEmails, "fotos"));
     }

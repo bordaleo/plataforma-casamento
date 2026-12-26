@@ -37,6 +37,14 @@ builder.Services.ConfigureApplicationCookie(o =>
     o.LoginPath = "/entrar";
     o.ReturnUrlParameter = "voltar";
     o.ExpireTimeSpan = TimeSpan.FromDays(14);
+    // O painel pede dados por /api: quem não entrou recebe 401, e não a página de login.
+    var paraLogin = o.Events.OnRedirectToLogin;
+    o.Events.OnRedirectToLogin = c =>
+    {
+        if (!c.Request.Path.StartsWithSegments("/api") && !c.HttpContext.Items.ContainsKey("api")) return paraLogin(c);
+        c.Response.StatusCode = StatusCodes.Status401Unauthorized;
+        return Task.CompletedTask;
+    };
     o.Cookie.SecurePolicy = builder.Environment.IsDevelopment() ? CookieSecurePolicy.SameAsRequest : CookieSecurePolicy.Always;
 });
 
@@ -99,7 +107,10 @@ app.Use(async (http, proximo) =>
     h["Referrer-Policy"] = "same-origin";   // links com segredo não vazam para outros sites
     await proximo();
 });
-app.UseStatusCodePagesWithReExecute("/nao-encontrado", createScopeForStatusCodePages: true);
+app.UsarSiteNovo();
+app.UseWhen(http => !http.Request.Path.StartsWithSegments("/api") && !http.Items.ContainsKey("api"),
+    b => b.UseStatusCodePagesWithReExecute("/nao-encontrado", createScopeForStatusCodePages: true));
+app.UseRouting();
 app.UseAuthentication();
 app.UseAuthorization();
 app.UseRateLimiter();
@@ -109,6 +120,7 @@ app.MapStaticAssets();
 app.MapGet("/saude", async (AppDb db) => await db.Database.CanConnectAsync() ? Results.Text("ok") : Results.StatusCode(503));
 app.MapConta();
 app.MapEvento();
+app.MapPainel();
 app.MapDemonstracao();
 app.MapRazorComponents<App>()
     .AddInteractiveWebAssemblyRenderMode()
