@@ -58,7 +58,8 @@
     [Parameter, EditorRequired] public decimal PorMes { get; set; }
     [Parameter, EditorRequired] public DateOnly Hoje { get; set; }
     [Parameter, EditorRequired] public DateOnly Evento { get; set; }
-    [Parameter, EditorRequired] public IReadOnlyList<Pagamento> Compromissos { get; set; } = [];
+    // Vetor de propósito: outros tipos de lista não atravessam do servidor para o navegador.
+    [Parameter, EditorRequired] public Pagamento[] Compromissos { get; set; } = [];
     [Parameter] public decimal? ValorInicial { get; set; }
 
     private string valor = "", entrada = "", vezes = "6", primeira = "", porMes = "";

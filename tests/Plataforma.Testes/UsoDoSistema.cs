@@ -138,7 +138,7 @@ public class UsoDoSistema(Site site)
 
         await Item("Jantar", "1.000", "10", "Vó Lourdes\nTio Zeca");
         var bolo = await Item("Bolo", "300");
-        Assert.Contains("Com mais R$ 100,00, Jantar começa a entrar", (await n.Ver(evento)).Html);
+        Assert.Contains("Com mais R$ 100,00, entra Vó Lourdes.", (await n.Ver(evento)).Html);
         Assert.Contains("entrou na festa: Vó Lourdes.", await Guardar("120"));
         Assert.Contains("Com mais R$ 80,00, entra Tio Zeca.", (await n.Ver(evento)).Html);
 
@@ -164,5 +164,20 @@ public class UsoDoSistema(Site site)
         Assert.Contains("erro=texto", (await n.Enviar(pagina, pagina, new() { ["valor"] = "" })).Destino);
         // Sem conexão constante com o servidor: a página do convidado não carrega o Blazor.
         Assert.DoesNotContain("blazor", (await n.Ver(pagina)).Html);
+    }
+
+    /// <summary>O simulador recebe os dados do servidor. Um tipo que o navegador não conhece deixa a tela parada, sem erro no servidor.</summary>
+    [Fact]
+    public async Task Os_dados_do_simulador_chegam_ao_navegador()
+    {
+        var (n, evento) = await site.Casal();
+        var item = (await n.Enviar(evento + "/orcamento", evento + "/orcamento", new() { ["categoria"] = "Local", ["descricao"] = "Salão", ["previsto"] = "900" })).Destino!.Split('?')[0];
+        await n.Enviar(item, item + "/contrato", new() { ["valor"] = "900", ["parcelas"] = "3", ["primeira"] = "2089-02-10" });
+        var marcador = System.Text.RegularExpressions.Regex.Match(await n.Http.GetStringAsync(evento + "/podemos-fechar"), "\"parameterDefinitions\":\"([^\"]+)\"");
+        Assert.True(marcador.Success);
+        var json = System.Text.Encoding.UTF8.GetString(Convert.FromBase64String(marcador.Groups[1].Value));
+        Assert.Contains("Compromissos", json);
+        Assert.Contains("Plataforma.Nucleo.Pagamento[]", json);
+        Assert.DoesNotContain("Plataforma.Web", json);
     }
 }

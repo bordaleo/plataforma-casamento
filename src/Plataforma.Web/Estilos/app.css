@@ -73,7 +73,7 @@ progress::-webkit-progress-bar { background: transparent; } progress::-webkit-pr
 .palco h1, .palco h2 { font-size: var(--t-titulo); line-height: 1.02; padding-right: clamp(0rem, 6vw, 6rem); } .palco p { font-size: var(--t-guia); line-height: 1.4; } .palco .miudo { font-size: var(--t-nota); color: var(--palco-texto-2); }
 .novidade { padding: var(--e3) var(--e4); background: var(--acao); color: var(--acao-texto); border-radius: var(--canto); font-weight: var(--peso-medio); }
 .festa-proximo { font-weight: var(--peso-medio); } .acoes { display: flex; flex-wrap: wrap; gap: var(--e3); } @media (max-width: 30rem) { .acoes .botao { flex: 1 1 100%; } }
-.mesas { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--e1) var(--e2); } @media (min-width: 40rem) { .mesas { grid-template-columns: repeat(5, minmax(0, 1fr)); } } .mesas.muitas { grid-template-columns: repeat(auto-fill, minmax(4.25rem, 1fr)); }
+.mesas { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--e1) var(--e2); } @media (min-width: 40rem) { .mesas { grid-template-columns: repeat(5, minmax(0, 1fr)); } }
 .tampo { fill: none; stroke: var(--palco-linha); stroke-width: 2; } .tampo.posto { fill: var(--fundo); stroke: none; } .tampo.comecado { fill: var(--palco-comecado); }
 .lugar { fill: none; stroke: var(--palco-linha); stroke-width: 2.5; } .lugar.l1 .cadeira { fill: var(--lugar-1); stroke: var(--lugar-1); } .lugar.l2 .cadeira { fill: var(--lugar-2); stroke: var(--lugar-2); } .lugar.l0 .cadeira { fill: var(--lugar-3); stroke: var(--lugar-3); }
 .lugar.l0 .prato, .lugar.l1 .prato, .lugar.l2 .prato { fill: var(--papel); stroke: var(--palco); } .lugar.seguinte { stroke: var(--palco-texto); stroke-width: 4; stroke-dasharray: 7 5; }
@@ -111,3 +111,4 @@ progress::-webkit-progress-bar { background: transparent; } progress::-webkit-pr
 .pessoa-1, .pessoa-2 { stroke: var(--palco-texto); }
 body:has(input[name="celia"][value="vou"]:checked) .pessoa-1 .cadeira { fill: var(--lugar-2); stroke: var(--lugar-2); }
 body:has(input[name="osvaldo"][value="vou"]:checked) .pessoa-2 .cadeira { fill: var(--lugar-3); stroke: var(--lugar-3); }
+@media (max-width: 30rem) { .simulador .tabela { font-size: .8125rem; } .simulador .tabela :is(th, td) { padding-right: var(--e2); } .simulador .tabela :is(th, td):last-child { padding-right: 0; } }

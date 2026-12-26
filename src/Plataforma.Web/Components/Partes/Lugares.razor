@@ -1,6 +1,6 @@
 @* Mesas de dez vistas de cima. É só desenho: a mesma informação está escrita ao lado. *@
-<div class="mesas @(Mesas > 12 ? "muitas" : null)" aria-hidden="true">
-    @for (var m = 0; m < Mesas; m++)
+<div class="mesas" aria-hidden="true">
+    @for (var m = Inicio; m < Math.Min(Mesas, Inicio + Maximo); m++)
     {
         var primeiro = m * 10;
         var lugares = Math.Min(10, Total - primeiro);
@@ -19,5 +19,8 @@
 @code {
     [Parameter, EditorRequired] public int Total { get; set; }
     [Parameter, EditorRequired] public int Cobertos { get; set; }
+    /// <summary>Em festas grandes, só as mesas em volta da que está enchendo: o botão não pode sumir da tela.</summary>
+    public const int Maximo = 12;
     private int Mesas => (Total + 9) / 10;
+    private int Inicio => Math.Clamp(Cobertos / 10 - 5, 0, Math.Max(0, Mesas - Maximo));
 }

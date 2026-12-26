@@ -13,7 +13,7 @@ public record Situacao(decimal Guardado, decimal Pago, decimal Orcado, decimal C
     /// <summary>A festa que cabe em um certo valor guardado. Conta também o que já foi pago, porque pagou itens dela.</summary>
     public Festa FestaCom(decimal guardado) => SeFosseHoje.Calcular(guardado,
         [.. Itens.Select(i => new ItemDaFesta(i.Id, i.Descricao, i.Atual, i.Contratado is not null, i.Unidades, i.MinimoDeUnidades))]);
-    public IReadOnlyList<Pagamento> Compromissos => [.. Abertas.Select(p => new Pagamento(p.Vencimento, p.Valor))];
+    public Pagamento[] Compromissos => [.. Abertas.Select(p => new Pagamento(p.Vencimento, p.Valor))];
 }
 
 /// <summary>Reúne os números do evento aberto. As contas ficam em Plataforma.Nucleo.</summary>
