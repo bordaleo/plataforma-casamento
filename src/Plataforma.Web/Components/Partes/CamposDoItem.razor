@@ -3,6 +3,12 @@
 <label class="campo">Item <input name="descricao" maxlength="120" value="@Item?.Descricao" placeholder="Buffet" required /></label>
 <label class="campo">Quanto acham que custa <input name="previsto" inputmode="decimal" value="@Dinheiro.Campo(Item?.Previsto)" placeholder="12.000" /></label>
 <label class="campo">Fornecedor <input name="fornecedor" maxlength="120" value="@Item?.Fornecedor" /><small>Opcional.</small></label>
+<details open="@(Item?.Unidades is not null)">
+    <summary>Este item é contado por lugar ou por hora</summary>
+    <label class="campo">Quantos <input type="number" name="unidades" min="1" max="5000" value="@Item?.Unidades" placeholder="90" /><small>Por exemplo, 90 lugares no jantar.</small></label>
+    <label class="campo">Mínimo que o fornecedor aceita <input type="number" name="minimo" min="1" max="5000" value="@(Item?.MinimoDeUnidades > 1 ? Item.MinimoDeUnidades : null)" /></label>
+    <label class="campo">Quem não pode faltar, em ordem <textarea name="nomes" rows="4" maxlength="20000" placeholder="Vó Lourdes&#10;Tio Zeca">@(Item is null ? null : string.Join('\n', Item.Nomes))</textarea><small>Um nome por linha. Cada valor guardado coloca a próxima pessoa à mesa.</small></label>
+</details>
 @code {
     [Parameter] public ItemOrcamento? Item { get; set; }
     private static readonly string[] Sugestoes = ["Comida e bebida", "Local", "Fotos e vídeo", "Roupas", "Música", "Decoração", "Cartório e cerimônia", "Convites", "Lua de mel", "Reserva para imprevistos"];

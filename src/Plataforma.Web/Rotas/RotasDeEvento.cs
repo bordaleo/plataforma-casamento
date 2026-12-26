@@ -13,6 +13,14 @@ public static class RotasDeEvento
 {
     public static string NovoSegredo() => WebEncoders.Base64UrlEncode(RandomNumberGenerator.GetBytes(24));
 
+    private static void LerUnidades(Formulario f, ItemOrcamento i)
+    {
+        i.Unidades = f.InteiroOpcional("unidades", 1, 5000);
+        i.MinimoDeUnidades = f.InteiroOpcional("minimo", 1, 5000) ?? 1;
+        i.Nomes = [.. (f.TextoOpcional("nomes", 20_000) ?? "").Split('\n', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries)
+            .Select(n => n.Length > 80 ? n[..80] : n).Take(i.Unidades ?? 0)];
+    }
+
     public static void MapEvento(this WebApplication app)
     {
         app.MapPost("/eventos", async (IFormCollection campos, HttpContext http, AppDb db) =>
@@ -74,7 +82,7 @@ public static class RotasDeEvento
             if (!f.Ok) return Voltar($"/e/{eventoId}/aportes", "erro", f.Erro!);
             db.Add(a);
             await db.SaveChangesAsync();
-            return Voltar($"/e/{eventoId}/aportes", "aviso", "salvo");
+            return Results.LocalRedirect($"/e/{eventoId}?novo={a.Id}");
         });
 
         g.MapPost("/aportes/{id:guid}/excluir", async (Guid eventoId, Guid id, IFormCollection _, AppDb db) =>
@@ -93,7 +101,9 @@ public static class RotasDeEvento
             {
                 Categoria = f.Texto("categoria", 60), Descricao = f.Texto("descricao", 120),
                 Fornecedor = f.TextoOpcional("fornecedor", 120), Previsto = f.Valor("previsto", aceitaZero: true),
+                Ordem = (await db.Itens.MaxAsync(x => (int?)x.Ordem) ?? 0) + 1,
             };
+            LerUnidades(f, i);
             if (!f.Ok) return Voltar($"/e/{eventoId}/orcamento", "erro", f.Erro!);
             db.Add(i);
             await db.SaveChangesAsync();
@@ -107,6 +117,7 @@ public static class RotasDeEvento
             var f = new Formulario(campos);
             (i.Categoria, i.Descricao, i.Fornecedor, i.Contato, i.Previsto) = (f.Texto("categoria", 60), f.Texto("descricao", 120),
                 f.TextoOpcional("fornecedor", 120), f.TextoOpcional("contato", 120), f.Valor("previsto", aceitaZero: true));
+            LerUnidades(f, i);
             var pagina = $"/e/{eventoId}/orcamento/{id}";
             if (!f.Ok) return Voltar(pagina, "erro", f.Erro!);
             await db.SaveChangesAsync();
@@ -135,6 +146,18 @@ public static class RotasDeEvento
             await db.SaveChangesAsync();
             await t.CommitAsync();
             return Voltar(pagina, "aviso", "salvo");
+        });
+
+        g.MapPost("/orcamento/{id:guid}/mover", async (Guid eventoId, Guid id, IFormCollection campos, AppDb db) =>
+        {
+            var itens = await db.Itens.OrderBy(x => x.Ordem).ThenBy(x => x.Id).ToListAsync();
+            var de = itens.FindIndex(x => x.Id == id);
+            if (de < 0) return Results.NotFound();
+            var para = Math.Clamp(de + (campos["para"] == "cima" ? -1 : 1), 0, itens.Count - 1);
+            (itens[de], itens[para]) = (itens[para], itens[de]);
+            for (var n = 0; n < itens.Count; n++) itens[n].Ordem = n + 1;
+            await db.SaveChangesAsync();
+            return Results.LocalRedirect($"/e/{eventoId}/orcamento#i-{id}");
         });
 
         g.MapPost("/orcamento/{id:guid}/excluir", async (Guid eventoId, Guid id, IFormCollection _, AppDb db) =>

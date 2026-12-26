@@ -1,0 +1,97 @@
+@* "Se fosse hoje": a festa que o dinheiro guardado já cobre. *@
+<section class="festa" aria-labelledby="t-festa">
+    <h2 id="t-festa">Se fosse hoje</h2>
+    @if (S.Itens.Count == 0)
+    {
+        <p>Digam o que não pode faltar na festa. A cada valor guardado, a gente mostra o que já cabe.</p>
+        <p><a class="botao" href="@($"{Base}/orcamento")">Montar a lista</a></p>
+    }
+    else
+    {
+    if (Novidade is not null) { <p class="novidade" role="status">@Novidade</p> }
+    <p class="festa-abre">@Abertura()</p>
+    <ol class="festa-itens">
+        @foreach (var c in festa.Itens)
+        {
+            var item = S.Itens.First(i => i.Id == c.Item.Id);
+            <li class="festa-item @Classe(c.Estado)">
+                <div class="festa-texto">
+                    <a href="@($"{Base}/orcamento/{item.Id}")">@item.Descricao</a>
+                    <span>@Situacao(c)</span>
+                </div>
+                <span class="valor">@(c.Estado == Estado.SemValor ? "Sem valor" : Dinheiro.Reais(item.Atual))</span>
+                @if (item.Unidades is > 1 and <= 400 && c.Estado is not Estado.SemValor)
+                {
+                    <Lugares Total="item.Unidades.Value" Cobertos="c.UnidadesCobertas" />
+                }
+            </li>
+        }
+    </ol>
+    <p class="festa-proximo">@ProximoPasso()</p>
+    <p class="miudo">É uma conta com o dinheiro guardado, não uma reserva com os fornecedores.</p>
+    }
+</section>
+@code {
+    [Parameter, EditorRequired] public Situacao S { get; set; } = default!;
+    [Parameter, EditorRequired] public string Base { get; set; } = "";
+    /// <summary>O valor que acabou de ser guardado, para contar o que ele trouxe para a festa.</summary>
+    [Parameter] public decimal? Acabou { get; set; }
+    private Festa festa = default!;
+    private string? Novidade;
+
+    protected override void OnParametersSet()
+    {
+        festa = S.FestaCom(S.Guardado);
+        Novidade = Acabou is { } valor ? OQueMudou(S.FestaCom(S.Guardado - valor), valor) : null;
+    }
+
+    private static string Classe(Estado e) => e switch { Estado.Coberto => "coberto", Estado.EmParte => "em-parte", _ => "ainda-nao" };
+
+    private string Abertura() => festa switch
+    {
+        { FaltaParaContratos: > 0 } => $"Os contratos assinados vêm primeiro, e ainda faltam {Dinheiro.Reais(festa.FaltaParaContratos)} para cobrir todos.",
+        { Completa: true } => $"Com os {Dinheiro.Reais(S.Guardado)} que vocês guardaram, a festa inteira já cabe.",
+        _ when festa.Itens.Any(i => i.Usado > 0) => $"Com os {Dinheiro.Reais(S.Guardado)} que vocês guardaram, esta festa já cabe:",
+        _ => $"Vocês guardaram {Dinheiro.Reais(S.Guardado)}. A festa começa a aparecer assim que o primeiro item couber.",
+    };
+
+    private static string Situacao(Coberto c) => c.Estado switch
+    {
+        Estado.Coberto => c.Item.Contratado ? "Coberto, contrato assinado" : "Coberto",
+        Estado.EmParte => $"{c.UnidadesCobertas} de {c.Item.Unidades} cobertos",
+        Estado.SemValor => "Coloquem um valor para entrar na conta",
+        _ => c.Item.Contratado ? "Ainda não coberto, contrato assinado" : "Ainda não",
+    };
+
+    private string? NomeDo(Coberto c, int posicao)
+    {
+        var nomes = S.Itens.First(i => i.Id == c.Item.Id).Nomes;
+        return posicao < nomes.Count ? nomes[posicao] : null;
+    }
+
+    private string ProximoPasso()
+    {
+        if (festa.Proximo is not { } p) return festa.Sobra > 0 ? $"Ainda sobram {Dinheiro.Reais(festa.Sobra)}." : "";
+        var falta = Dinheiro.Reais(p.ParaOProximo);
+        if (p.Estado == Estado.EmParte)
+            return NomeDo(p, p.UnidadesCobertas) is { } nome ? $"Com mais {falta}, entra {nome}." : $"Com mais {falta}, entra mais um em {p.Item.Nome}.";
+        return p.Item is { Unidades: > 1, Minimo: > 1 }
+            ? $"Com mais {falta}, {p.Item.Nome} chega ao mínimo de {p.Item.Minimo}."
+            : p.Item.Unidades is > 1 ? $"Com mais {falta}, {p.Item.Nome} começa a entrar." : $"Com mais {falta}, {p.Item.Nome} fica coberto.";
+    }
+
+    private string OQueMudou(Festa antes, decimal valor)
+    {
+        var entrou = new List<string>();
+        foreach (var (a, d) in antes.Itens.Zip(festa.Itens))
+        {
+            var novos = d.UnidadesCobertas - a.UnidadesCobertas;
+            if (novos <= 0) continue;
+            if (d.Item.Unidades is not > 1) { entrou.Add(d.Item.Nome); continue; }
+            var nomes = Enumerable.Range(a.UnidadesCobertas, novos).Select(n => NomeDo(d, n)).OfType<string>().Take(3).ToList();
+            var outros = novos - nomes.Count;
+            entrou.Add(nomes.Count == 0 ? $"{novos} em {d.Item.Nome}" : string.Join(", ", nomes) + (outros > 0 ? $" e mais {outros} em {d.Item.Nome}" : ""));
+        }
+        return entrou.Count > 0 ? $"Guardado. Com esses {Dinheiro.Reais(valor)}, entrou na festa: {string.Join("; ", entrou)}." : $"Guardado: {Dinheiro.Reais(valor)}. {ProximoPasso()}";
+    }
+}

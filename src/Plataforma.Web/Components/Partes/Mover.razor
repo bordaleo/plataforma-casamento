@@ -1,0 +1,10 @@
+<form method="post" action="@($"{Base}/orcamento/{Item.Id}/mover")">
+    <AntiforgeryToken /><input type="hidden" name="para" value="@Para" />
+    <button disabled="@Desligado" aria-label="@($"Mover {Item.Descricao} para {Para}")"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="@(Para == "cima" ? "M3 10l5-5 5 5" : "M3 6l5 5 5-5")" fill="none" stroke="currentColor" stroke-width="2" /></svg></button>
+</form>
+@code {
+    [Parameter, EditorRequired] public string Base { get; set; } = "";
+    [Parameter, EditorRequired] public ItemOrcamento Item { get; set; } = default!;
+    [Parameter, EditorRequired] public string Para { get; set; } = "";
+    [Parameter] public bool Desligado { get; set; }
+}

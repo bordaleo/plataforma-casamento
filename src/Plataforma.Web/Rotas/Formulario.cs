@@ -45,6 +45,9 @@ public class Formulario(IFormCollection campos)
         return n;
     }
 
+    public int? InteiroOpcional(string nome, int minimo, int maximo) =>
+        string.IsNullOrWhiteSpace(campos[nome]) ? null : Inteiro(nome, minimo, maximo, "quantidade");
+
     public T Opcao<T>(string nome) where T : struct, Enum
     {
         // Por nome, nunca por número: "99" passaria em TryParse.

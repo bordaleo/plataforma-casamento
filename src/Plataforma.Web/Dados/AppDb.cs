@@ -64,6 +64,7 @@ public class AppDb(DbContextOptions<AppDb> opcoes) : IdentityUserContext<Usuario
             DoEvento(e);
             e.HasAlternateKey(x => new { x.EventoId, x.Id });
             e.Ignore(x => x.Atual);
+            e.HasIndex(x => new { x.EventoId, x.Ordem });
             e.Property(x => x.Categoria).HasMaxLength(60);
             e.Property(x => x.Descricao).HasMaxLength(120);
             e.Property(x => x.Fornecedor).HasMaxLength(120);

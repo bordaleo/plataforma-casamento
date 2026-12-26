@@ -33,6 +33,7 @@ public static class Avisos
         ["data"] = "Escolha uma data válida.",
         ["texto"] = "Preencha os campos obrigatórios. Pode ser que algum texto esteja longo demais.",
         ["parcelas"] = "Use de 1 a 60 parcelas.",
+        ["quantidade"] = "Use uma quantidade entre 1 e 5.000.",
         ["pago"] = "Este item já tem parcela paga. Desmarque o pagamento antes de mudar o contrato.",
         ["muitas"] = "Muitas tentativas seguidas. Espere um minuto.",
     };

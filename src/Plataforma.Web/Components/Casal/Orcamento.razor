@@ -9,21 +9,34 @@
 }
 else
 {
+    <p>Do mais importante para o menos. É nesta ordem que o dinheiro guardado vai cobrindo a festa.</p>
+    <ol class="orcamento">
+        @foreach (var (i, n) in itens.Select((i, n) => (i, n)))
+        {
+            <li id="i-@i.Id">
+                <div class="mover">
+                    <Mover Base="@Base" Item="i" Para="cima" Desligado="n == 0" />
+                    <Mover Base="@Base" Item="i" Para="baixo" Desligado="n == itens.Count - 1" />
+                </div>
+                <div class="orcamento-nome"><a href="@($"{Base}/orcamento/{i.Id}")">@i.Descricao</a><span>@i.Categoria</span></div>
+                <dl>
+                    <div><dt>Previsto</dt><dd>@Dinheiro.Reais(i.Previsto)</dd></div>
+                    <div><dt>Contratado</dt><dd class="@(i.Contratado > i.Previsto ? "negativo" : null)">@(i.Contratado is { } c ? Dinheiro.Reais(c) : "Em aberto")</dd></div>
+                    <div><dt>Pago</dt><dd>@Dinheiro.Reais(Pago(i))</dd></div>
+                </dl>
+            </li>
+        }
+    </ol>
+    <h2>Por categoria</h2>
     <div class="rolagem">
         <table class="tabela">
-            <caption>Orçamento por categoria</caption>
-            <thead><tr><th scope="col">Item</th><th scope="col">Previsto</th><th scope="col">Contratado</th><th scope="col">Pago</th></tr></thead>
-            @foreach (var g in itens.GroupBy(i => i.Categoria))
+            <thead><tr><th scope="col">Categoria</th><th scope="col">Previsto</th><th scope="col">Contratado</th><th scope="col">Pago</th></tr></thead>
+            <tbody>
+            @foreach (var g in itens.GroupBy(i => i.Categoria).OrderBy(g => g.Key))
             {
-                <tbody>
-                    <tr class="grupo"><th scope="rowgroup">@g.Key</th><td>@Dinheiro.Reais(g.Sum(i => i.Previsto))</td><td>@Dinheiro.Reais(g.Sum(i => i.Contratado ?? 0))</td><td>@Dinheiro.Reais(g.Sum(Pago))</td></tr>
-                    @foreach (var i in g)
-                    {
-                        <tr><th scope="row"><a href="@($"{Base}/orcamento/{i.Id}")">@i.Descricao</a></th><td>@Dinheiro.Reais(i.Previsto)</td>
-                            <td class="@(i.Contratado > i.Previsto ? "negativo" : null)">@(i.Contratado is { } c ? Dinheiro.Reais(c) : "Em aberto")</td><td>@Dinheiro.Reais(Pago(i))</td></tr>
-                    }
-                </tbody>
+                <tr><th scope="row">@g.Key</th><td>@Dinheiro.Reais(g.Sum(i => i.Previsto))</td><td>@Dinheiro.Reais(g.Sum(i => i.Contratado ?? 0))</td><td>@Dinheiro.Reais(g.Sum(Pago))</td></tr>
             }
+            </tbody>
             <tfoot><tr><th scope="row">Total</th><td>@Dinheiro.Reais(itens.Sum(i => i.Previsto))</td><td>@Dinheiro.Reais(itens.Sum(i => i.Contratado ?? 0))</td><td>@Dinheiro.Reais(itens.Sum(Pago))</td></tr></tfoot>
         </table>
     </div>
@@ -41,7 +54,7 @@ else
     private static decimal Pago(ItemOrcamento i) => i.Parcelas.Where(p => p.PagoEm is not null).Sum(p => p.Valor);
     protected override async Task<bool> Carregar(Evento evento)
     {
-        itens = await Db.Itens.AsNoTracking().Include(i => i.Parcelas).OrderBy(i => i.Categoria).ThenBy(i => i.Descricao).ToListAsync();
+        itens = await Db.Itens.AsNoTracking().Include(i => i.Parcelas).OrderBy(i => i.Ordem).ThenBy(i => i.Id).ToListAsync();
         return true;
     }
 }

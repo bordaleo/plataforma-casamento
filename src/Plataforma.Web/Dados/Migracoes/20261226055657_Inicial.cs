@@ -1,4 +1,5 @@
 ﻿using System;
+using System.Collections.Generic;
 using Microsoft.EntityFrameworkCore.Migrations;
 using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 
@@ -166,6 +167,10 @@ namespace Plataforma.Web.Dados.Migracoes
                     Fornecedor = table.Column<string>(type: "character varying(120)", maxLength: 120, nullable: true),
                     Contato = table.Column<string>(type: "character varying(120)", maxLength: 120, nullable: true),
                     Previsto = table.Column<decimal>(type: "numeric(14,2)", precision: 14, scale: 2, nullable: false),
+                    Ordem = table.Column<int>(type: "integer", nullable: false),
+                    Unidades = table.Column<int>(type: "integer", nullable: true),
+                    MinimoDeUnidades = table.Column<int>(type: "integer", nullable: false),
+                    Nomes = table.Column<List<string>>(type: "text[]", nullable: false),
                     Contratado = table.Column<decimal>(type: "numeric(14,2)", precision: 14, scale: 2, nullable: true)
                 },
                 constraints: table =>
@@ -270,6 +275,11 @@ namespace Plataforma.Web.Dados.Migracoes
                 name: "IX_Itens_EventoId",
                 table: "Itens",
                 column: "EventoId");
+
+            migrationBuilder.CreateIndex(
+                name: "IX_Itens_EventoId_Ordem",
+                table: "Itens",
+                columns: new[] { "EventoId", "Ordem" });
 
             migrationBuilder.CreateIndex(
                 name: "IX_Membros_UsuarioId",

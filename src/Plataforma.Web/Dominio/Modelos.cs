@@ -60,6 +60,13 @@ public class ItemOrcamento : IDoEvento
     public string? Fornecedor { get; set; }
     public string? Contato { get; set; }
     public decimal Previsto { get; set; }
+    /// <summary>Lugar na fila de importância: 1 é o que o casal não abre mão.</summary>
+    public int Ordem { get; set; }
+    /// <summary>Quantidade, quando o item cresce aos poucos (90 lugares, 8 horas).</summary>
+    public int? Unidades { get; set; }
+    public int MinimoDeUnidades { get; set; } = 1;
+    /// <summary>Quem ocupa cada lugar, na ordem. Dá nome ao próximo lugar que o dinheiro alcança.</summary>
+    public List<string> Nomes { get; set; } = [];
     /// <summary>Nulo enquanto não houver contrato fechado.</summary>
     public decimal? Contratado { get; set; }
     public List<Parcela> Parcelas { get; set; } = [];

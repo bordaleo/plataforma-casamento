@@ -94,8 +94,8 @@ public class UsoDoSistema(Site site)
     [InlineData("-5", "erro=valor")]
     [InlineData("1.5", "erro=valor")]
     [InlineData("999999999999", "erro=valor")]
-    [InlineData("0,01", "aviso=salvo")]
-    [InlineData("100000000", "aviso=salvo")]
+    [InlineData("0,01", "?novo=")]
+    [InlineData("100000000", "?novo=")]
     public async Task Valores_no_limite(string valor, string esperado)
     {
         var (n, evento) = await site.Casal();
@@ -125,5 +125,27 @@ public class UsoDoSistema(Site site)
         var bruto = await n.Http.GetStringAsync(evento);
         Assert.DoesNotContain("<script>alert", bruto);
         Assert.Contains("&lt;script&gt;alert", bruto);
+    }
+
+    [Fact]
+    public async Task Cada_valor_guardado_coloca_alguem_a_mesa()
+    {
+        var (n, evento) = await site.Casal(meta: "10.000");
+        async Task<string> Item(string nome, string valor, string unidades = "", string nomes = "") => (await n.Enviar(evento + "/orcamento", evento + "/orcamento",
+            new() { ["categoria"] = "Festa", ["descricao"] = nome, ["previsto"] = valor, ["unidades"] = unidades, ["nomes"] = nomes })).Destino!.Split('?')[0];
+        async Task<string> Guardar(string valor) => (await n.Ver((await n.Enviar(evento + "/aportes", evento + "/aportes",
+            new() { ["quem"] = "Lia", ["valor"] = valor, ["data"] = "2026-01-01" })).Destino!)).Html;
+
+        await Item("Jantar", "1.000", "10", "Vó Lourdes\nTio Zeca");
+        var bolo = await Item("Bolo", "300");
+        Assert.Contains("Com mais R$ 100,00, Jantar começa a entrar", (await n.Ver(evento)).Html);
+        Assert.Contains("entrou na festa: Vó Lourdes.", await Guardar("120"));
+        Assert.Contains("Com mais R$ 80,00, entra Tio Zeca.", (await n.Ver(evento)).Html);
+
+        // Mudou a prioridade: o bolo passa na frente e o dinheiro vai para ele.
+        await n.Enviar(bolo, bolo + "/mover", new() { ["para"] = "cima" });
+        Assert.Contains("Com mais R$ 180,00, Bolo fica coberto.", (await n.Ver(evento)).Html);
+        Assert.Contains("entrou na festa: Bolo; Vó Lourdes, Tio Zeca e mais 8 em Jantar.", await Guardar("1.180"));
+        Assert.Contains("a festa inteira já cabe", (await n.Ver(evento)).Html);
     }
 }

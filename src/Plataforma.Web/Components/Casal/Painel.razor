@@ -4,6 +4,7 @@
 @if (Evento is null) { return; }
 <PageTitle>@Evento.Nome</PageTitle>
 <Menu Evento="Evento" />
+<FestaDeHoje S="s" Base="@Base" Acabou="acabou" />
 
 @if (Evento.Meta == 0 || Evento.Data is null)
 {
@@ -75,10 +76,13 @@ else
 @code {
     private Situacao s = default!;
     private DateOnly hoje;
+    private decimal? acabou;
+    [SupplyParameterFromQuery] private Guid? Novo { get; set; }
     protected override async Task<bool> Carregar(Evento evento)
     {
         hoje = Relogio.Hoje;
         s = await Resumo.Calcular(evento);
+        acabou = Novo is { } id ? await Db.Aportes.Where(a => a.Id == id).Select(a => (decimal?)a.Valor).FirstOrDefaultAsync() : null;
         return true;
     }
 

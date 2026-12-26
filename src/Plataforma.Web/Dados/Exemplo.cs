@@ -37,21 +37,23 @@ public static class Exemplo
         for (var i = 0; i < valores.Length; i++)
             db.Add(new Aporte { Quem = i % 2 == 0 ? "Marina" : "Davi", Valor = valores[i], Data = hoje.AddDays(-14 * (valores.Length - i)) });
 
-        void Item(string categoria, string descricao, decimal previsto, decimal? fechado = null, decimal entrada = 0, int vezes = 1, int pagas = 0, string? fornecedor = null)
+        var ordem = 0;
+        void Item(string categoria, string descricao, decimal previsto, decimal? fechado = null, decimal entrada = 0, int vezes = 1, int pagas = 0, string? fornecedor = null, int? unidades = null, string[]? nomes = null)
         {
-            var item = new ItemOrcamento { Categoria = categoria, Descricao = descricao, Previsto = previsto, Contratado = fechado, Fornecedor = fornecedor };
+            var item = new ItemOrcamento { Categoria = categoria, Descricao = descricao, Previsto = previsto, Contratado = fechado, Fornecedor = fornecedor, Ordem = ++ordem, Unidades = unidades, Nomes = [.. nomes ?? []] };
             db.Add(item);
             if (fechado is null) return;
             var n = 0;
             foreach (var p in Contrato.Pagamentos(fechado.Value, entrada, vezes, hoje.AddMonths(-pagas).AddDays(9)))
                 db.Add(new Parcela { ItemId = item.Id, Numero = ++n, Valor = p.Valor, Vencimento = p.Vencimento, PagoEm = n <= pagas ? p.Vencimento : null });
         }
-        Item("Local", "Salão do sítio", 7_000, 6_500, 1_300, 8, 2, "Sítio Boa Hora (fictício)");
-        Item("Comida e bebida", "Jantar para 90 pessoas", 14_400);
-        Item("Fotos e vídeo", "Fotógrafa, 8 horas", 4_000, 4_300, 0, 10, 0, "Ateliê Lume (fictício)");
-        Item("Roupas", "Vestido e terno", 3_200);
+        Item("Cartório e cerimônia", "Cartório e celebrante", 1_600, 1_500, 300, 4, 2, "Juliana Prado, celebrante (fictícia)");
         Item("Música", "DJ e som", 2_200);
-        Item("Cartório e cerimônia", "Cartório e celebrante", 1_500);
+        Item("Comida e bebida", "Jantar", 14_400, unidades: 90, nomes: ["Vó Lourdes", "Seu Antônio", "Dona Cida", "Célia", "Osvaldo", "Bia", "Rafa", "Tio Zeca", "Neide",
+            "Jorge", "Paula", "Téo", "Iara", "Marcos", "Lúcia", "Dudu", "Sônia", "Beto", "Aline", "Caio", "Rita", "Nando", "Vera", "Prima Tati", "Gustavo", "Lia"]);
+        Item("Fotos e vídeo", "Fotógrafa", 4_300);
+        Item("Roupas", "Vestido e terno", 3_200);
+        Item("Local", "Salão do sítio", 6_500);
         await db.SaveChangesAsync();
 
         // A senha fica só no cofre local da máquina, fora do git.

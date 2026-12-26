@@ -1,0 +1,13 @@
+@* Um ponto por lugar. É só desenho: a mesma informação está escrita ao lado. *@
+<svg class="lugares" viewBox="0 0 @(Colunas * 12) @(Linhas * 12)" aria-hidden="true">
+    @for (var n = 0; n < Total; n++)
+    {
+        <circle class="@(n < Cobertos ? "cheio" : "vago")" cx="@(n % Colunas * 12 + 6)" cy="@(n / Colunas * 12 + 6)" r="4" />
+    }
+</svg>
+@code {
+    [Parameter, EditorRequired] public int Total { get; set; }
+    [Parameter, EditorRequired] public int Cobertos { get; set; }
+    private int Colunas => Math.Min(30, Total);
+    private int Linhas => (Total + Colunas - 1) / Colunas;
+}
