@@ -455,6 +455,14 @@ Todas permitem uso comercial.
 - [ ] Termos de uso, privacidade e exclusão de dados
 - [ ] Transformar as letras dos logos em desenho
 
+### Lições do Amorlize sobre fotos e e-mails
+Informadas pelo chat que cuida dele; não conferi por conta própria.
+- **Conta separada, não só pasta separada:** a mesma chave do Cloudinary apaga qualquer pasta. No Brevo, a cota dividida poderia parar os e-mails do Amorlize.
+- Não usar o domínio nem o remetente do Amorlize. Remetente próprio, com SPF, DKIM e DMARC.
+- Foto apagada pode continuar abrindo por um tempo pelo endereço antigo: não prometer exclusão imediata.
+- [ ] Limite de tempo curto nas chamadas ao Cloudinary e ao Brevo
+- [ ] Aviso quando o envio de e-mails falhar
+
 ## Decisões que tomei por você (todas fáceis de desfazer)
 - Nome provisório "Já Cabe" e estilo C.
 - Em "Se fosse hoje", contratos assinados vêm antes da ordem escolhida, e a conta para no primeiro item que não couber.
