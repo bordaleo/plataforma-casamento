@@ -114,3 +114,4 @@ body:has(input[name="osvaldo"][value="vou"]:checked) .pessoa-2 .cadeira { fill: 
 @media (max-width: 30rem) { .simulador .tabela { font-size: .8125rem; } .simulador .tabela :is(th, td) { padding-right: var(--e2); } .simulador .tabela :is(th, td):last-child { padding-right: 0; } }
 .excluir > summary::before { content: none !important; }
 @media (max-width: 59.99rem) { .simulador > .resposta { order: -1; position: sticky; top: 0; z-index: 2; background: var(--fundo); padding-block: var(--e3); border-bottom: 1px solid var(--linha); } }
+.faixa-demo { margin: 0; padding: var(--e2) var(--e3); text-align: center; font-size: .875rem; background: var(--fundo); }
