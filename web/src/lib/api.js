@@ -12,7 +12,7 @@ const erros = {
   valor: 'Confiram o valor. Vale 1500 ou 1.500,50.', data: 'Confiram a data.', texto: 'Preencham os campos obrigatórios.',
   futuro: 'Aqui só entra dinheiro que já chegou. Escolham uma data até hoje.', pago: 'Este contrato já tem parcela paga e não pode ser trocado nem apagado.',
   parcelas: 'Usem de 1 a 60 parcelas.', quantidade: 'Confiram a quantidade.', login: 'E-mail ou senha não conferem.',
-  cadastro: 'Não deu para criar a conta com esses dados. Se você já tem conta, tente entrar.', link: 'Este link não vale mais.', foto: 'Usem uma foto JPG, PNG ou WebP de até 10 MB.',
+  cadastro: 'Não deu para criar a conta com esses dados. Se você já tem conta, tente entrar.', link: 'Este link não vale mais.', foto: 'Usem uma foto JPG, PNG ou WebP de até 5 MB.',
 };
 
 /** Envia um formulário. Devolve para onde o servidor mandou ir ou lança um erro já em português. */

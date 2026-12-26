@@ -9,7 +9,7 @@
 .com-cifra { position: relative; font-weight: 500; font-size: 17px; display: flex; align-items: center; }
 .com-cifra { text-indent: 16px; } .com-cifra input { position: absolute; inset: 0; padding-left: 48px !important; background: none !important; }
 .com-cifra { min-height: 52px; background: #fff; border-radius: 14px; }
-.aviso { padding: 12px 16px; border-radius: 14px; background: var(--hortensia); color: var(--folha); font-weight: 600; font-size: 16px; }
+.aviso { padding: 12px 16px; border-radius: 14px; background: var(--papel); color: var(--noite); font-weight: 600; font-size: 16px; }
 .formulario .miudo { font-size: 15px; }
 .escolher { position: relative; display: inline-flex; align-items: center; cursor: pointer; } .escolher input { position: absolute; inset: 0; opacity: 0; cursor: pointer; font-size: 0; } .escolher:focus-within { outline: 3px solid var(--rubro); outline-offset: 2px; }
 .link { width: 100%; min-height: 48px; padding: 0 14px; border: 1.5px solid #1d132066; border-radius: 14px; background: #fff; font-size: 16px; }
@@ -44,7 +44,7 @@ button.elo { background: none; border: 0; padding: 10px 0; text-decoration: unde
 .quem { margin-top: auto; padding: 0 14px; display: grid; justify-items: start; }
 .quem select { width: 100%; min-height: 44px; border: 1.5px solid #1d132066; border-radius: 12px; background: var(--papel); padding: 0 8px; font-weight: 600; }
 .conteudo { padding: 26px clamp(20px, 2.6vw, 44px) 72px; max-width: 1380px; width: 100%; }
-.faixa { margin-bottom: 18px; padding: 10px 18px; border-radius: 14px; background: var(--hortensia); font-size: 15px; }
+.faixa { margin-bottom: 18px; padding: 10px 18px; border-radius: 14px; background: var(--lilas); font-size: 15px; }
 
 .abre { display: grid; grid-template-columns: minmax(0, 8fr) minmax(0, 4fr); gap: 14px; }
 .retrato { position: relative !important; min-height: min(56svh, 500px); border-radius: 24px; overflow: clip; color: var(--papel); display: flex; align-items: end; isolation: isolate; }
@@ -62,7 +62,7 @@ button.elo { background: none; border: 0; padding: 10px 0; text-decoration: unde
 .rumo p { font-size: 15px; color: #54475a; }
 .rumo strong { display: block; font-size: clamp(28px, 2.5vw, 38px); font-weight: 780; letter-spacing: -.045em; line-height: 1.2; font-variant-numeric: tabular-nums; }
 .rumo-guardado { display: grid; grid-template-columns: 1fr auto; align-items: baseline; } .rumo-guardado > p:first-child { grid-column: 1 / -1; } .rumo-guardado .trilha { grid-column: 1 / -1; grid-row: 3; margin-top: 10px; } .rumo-guardado > p:last-child { grid-row: 2; grid-column: 2; }
-.sistema .trilha { --letra: var(--noite); height: 12px; border-radius: 12px; } .sistema .trilha b { background: var(--folha); transform: scaleX(var(--parte, 0)); transition: transform .6s var(--sai); }
+.sistema .trilha { --letra: var(--noite); height: 12px; border-radius: 12px; } .sistema .trilha b { background: var(--noite); transform: scaleX(var(--parte, 0)); transition: transform .6s var(--sai); }
 
 .colunas { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 4fr); gap: clamp(28px, 4vw, 64px); }
 .colunas.iguais { grid-template-columns: repeat(2, minmax(0, 1fr)); margin-top: 40px; }
@@ -79,11 +79,11 @@ button.elo { background: none; border: 0; padding: 10px 0; text-decoration: unde
 .contas span[data-atrasada] { color: #a5141f; font-weight: 650; }
 .contas b { font-weight: 650; font-variant-numeric: tabular-nums; }
 .contas .abrir { background: none; border: 0; padding: 8px 0; text-align: left; min-height: 60px; }
-.vazio { padding: 26px; border-radius: 18px; background: #f0ebf2; } .data { margin-top: 22px; }
+.vazio { padding: 26px; border-radius: 18px; background: var(--nevoa); } .data { margin-top: 22px; }
 .pagas summary { padding: 16px 0; cursor: pointer; font-weight: 600; }
 .cabeca-da-tela { display: grid; justify-items: start; gap: 16px; padding: 18px 0 34px; } .cabeca-da-tela h1 { font-size: clamp(42px, 5.4vw, 88px); } .cabeca-da-tela p { max-width: 36em; font-size: 18px; }
 .resumo-da-festa { margin-bottom: 18px; font-size: 18px; }
-.meses-do-caixa { background: var(--folha); color: var(--papel); border-radius: 24px; padding: clamp(22px, 2.6vw, 40px); } .meses-do-caixa .barras { height: 260px; margin: 24px 0 18px; }
+.meses-do-caixa { background: var(--noite); color: var(--papel); border-radius: 24px; padding: clamp(22px, 2.6vw, 40px); } .meses-do-caixa .barras { height: 260px; margin: 24px 0 18px; }
 
 .recado { position: fixed; z-index: 60; inset: auto 20px 28px; margin: auto; width: fit-content; padding: 14px 24px; border-radius: 26px; background: var(--noite); color: var(--papel); font-weight: 600; opacity: 0; transform: translateY(16px); transition: opacity .2s, transform .3s var(--sai); pointer-events: none; } .recado[data-visivel] { opacity: 1; transform: none; }
 .primeiro { min-height: 100svh; display: grid; align-content: center; gap: 28px; max-width: 620px; margin: auto; padding: 40px 20px; } .primeiro h1 { font-size: clamp(44px, 7vw, 84px); }
@@ -96,7 +96,7 @@ button.elo { background: none; border: 0; padding: 10px 0; text-decoration: unde
 .fechar-janela { flex: none; width: 44px; height: 44px; border-radius: 50%; border: 0; background: #ece5ee; display: grid; place-items: center; } .fechar-janela svg { width: 20px; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
 .contrato-do-item { border-top: 1px solid var(--linha); padding-top: 22px; display: grid; gap: 14px; justify-items: start; } .contrato-do-item > ul, .contrato-do-item > details { width: 100%; } .contrato-do-item summary { cursor: pointer; font-weight: 650; padding: 10px 0 16px; }
 .apagar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; } .apagar p { width: 100%; }
-.janela .fechar { padding: 0; background: none; color: inherit; } .janela .fechar .contrato { background: #f0ebf2; } .janela .fechar .veredito { color: var(--papel); }
+.janela .fechar { padding: 0; background: none; color: inherit; } .janela .fechar .contrato { background: var(--nevoa); } .janela .fechar .veredito { color: var(--papel); }
 
 @media (max-width: 860px) {
   .entrada { grid-template-columns: 1fr; grid-template-rows: 30svh auto; } .entrada-lado { padding-top: 20px; } .entrada-meio { margin: 0; padding: 22px 0; width: 100%; }
