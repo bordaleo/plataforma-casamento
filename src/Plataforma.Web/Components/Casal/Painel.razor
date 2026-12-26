@@ -9,9 +9,9 @@
 @if (Evento.Meta == 0 || Evento.Data is null)
 {
     <section class="vazio">
-        <h2>Faltam duas respostas</h2>
+        <h2>Quanto guardar por mês?</h2>
         <p>Com a data e o valor que querem juntar, a gente calcula quanto guardar por mês.</p>
-        <a class="botao" href="@($"{Base}/ajustes")">Completar</a>
+        <a class="botao secundario" href="@($"{Base}/ajustes")">Completar</a>
     </section>
 }
 else
@@ -40,12 +40,18 @@ else
     </section>
 }
 
+@if (s.Itens.Count > 0 || s.Guardado > 0)
+{
+<div>
 <dl class="numeros">
-    <div><dt>Disponível agora</dt><dd class="@(s.Caixa < 0 ? "negativo" : null)">@Dinheiro.Reais(s.Caixa)</dd></div>
+    <div><dt>Guardado menos o já pago</dt><dd class="@(s.Caixa < 0 ? "negativo" : null)">@Dinheiro.Reais(s.Caixa)</dd></div>
     <div><dt>Já pago</dt><dd>@Dinheiro.Reais(s.Pago)</dd></div>
-    <div><dt>Em contratos</dt><dd>@Dinheiro.Reais(s.Contratado)</dd></div>
-    <div><dt>Orçamento total</dt><dd>@Dinheiro.Reais(s.Orcado)</dd></div>
+    <div><dt>Contratos fechados</dt><dd>@Dinheiro.Reais(s.Contratado)</dd></div>
+    <div><dt>Custo da festa hoje</dt><dd>@Dinheiro.Reais(s.Orcado)</dd></div>
 </dl>
+<p class="miudo">O custo usa o valor do contrato quando ele existe, e o previsto nos outros itens.</p>
+</div>
+}
 
 @if (Evento.Meta > 0 && s.Orcado > Evento.Meta)
 {

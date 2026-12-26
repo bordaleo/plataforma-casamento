@@ -32,8 +32,8 @@
         }
         @if (item.Parcelas.All(p => p.PagoEm is null))
         {
-            <details open="@(item.Contratado is null)">
-                <summary>@(item.Contratado is null ? "Registrar contrato fechado" : "Mudar o contrato")</summary>
+            <details>
+                <summary>@(item.Contratado is null ? "Já assinamos: registrar contrato" : "Mudar o contrato")</summary>
                 <form class="formulario" method="post" action="@($"{Base}/orcamento/{ItemId}/contrato")">
                     <AntiforgeryToken />
                     <label class="campo">Valor total <input name="valor" inputmode="decimal" value="@Dinheiro.Campo(item.Contratado ?? item.Previsto)" required /></label>

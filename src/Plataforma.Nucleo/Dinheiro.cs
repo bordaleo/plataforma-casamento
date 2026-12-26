@@ -37,7 +37,7 @@ public static partial class Dinheiro
         (valor < 0 ? "-R$ " : "R$ ") + Math.Abs(valor).ToString("N2", Formato);
 
     /// <summary>Para preencher um campo de volta. Zero vira vazio.</summary>
-    public static string Campo(decimal? valor) => valor is null or 0 ? "" : valor.Value.ToString("0.00", Formato);
+    public static string Campo(decimal? valor) => valor is null or 0 ? "" : valor.Value.ToString("N2", Formato);
 }
 
 public static class Datas

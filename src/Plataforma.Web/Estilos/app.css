@@ -47,7 +47,7 @@ button:disabled { opacity: .35; cursor: not-allowed; }
 .campo { display: grid; gap: var(--e1); width: 100%; font-weight: var(--peso-medio); } .campo small { font-weight: var(--peso-texto); }
 .campo input, .campo select, .campo textarea { width: 100%; min-height: var(--toque); padding: var(--e2) var(--e3); background: var(--papel); border: var(--traco) solid var(--contorno); border-radius: var(--canto); font-weight: var(--peso-texto); color: var(--texto); }
 .campo input[type="file"] { padding: var(--e2); } .campo input[type="file"]::file-selector-button { margin-right: var(--e3); padding: var(--e1) var(--e3); background: var(--fundo-2); border-radius: var(--canto); }
-.campo ::placeholder { color: var(--texto-2); opacity: .75; } .campo input:hover, .campo select:hover, .campo textarea:hover { border-color: var(--texto); }
+.campo ::placeholder { color: var(--texto-2); opacity: 1; } .campo input:hover, .campo select:hover, .campo textarea:hover { border-color: var(--texto); }
 .campo input:user-invalid, .campo [aria-invalid="true"] { border-color: var(--erro); }
 summary { display: inline-flex; align-items: center; gap: var(--e2); min-height: 2.75rem; cursor: pointer; text-decoration: underline; text-underline-offset: .2em; }
 summary::before { content: "+"; font-weight: var(--peso-forte); } details[open] > summary::before { content: "\2212"; } details[open] > summary ~ * { margin-top: var(--e3); } .formulario details { width: 100%; }
@@ -112,3 +112,5 @@ progress::-webkit-progress-bar { background: transparent; } progress::-webkit-pr
 body:has(input[name="celia"][value="vou"]:checked) .pessoa-1 .cadeira { fill: var(--lugar-2); stroke: var(--lugar-2); }
 body:has(input[name="osvaldo"][value="vou"]:checked) .pessoa-2 .cadeira { fill: var(--lugar-3); stroke: var(--lugar-3); }
 @media (max-width: 30rem) { .simulador .tabela { font-size: .8125rem; } .simulador .tabela :is(th, td) { padding-right: var(--e2); } .simulador .tabela :is(th, td):last-child { padding-right: 0; } }
+.excluir > summary::before { content: none !important; }
+@media (max-width: 59.99rem) { .simulador > .resposta { order: -1; position: sticky; top: 0; z-index: 2; background: var(--fundo); padding-block: var(--e3); border-bottom: 1px solid var(--linha); } }

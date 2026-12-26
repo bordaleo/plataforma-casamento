@@ -5,7 +5,8 @@
 <Menu Evento="Evento" />
 <div class="duas-colunas">
     <section>
-        <h2>Registrar dinheiro guardado</h2>
+        <h2>Anotar dinheiro guardado</h2>
+        <p>O dinheiro continua na conta de vocês. Aqui vocês só anotam quanto guardaram.</p>
         <form class="formulario" method="post" action="@($"{Base}/aportes")">
             <AntiforgeryToken />
             <label class="campo">Valor <input name="valor" inputmode="decimal" placeholder="500" required /></label>
@@ -13,7 +14,7 @@
             <datalist id="pessoas">@foreach (var m in Evento.Membros) { <option value="@m.Usuario!.Nome"></option> }</datalist>
             <label class="campo">Quando <input type="date" name="data" value="@Relogio.Hoje.ToString("yyyy-MM-dd")" required /></label>
             <label class="campo">Observação <input name="nota" maxlength="200" /><small>Opcional.</small></label>
-            <button class="botao">Guardar</button>
+            <button class="botao">Anotar</button>
         </form>
     </section>
     <section>
@@ -25,7 +26,7 @@
                 <li class="linha">
                     <div><strong>@a.Quem</strong> <span>@Datas.Curta(a.Data)@(a.Nota is null ? null : $" · {a.Nota}")</span></div>
                     <span class="valor">@Dinheiro.Reais(a.Valor)</span>
-                    <Excluir Acao="@($"{Base}/aportes/{a.Id}/excluir")" />
+                    <Excluir Acao="@($"{Base}/aportes/{a.Id}/excluir")" Pergunta="@($"Tirar {Dinheiro.Reais(a.Valor)} do total guardado? Não dá para desfazer.")" />
                 </li>
             }
         </ul>

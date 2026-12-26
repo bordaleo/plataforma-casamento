@@ -18,10 +18,11 @@ Posicionamento: ajudar o casal a **pagar o casamento sem se endividar**, com sit
 | Telas | Blazor, com páginas prontas no servidor e interatividade só onde precisa; Tailwind; PWA |
 | Banco | **PostgreSQL**, com Entity Framework Core |
 | Hospedagem | **Render, por enquanto (só plano pago)**, via Docker, região Virginia (não há região no Brasil) |
-| Fotos | Armazenamento externo, proposta: Cloudflare R2. O disco do Render é apagado a cada publicação |
-| E-mails | Proposta: Resend |
+| Fotos | **Cloudinary** (atualização da noite; antes a proposta era Cloudflare R2). O disco do Render é apagado a cada publicação |
+| E-mails | **Brevo** (atualização da noite; antes a proposta era Resend) |
 | Testes | xUnit, com foco em dinheiro e separação entre casais |
-| Início do código | Madrugada, assim que o usuário enviar o script |
+| Início do código | Madrugada, assim que o usuário enviar o script. Atualização da noite: feito, veja "Resultado da noite" no fim |
+| Domínio | Fica para depois, por decisão do usuário |
 
 ### Cuidados desde o início, pensando em vender
 - Todo registro pertence a um "casamento", e um casal nunca acessa dados de outro.
@@ -35,11 +36,11 @@ Posicionamento: ajudar o casal a **pagar o casamento sem se endividar**, com sit
 ## Funcionalidades
 
 ### 1. Painel financeiro (privado)
-- [ ] Login do casal
-- [ ] Meta total, data do casamento e contagem regressiva
-- [ ] Aportes: quem guardou, quanto e quando
-- [ ] Progresso e quanto falta guardar por mês
-- [ ] Orçamento por categoria: previsto x contratado x pago
+- [x] Login do casal
+- [ ] Meta total, data do casamento e contagem regressiva (atualização da noite: meta e data prontas; falta a contagem regressiva)
+- [x] Aportes: quem guardou, quanto e quando
+- [x] Progresso e quanto falta guardar por mês
+- [x] Orçamento por categoria: previsto x contratado x pago
 - [ ] Fornecedores, contratos e contatos
 - [ ] Calendário de parcelas e vencimentos
 - [ ] Simulador: guardar mais, adiar a data, mudar o número de convidados
@@ -74,7 +75,7 @@ Posicionamento: ajudar o casal a **pagar o casamento sem se endividar**, com sit
 - [ ] Pendentes geram projeção de custo mínimo e máximo
 
 ### 6. Ideias novas
-- [ ] "Podemos fechar?": antes de assinar um contrato, mostra o efeito no caixa mês a mês
+- [x] "Podemos fechar?": antes de assinar um contrato, mostra o efeito no caixa mês a mês
 - [ ] Comparador de orçamentos de fornecedores, lado a lado
 - [ ] Leitura de contratos por IA: extrai parcelas, multas e prazos para o casal conferir
 - [ ] Presentes ligados a contas reais: "ajude a pagar o fotógrafo", com barra de progresso
@@ -209,7 +210,7 @@ Tabela anterior, com Vercel e Supabase, mantida para comparação:
 |---|---|---|
 | Desenvolvimento no computador | Só o domínio, cerca de R$ 40 por ano | ~R$ 3 |
 | Lançamento | Vercel Pro US$ 20 + Supabase Pro US$ 25 | ~R$ 270 |
-| 100 casais ativos | + Resend Pro US$ 20 | ~R$ 390 |
+| 100 casais ativos | + Resend Pro US$ 20 (agora Brevo, valor a conferir) | ~R$ 390 |
 | 500 casais ativos | ~US$ 110 (estimativa) | ~R$ 660 |
 | 1.000 casais ativos | ~US$ 200 (estimativa) | ~R$ 1.200 |
 
@@ -324,9 +325,212 @@ Informado pelo chat da refatoração em 26/12/2026; preferências a confirmar co
 - Sem custo extra por enquanto. Preços, promessas, reembolso, exclusão de dados e publicação são decisão dele.
 
 ## Perguntas em aberto
+- Atualização da noite: o código usa visual próprio e nome provisório; veja as decisões no fim.
 - Visual próprio ou parecido com o do Amorlize (roxo em fundo escuro)?
 - Alguma ligação de marca ou conta com o Amorlize?
 - Confirmar no painel do Mercado Pago: prazo configurado, taxa de cada meio, parcelamento e contestação
 - Experiência atual com programação?
 - Nome da plataforma?
 - Quais casais conhecidos poderiam participar do piloto?
+
+---
+
+# Resultado da noite de 26/12/2026
+
+Nada acima foi apagado. O que mudou está marcado com "Atualização da noite".
+
+## Decisões que esperam você, em ordem
+1. **Visual:** ficar com o C (Mesa posta), ou trocar para A ou B?
+2. **Nome:** "Já Cabe" ou outro da lista? Antes de comprar o domínio, alguém precisa consultar o INPI.
+3. **Ideias principais:** aprovar as 3 e a ordem para construir as próximas.
+4. **Dinheiro do presente:** cair direto na conta do casal ou passar pela plataforma? Precisa de um advogado.
+5. **Chaves próprias:** criar contas ou chaves só deste projeto no Cloudinary e no Brevo.
+6. **Publicação:** plano pago do Render e domínio, quando quiser mostrar a alguém.
+
+## As 3 ideias principais
+| | 1. Se fosse hoje | 2. Presente com mês marcado | 3. Esta foto foi você |
+|---|---|---|---|
+| O que é | A tela mostra a festa que já cabe no dinheiro guardado, na ordem que o casal escolheu, até o nome de quem ganhou lugar | O convidado escolhe quanto dar e em que mês. No dia, recebe um lembrete com o Pix pronto | O presente fica ligado a uma parte da festa. Depois, o convidado recebe a foto do que ajudou a pagar |
+| Quem usa | Casal | Convidado | Convidado e casal |
+| Por que é diferente | Troca "faltam R$ 22 mil" por "a vó já tem lugar" | O presente chega antes das parcelas, não só depois da festa | O agradecimento vai para o grupo da família e leva a marca junto |
+| Quem faz parecido | Não encontramos em 4 buscas. Vizinhos: [Visu](https://visu.network/br/ferramentas/orcamento-de-casamento/), [WedBudget](https://apps.apple.com/app/id6717596572) | Existem partes separadas: [parcelar no cartão](https://intercom.help/festeggiare/pt-BR/articles/8754512-convidados-metodos-de-pagamento-disponiveis), Pix agendado do banco | Existe na lua de mel: [Wanderable](https://techcrunch.com/2013/04/16/honeymoon-registry-wanderable-comes-to-iphone-lets-couples-edit-registries-send-out-thank-yous-on-the-go) |
+| Como ajuda a vender | É a tela que se mostra a um amigo | Dá motivo para abrir a lista meses antes | O convidado divulga sem ninguém pedir |
+| Dificuldade | Média, **já construída** | Média | Média |
+| Risco | Prometer demais. Usar "cabe", nunca "garantido" | Intenção não é dívida nem dinheiro recebido; imposto de doação varia por estado | Imagem de outras pessoas e de crianças |
+
+## As outras 7
+| Ideia | O que é e quem usa | Por que é diferente, e quem faz parecido | Como ajuda a vender | Dificuldade e risco |
+|---|---|---|---|---|
+| A data que o nosso bolso escolheu | O casal informa renda e dívidas e recebe 3 datas em que casa sem dever | Inverte a pergunta. Parecido: [Depobudget](https://depobudget.com/can-i) | Ferramenta grátis antes do cadastro | Média. Renda é dado pessoal; é estimativa, não consultoria |
+| Desistir sem culpa até sexta | O convidado reconfirma antes do prazo do buffet, com "vou" e "não vou" iguais | Liga a pergunta ao contrato. Parecido: [Partiful](https://help.partiful.com/hc/en-us/articles/26503173407899) | Economia que dá para medir | Média. A data precisa estar certa no contrato |
+| Parcela de mentira | O casal ensaia a parcela por 30 a 60 dias antes de assinar | Método conhecido em [finanças pessoais](https://www.ynab.com/blog/a-sneaky-powerful-way-to-determine-if-you-can-afford-that-new-car), não achado para casamento | Combina com a promessa "sem dívida" | Baixa. Pode perder o preço ou a data do fornecedor |
+| Proposta que cabe no mês | O fornecedor manda a proposta por link; o casal move as parcelas | O casal negocia sem contar o salário. Parecido: [HoneyBook](https://help.honeybook.com/en/articles/9247019) | O fornecedor traz o casal | Alta. O aceite tem peso de contrato |
+| Posso levar mais um? | Pedido de convidado extra entra em fila, com o custo só para o casal | Um terceiro diz o "não". Parecido: [Festeggiare](https://intercom.help/festeggiare/pt-BR/articles/8754520-acompanhantes-convidado-confirmou-com-o-nome-errado) | Resolve uma briga comum | Média. Usa dados de quem não autorizou |
+| Teto secreto dos padrinhos | Cada padrinho diz em segredo quanto pode gastar; o casal só vê se cabe para todos | Parecido: [Ring Leader](https://apps.apple.com/app/id6477778611) | Apresenta a marca a quem casa depois | Média. Grupo pequeno quebra o segredo |
+| Por que você | Uma frase do casal sobre cada pessoa abre o convite dela | A mesma frase ajuda a decidir a lista. Parecido: [Sorry Not Invited](https://sorrynotinvited.onrender.com/for-planners) | Convite que se mostra | Média. Não exigir 150 frases |
+
+## O que noivos e convidados reclamam
+As páginas foram lidas por ferramenta que resume. Conferir o número na página antes de usar em propaganda.
+- 72,4% passam do orçamento e 47% têm ajuda da família: [Serasa, 2024](https://www.serasa.com.br/imprensa/serasa-oferece-orientacoes-financeira-antes-do-sim/)
+- 65% passam do orçamento e 37% contam com presentes para pagar: [Casamentos.com.br](https://www.casamentos.com.br/artigos/como-sobreviver-organizacao-casamento-tradicoes-curiosidades-informe-setor-nupcial-brasil--c11071)
+- Pagou buffet para 180 e foram 141: [relato de uma noiva](https://www.casamentos.com.br/cronicas-casamento/marcio-angelica--rw77578)
+- Dinheiro dos presentes preso em site que fechou: [caso Casare](https://www.acessa.com/economia/2023/09/amp/174034-clientes-reclamam-que-site-de-casamento-nao-devolve-dinheiro.html)
+- Fornecedor que sumiu com R$ 22.400: [Itatiaia](https://www.itatiaia.com.br/brasil/sudeste/mg/casal-denuncia-cerimonialista-de-bh-por-golpe-e-sofre-prejuizo-de-r-40-mil/)
+- Chave Pix trocada no contrato: [Belém](https://dol.com.br/noticias/para/929904/casal-perde-r-100-mil-em-golpe-e-nao-recebe-festa-de-casamento-em-belem?d=1), [Blumenau](https://www.nsctotal.com.br/?p=6888960)
+- Ser madrinha pode custar de R$ 3.500 a R$ 6.000: [Itatiaia](https://www.itatiaia.com.br/trends/ser-madrinha-de-casamento-no-brasil-virou-luxo-saiba-quanto-custa-em-2025)
+- 31% dos convidados recentes, nos EUA, fizeram dívida para ir: [LendingTree](https://www.lendingtree.com/credit-cards/study/expensive-weddings/)
+
+**Onde discordo do plano:** a taxa de 3,49% no Pix, proposta para o plano Grátis, fica acima dos [3% do Festeggiare](https://intercom.help/festeggiare/pt-BR/articles/8755004-como-funciona-taxas-e-forma-de-pagamento). Simulador de convidados e ajuda da família prometida x recebida também [já existem em app](https://apps.apple.com/app/id6743239953), então não servem de diferencial sozinhos.
+
+## Nomes
+Os endereços .com.br foram consultados no registro e parecem livres. **Não verifiquei INPI, redes sociais, CNPJ nem lojas de aplicativos.** Nada foi registrado.
+
+| Nome | Risco | Observação |
+|---|---|---|
+| **Já Cabe** (recomendado, em uso provisório) | baixo | É a ideia do produto em duas palavras |
+| Mais um Lugar | baixo | Segunda opção |
+| Cabem Dois | baixo | Pode sugerir festa só para dois |
+| Soma Mesa | baixo | Precisa de explicação |
+| Lugar na Mesa | médio | Expressão comum |
+| Puxe a Cadeira | médio | puxacadeira.com.br já tem dono |
+| Festa que Cabe | médio | Descritivo, proteção mais fraca |
+| Já Temos | médio | Difícil de achar no buscador |
+| Já Tem Festa | médio | Parece casa de festas |
+| Festa Quitada | médio | Fala mais de dívida que de festa |
+
+Para trocar o nome: seção `Marca` de `src/Plataforma.Web/appsettings.json`.
+
+## Os 3 estilos
+Lado a lado em `marca/index.html`. Os três estão guardados e funcionam no sistema: mude `Marca:Estilo` para `a`, `b` ou `c`.
+- **A, Cartaz de rua:** azul, amarelo e tomate. O mais alto e popular; nome longo aperta a capa.
+- **B, Caderneta:** verde-garrafa, cara de livro de contas. O mais claro para dinheiro; o menos festivo.
+- **C, Mesa posta (recomendado):** as mesas vistas de cima se enchem. É o único em que a ideia principal é o próprio desenho. Uma crítica independente também escolheu este. Ponto fraco: berinjela com laranja lembra banco digital.
+
+## O que foi construído
+| Parte | Situação |
+|---|---|
+| Cadastro, login, nova senha, convite para o parceiro | Funciona. E-mails saem em arquivo, nenhum foi enviado |
+| Separação entre casais | Funciona e testada mudando o endereço da página |
+| Meta, data, valores guardados, orçamento e parcelas | Funciona |
+| Podemos fechar? | Funciona no próprio celular, sem esperar o servidor |
+| Se fosse hoje | Funciona |
+| Foto do evento | Funciona, guardada numa pasta local |
+| Convidado confirma e dá presente | **Demonstração**, com pagamento simulado |
+| Docker e Render | Escritos, **nunca executados** |
+
+**Regras do dinheiro:** valores em decimal exato; o valor por mês arredonda para cima; a soma das parcelas é sempre igual ao contrato; dinheiro com data futura não conta.
+
+### Como abrir
+```powershell
+.\abrir.ps1
+```
+Endereço: http://localhost:5180. Login de teste em `.local/login-de-teste.txt`. Testes: `.\testar.ps1`.
+
+### Configurações secretas (só os nomes)
+`Brevo:ApiKey`, `Email:Remetente`, `Cloudinary:Nuvem`, `Cloudinary:Chave`, `Cloudinary:Segredo`, `ConnectionStrings:Banco`. Em produção, também `EnderecoPublico`. Para ligar os serviços: `Email:Provedor` = `brevo` e `Fotos:Provedor` = `cloudinary`.
+
+### Pacotes instalados
+| Pacote | Por quê | Licença |
+|---|---|---|
+| ASP.NET Core Identity, Data Protection, WebAssembly, Mvc.Testing; EF Core | Login, chaves, simulador, testes e banco | MIT |
+| Npgsql | Conversar com o PostgreSQL | PostgreSQL (livre) |
+| xunit | Testes | Apache 2.0 |
+| Microsoft.NET.Test.Sdk, Tailwind | Rodar testes; visual | MIT |
+| Letras Archivo, Besley, Commissioner e Gabarito | Os 3 estilos | OFL 1.1 |
+
+Todas permitem uso comercial.
+
+### Custos e limites de fotos e e-mails
+- **Cloudinary:** grátis com 25 créditos por mês. 1 crédito = 1 GB guardado, ou 1 GB entregue, ou 1.000 transformações. O primeiro plano pago custa US$ 99 por mês. [Fonte](https://cloudinary.com/pricing). É um salto grande: reavaliar antes de crescer.
+- **Brevo:** a página de preços não abriu para leitura. **Limite e preço não confirmados**; conferir em [brevo.com/pricing](https://www.brevo.com/pricing/).
+
+## Pendências antes de publicar
+- [ ] Chaves próprias, separadas das do Amorlize (as locais dele estavam vazias; nada foi usado)
+- [ ] Confirmar o e-mail no cadastro
+- [ ] Testar foto privada e remoção da localização com uma conta real do Cloudinary
+- [ ] Conferir no Render se o limite de tentativas enxerga cada visitante, e não o intermediário
+- [ ] Validade do convite e como remover alguém do evento
+- [ ] Criptografar as chaves de sessão guardadas no banco
+- [ ] Fixar as versões exatas dos pacotes
+- [ ] Termos de uso, privacidade e exclusão de dados
+- [ ] Transformar as letras dos logos em desenho
+
+## Decisões que tomei por você (todas fáceis de desfazer)
+- Nome provisório "Já Cabe" e estilo C.
+- Em "Se fosse hoje", contratos assinados vêm antes da ordem escolhida, e a conta para no primeiro item que não couber.
+- Banco local próprio na porta 5434, sem tocar no PostgreSQL do Windows.
+- Festa grande mostra só 12 mesas no desenho.
+
+## Ideias descartadas ou guardadas
+Nenhuma é ruim por definição; ficaram fora das 10 por serem repetidas, distantes do dinheiro ou difíceis cedo demais. As quatro primeiras chegaram à final e são as primeiras a voltar.
+
+- **Plano herdado:** Depois da festa, o casal pode passar o próprio plano a uma pessoa escolhida que vai casar.
+- **Alguém tem?:** Cada linha do orçamento pode virar um pedido de empréstimo ou de mão amiga: caixa de som, 20 vasos, carro para a noiva, alguém que saiba fazer bem-casado.
+- **Qualquer valor fecha alguma coisa:** O convidado digita quanto quer dar, por exemplo R$ 35.
+- **A gravata que encolhe:** Em vez de alguém passar de mesa em mesa, um QR Code no telão mostra a gravata do noivo desenhada.
+- **Número às cegas:** Cada um responde sozinho, no próprio celular: quanto aceita gastar no total, quanto consegue guardar por mês e se tem dívida que o outro não conhece.
+- **Presente no dia do meu pagamento:** O convidado escolhe quanto quer dar e em quantas vezes, no dia em que recebe: por exemplo, 3 vezes de R$ 40, sempre no dia 7.
+- **O 'não' que vira presente:** Na confirmação, 'não vou conseguir' tem o mesmo tamanho e carinho do 'sim', sem pedir motivo.
+- **Convite só com cadeira paga:** A lista é dividida em ondas.
+- **Vizinhos de data:** O casal gera um link e pede ao salão ou à decoradora que o encaminhe a quem casa no mesmo lugar na véspera ou no dia seguinte.
+- **Orçamento ao contrário:** O casal não pergunta 'quanto custa?'.
+- **Teste dos centavos:** Antes da primeira parcela grande, e sempre que a chave mudar, o casal faz um Pix de um valor sorteado pelo app, como R$ 0,37, e anota o nome do titular que o banco mostra.
+- **Palpite com etiqueta:** Parentes recebem um link para sugerir: 'mais 10 convidados', 'mesa de doces finos'.
+- **Teto secreto dos padrinhos:** Antes de definir traje, chá e despedida, cada padrinho e madrinha informa em segredo quanto consegue gastar com tudo.
+- **Botão 'a vida aconteceu':** Perdeu o emprego, bateu o carro, alguém adoeceu: um botão congela metas e lembretes, tira do cálculo a renda perdida e ordena os contratos pelo que é urgente, com multa e prazo já registrados.
+- **O 'sim' que a lei não cobra:** O Código Civil (art.
+- **Olha o que você fez:** Cada presente, empréstimo ou tarefa fica ligado a um pedaço real da festa.
+- **A conta da turma:** Antes de fechar data e local, o casal informa de que cidade vem cada grupo de convidados.
+- **Convite para o cafezinho:** Um segundo tipo de convite, com o mesmo carinho e a mesma beleza: 'a festa é pequena, mas queremos você na nossa casa'.
+- **Eu tenho, eu empresto:** O casal marca no orçamento o que pode ser emprestado em vez de alugado: caixa de som, toalhas, vasos, carro para a noiva, terno, freezer.
+- **Envelope igual para todos:** Todo convidado deixa um envelope, com ou sem dinheiro: recado, foto, áudio, receita de família ou Pix.
+- **O Pix da tia:** Muita gente vai ignorar o site e mandar Pix direto ao casal.
+- **Esse serve?:** O padrinho fotografa a roupa que já tem no armário.
+- **A porta-voz da família:** Toda família tem uma tia que sabe quem vai.
+- **Quem da lista faz:** Ao confirmar presença, o convidado pode marcar 'trabalho com isso e gostaria de ser chamado': doces, som, costura, maquiagem, transporte.
+- **Adiar sem vergonha:** Se a vida apertar, o casal aciona 'mudar a data'.
+- **A marmita do lugar vazio:** Na manhã da festa cada confirmado recebe um toque: 'a caminho' ou 'não vou conseguir'.
+- **Festa em camadas:** O casal monta a festa em camadas: a base (cerimônia, comida, som) e extras ordenados por desejo (cabine de fotos, bar de drinques, segunda hora de banda).
+- **Casamentos vizinhos:** O sistema cruza os casamentos da mesma cerimonialista e acha pares com datas próximas e o mesmo local, cidade ou fornecedor: um casa na sexta, outro no sábado.
+- **Test-drive da parcela:** Antes de assinar um contrato grande, o casal ensaia por 30 ou 60 dias: no dia em que a parcela venceria, transfere aquele valor para a própria poupança e marca 'consegui', 'consegui apertado' ou 'não deu'.
+- **Se ninguém responder, fica assim:** Toda pendência vira um cartão com duas ou três opções, preço de cada uma, prazo e uma escolha padrão combinada antes com o casal.
+- **Aditivo de bolso:** Quando alguém pede 'só mais um arranjo' no WhatsApp, a cerimonialista digita item, valor e prazo e gera um link.
+- **Parcela de duas chaves:** Uma parcela só fica verde com duas confirmações: o casal anexa o comprovante e o fornecedor confirma 'recebi' por link enviado a um contato conferido em fonte independente do contrato (cadastro público do CNPJ, site oficial).
+- **Preço de chegada:** Ao fim de cada casamento, o sistema compara o que cada fornecedor orçou com o que foi pago de fato e separa o motivo: mais convidados, hora extra, frete, pedido novo.
+- **Botão da saideira:** Antes da festa, cada fornecedor registra por link o preço de cada meia hora extra e até que horas aceita ficar.
+- **Contagem assinada a dois:** Na hora combinada, o check-in da portaria e a contagem de pratos do buffet aparecem lado a lado no celular.
+- **Fornecedor sumiu:** Para cada serviço, o sistema mantém pronta uma ficha de substituição: horário, endereço, número de pessoas, estilo, fotos de referência, repertório e verba que ainda resta.
+- **Passa para a próxima noiva:** Um acervo que circula entre os casamentos da mesma cerimonialista: vestidos de madrinha, plaquinhas, castiçais, porta-guardanapos.
+- **Feito pelas nossas mãos:** A tia que faz doces e o primo que toca violão entram no plano como fornecedores de carinho.
+- **Contraproposta que cabe no salário:** O sistema pega o contrato proposto (valor, entrada, parcelas) e recalcula um calendário que respeita os dias de pagamento, o 13º e as outras parcelas, mantendo o total e deixando uma parte para depois da entrega.
+- **Casamento quitado:** Nos dias finais, cada fornecedor recebe um link para declarar 'nada mais a receber', informar o saldo ou apontar uma cobrança extra.
+- **Cem fichas, sem espiar:** Antes da primeira reunião, cada noivo distribui em segredo 100 fichas entre comida, música, fotos, roupa, lua de mel e outros, e marca uma coisa de que abriria mão.
+- **Conselho de quem já casou:** Ao confirmar presença, o convidado vê uma pergunta opcional: 'Você já casou? O que não pagaria de novo e o que valeu cada centavo?'.
+- **Meu ano de festas:** Página privada do convidado que junta todos os casamentos do ano, inclusive os feitos em outras plataformas (ele digita data e cidade).
+- **Duas respostas:** Antes do noivado ou do primeiro contrato, cada um responde sozinho a 8 perguntas: quanto acha que custa, quantos convidados, quem deveria ajudar, do que não abre mão, se aceitaria parcelar.
+- **Radar da data:** Antes de escolher a data, o casal envia um link às 8 ou 10 pessoas indispensáveis.
+- **Mãos no lugar de dinheiro:** O casal marca no orçamento o que aceitaria receber como ajuda: 200 docinhos, buscar flores, maquiar duas madrinhas, dirigir para os avós.
+- **Guarda-roupa da festa:** Convidados e padrinhos cadastram roupas que emprestam ou alugam entre si: vestido, terno, sapato, tamanho, foto e cidade.
+- **Objetos com história:** Cada peça comprada para a festa (arco, vasos, placas, toalhas, porta-alianças) pode ganhar um QR Code com página própria.
+- **Montagem dividida:** O casal gera um cartão 'Temos o espaço no sábado; alguém casa ali na sexta ou no domingo?'.
+- **Repasse de data:** Quem precisa cancelar ou adiar informa data, espaço, serviços contratados, valor já pago e multa.
+- **Festa quitada:** Quando todas as parcelas estão marcadas como pagas, o casal ganha uma arte para o site, o telão ou uma plaquinha: 'Esta festa já está paga.
+- **Seu presente virou isto:** Cada presente fica ligado a uma parte da festa.
+- **Caderno de retribuição:** O convidado pode guardar em privado os casamentos a que foi e o que ofereceu: presente, ajuda ou viagem.
+- **Árvore dos casamentos:** Uma etiqueta com QR Code no buquê leva quem o pegou a uma página do casal: um recado para a próxima pessoa e, se quiserem, o plano herdado.
+- **Encontro do dinheiro para cursos de noivos:** Kit gratuito para igrejas, pastores, celebrantes e grupos que preparam casais: um encontro de 40 minutos, com roteiro para quem conduz e um código de sala.
+- **De onde veio esta flor:** A cada aporte, o app pede uma linha opcional: 'de onde veio esse dinheiro?' (sexta de pizza em casa, hora extra, bicicleta vendida).
+- **A última parcela a quatro mãos:** A última conta do casamento só pode ser marcada como paga com os dois juntos: cada um segura o dedo no próprio celular ao mesmo tempo, por cinco segundos.
+- **Votos escritos sem perceber:** Uma vez por mês, ao fechar as contas, cada um responde em segredo a uma pergunta de uma linha: 'o que o outro fez este mês que você não agradeceu?', 'quando você teve certeza?'.
+- **O quarto dos fundos:** Uma área do site que os noivos sabem que existe, mas não conseguem abrir.
+- **Passaporte do objeto emprestado:** O casal publica o que aceita emprestado: vasos, toalhas, brincos, arco, vestido.
+- **A foto que você deu:** As cotas de fotógrafo e banda são divididas em pedaços com retorno: 'uma foto da pista', 'uma música'.
+- **Primeiro ano cheio:** Quem quiser pode dar um gesto em vez de dinheiro: 'uma feijoada', 'monto os móveis', 'fico com o cachorro numa viagem'.
+- **Acabou de acontecer:** Um padrinho recebe no celular um botão único: gravar o áudio do 'sim', até 60 segundos.
+- **Casamento em capítulos:** O casal divide o casamento em capítulos pagáveis: cartório agora, almoço da família em seis meses, festa no ano que vem.
+- **Como foi o de vocês?:** O casal envia um link a pais e avós com cinco perguntas para responder por áudio, sem cadastro: 'quem pagou a festa?', 'o que faltou?', 'o que vocês fariam de novo?'.
+- **Vinte alianças:** Antes de qualquer orçamento, cada um distribui 20 fichas em segredo entre cenas, não entre itens: 'todo mundo dançando', 'meu pai me levando', 'comida farta', 'só nós dois por dez minutos'.
+- **Troca de sonho:** Na confirmação, uma pergunta opcional: 'o que você sabe fazer que quase ninguém sabe?'.
+- **A pessoa ao seu lado:** Na confirmação, o convidado pode contar uma história curta que aceita dividir com a mesa.
+- **A festa que vocês não viram:** O sistema dá a cada convidado voluntário uma única missão de foto, ligada a um lugar e horário em que os noivos estarão ocupados: a mãe segundos antes da entrada, a cozinha, as crianças debaixo da mesa.
+- **A cadeira de quem falta:** Para alguém que já morreu ou não poderá estar, um noivo ou parente abre uma página reservada e convida quem conviveu com a pessoa a gravar uma lembrança.

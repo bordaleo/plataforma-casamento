@@ -89,7 +89,10 @@
         linhas = Calculos.Fluxo(Caixa, mensal, Hoje, Evento, todos);
         var pior = linhas.MinBy(m => m.Saldo)!;
         if (pior.Saldo >= 0)
-            return new(true, "Cabe.", $"O mês mais apertado é {Datas.MesCurto(pior.Mes)}, e ainda sobram {Dinheiro.Reais(pior.Saldo)}.");
+            return new(true, "Cabe.", (pior.Mes == linhas[0].Mes
+                ? $"Em nenhum mês o saldo fica abaixo dos {Dinheiro.Reais(pior.Saldo)} deste mês."
+                : $"O mês mais apertado é {Datas.MesCurto(pior.Mes)}, e ainda sobram {Dinheiro.Reais(pior.Saldo)}.")
+                + " A conta não inclui os itens que ainda estão sem contrato.");
 
         var primeiroFuro = linhas.First(m => m.Saldo < 0);
         var minimo = Calculos.MinimoPorMes(Caixa, Hoje, Evento, todos);

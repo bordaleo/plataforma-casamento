@@ -10,14 +10,14 @@
         else
         {
             if (Novidade is not null) { <p class="novidade" role="status">@Novidade</p> }
-            <p>@Abertura()</p>
+            if (Novidade is null || festa.FaltaParaContratos > 0) { <p>@Abertura()</p> }
             if (mesa is { } m)
             {
                 <Lugares Total="m.Item.Unidades!.Value" Cobertos="m.UnidadesCobertas" />
                 <p class="miudo">@m.Item.Nome: @m.UnidadesCobertas de @m.Item.Unidades cobertos.@(m.UnidadesCobertas < m.Item.Unidades ? " O tracejado é o próximo." : null)@(m.Item.Unidades > Lugares.Maximo * 10 ? $" O desenho mostra {Lugares.Maximo} das {(m.Item.Unidades + 9) / 10} mesas." : null)</p>
             }
             <p class="festa-proximo">@ProximoPasso()</p>
-            <div class="acoes"><a class="botao" href="@($"{Base}/aportes")">Guardar dinheiro</a><a class="botao secundario" href="@($"{Base}/podemos-fechar")">Podemos fechar?</a></div>
+            <div class="acoes"><a class="botao" href="@($"{Base}/aportes")">Anotar dinheiro guardado</a><a class="botao secundario" href="@($"{Base}/podemos-fechar")">Podemos fechar?</a></div>
         }
     </section>
     @if (S.Itens.Count > 0)
@@ -67,17 +67,17 @@
     {
         { FaltaParaContratos: > 0 } => $"Os contratos assinados vêm primeiro, e ainda faltam {Dinheiro.Reais(festa.FaltaParaContratos)} para cobrir todos.",
         { Completa: true } => $"Com os {Dinheiro.Reais(S.Guardado)} que vocês guardaram, a festa inteira já cabe.",
-        _ when festa.Itens.Any(i => i.Usado > 0) => $"Com os {Dinheiro.Reais(S.Guardado)} que vocês guardaram, já cabe: {Juntar([.. cabem.Select(c => c.Estado == Estado.EmParte ? $"{c.UnidadesCobertas} de {c.Item.Unidades} em {c.Item.Nome}" : c.Item.Nome)])}.",
+        _ when festa.Itens.Any(i => i.Usado > 0) => $"Com os {Dinheiro.Reais(S.Guardado)} que vocês guardaram, já cabe: {Juntar([.. cabem.Select(c => c.Estado == Estado.EmParte ? $"{c.UnidadesCobertas} de {c.Item.Unidades} no item {c.Item.Nome}" : c.Item.Nome)])}.",
         _ when S.Guardado == 0 => "A mesa está pronta para receber gente. Falta só o primeiro valor guardado.",
         _ => $"Vocês guardaram {Dinheiro.Reais(S.Guardado)}. A festa começa a aparecer assim que o primeiro item couber.",
     };
 
     private static string Situacao(Coberto c) => c.Estado switch
     {
-        Estado.Coberto => c.Item.Contratado ? "Coberto, contrato assinado" : "Coberto",
+        Estado.Coberto => c.Item.Contratado ? "Já cabe, contrato assinado" : "Já cabe",
         Estado.EmParte => $"Em parte: {c.UnidadesCobertas} de {c.Item.Unidades}, em um total de {Dinheiro.Reais(c.Item.Valor)}",
         Estado.SemValor => "Coloquem um valor para entrar na conta",
-        _ => c.Item.Contratado ? "Ainda não coberto, contrato assinado" : "Ainda não",
+        _ => c.Item.Contratado ? "Ainda não cabe, contrato assinado" : "Ainda não cabe",
     };
 
     private static string Juntar(List<string> partes) =>
@@ -93,7 +93,7 @@
     {
         if (festa.Proximo is not { } p) return festa.Sobra > 0 ? $"Ainda sobram {Dinheiro.Reais(festa.Sobra)}." : "";
         var falta = Dinheiro.Reais(p.ParaOProximo);
-        if (p.Item.Unidades is not > 1) return $"Com mais {falta}, {p.Item.Nome} fica coberto.";
+        if (p.Item.Unidades is not > 1) return $"Com mais {falta}, já cabe: {p.Item.Nome}.";
         if (p.UnidadesCobertas == 0 && p.Item.Minimo > 1) return $"Com mais {falta}, {p.Item.Nome} chega ao mínimo de {p.Item.Minimo}.";
         return NomeDo(p, p.UnidadesCobertas) is { } nome ? $"Com mais {falta}, entra {nome}." : $"Com mais {falta}, entra mais um em {p.Item.Nome}.";
     }

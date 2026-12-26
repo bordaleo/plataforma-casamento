@@ -11,7 +11,7 @@
             <AntiforgeryToken />
             <label class="campo">Nome <input name="nome" maxlength="120" value="@Evento.Nome" required /></label>
             <label class="campo">Data <input type="date" name="data" value="@Evento.Data?.ToString("yyyy-MM-dd")" /></label>
-            <label class="campo">Quanto querem juntar <input name="meta" inputmode="decimal" value="@Dinheiro.Campo(Evento.Meta)" /></label>
+            <label class="campo">Quanto querem juntar <input name="meta" inputmode="decimal" value="@Dinheiro.Campo(Evento.Meta)" placeholder="30.000" aria-invalid="@(Http.Request.Query["erro"] == "valor" ? "true" : null)" /><small>Pode ser uma estimativa.</small></label>
             <button class="botao">Salvar</button>
         </form>
         <h2>Foto</h2>

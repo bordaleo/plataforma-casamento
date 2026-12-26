@@ -108,7 +108,7 @@ public class UsoDoSistema(Site site)
     public async Task Painel_com_meta_zero_data_passada_e_meta_batida()
     {
         var (n, evento) = await site.Casal(meta: "");
-        Assert.Contains("Faltam duas respostas", (await n.Ver(evento)).Html);
+        Assert.Contains("Quanto guardar por mês?", (await n.Ver(evento)).Html);
 
         await n.Enviar(evento + "/ajustes", evento + "/ajustes", new() { ["nome"] = "Festa", ["data"] = "2020-01-01", ["meta"] = "100" });
         Assert.Contains("A data já passou", (await n.Ver(evento)).Html);
@@ -144,7 +144,7 @@ public class UsoDoSistema(Site site)
 
         // Mudou a prioridade: o bolo passa na frente e o dinheiro vai para ele.
         await n.Enviar(bolo, bolo + "/mover", new() { ["para"] = "cima" });
-        Assert.Contains("Com mais R$ 180,00, Bolo fica coberto.", (await n.Ver(evento)).Html);
+        Assert.Contains("Com mais R$ 180,00, já cabe: Bolo.", (await n.Ver(evento)).Html);
         Assert.Contains("entrou na festa: Bolo; Vó Lourdes, Tio Zeca e mais 8 em Jantar.", await Guardar("1.180"));
         Assert.Contains("a festa inteira já cabe", (await n.Ver(evento)).Html);
     }
