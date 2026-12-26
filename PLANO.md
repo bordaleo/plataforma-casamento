@@ -429,6 +429,19 @@ Endereço: http://localhost:5180. Login de teste em `.local/login-de-teste.txt`.
 ### Configurações secretas (só os nomes)
 `Brevo:ApiKey`, `Email:Remetente`, `Cloudinary:Nuvem`, `Cloudinary:Chave`, `Cloudinary:Segredo`, `ConnectionStrings:Banco`. Em produção, também `EnderecoPublico`. Para ligar os serviços: `Email:Provedor` = `brevo` e `Fotos:Provedor` = `cloudinary`.
 
+Para guardar as chaves, crie-as numa conta só deste projeto e rode o comando abaixo. Ele pergunta uma por uma, sem mostrar o valor:
+```powershell
+.\chaves.ps1
+```
+Depois, para ligar cada serviço sem mexer no código:
+```powershell
+dotnet user-secrets set "Fotos:Provedor" "cloudinary" --project src/Plataforma.Web
+```
+```powershell
+dotnet user-secrets set "Email:Provedor" "brevo" --project src/Plataforma.Web
+```
+Para voltar ao simulado, use `pasta` e `arquivo`. **Com o Brevo ligado, os e-mails saem de verdade.**
+
 ### Pacotes instalados
 | Pacote | Por quê | Licença |
 |---|---|---|
