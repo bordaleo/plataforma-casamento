@@ -63,6 +63,9 @@ var tentativas = config.GetValue("Limites:ContaPorMinuto", 20);
 builder.Services.AddRateLimiter(o =>
 {
     o.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+    var porConvidado = config.GetValue("Limites:ConvidadoPorMinuto", 60);   // uma família inteira pode estar na mesma rede
+    o.AddPolicy("convidado", http => RateLimitPartition.GetFixedWindowLimiter(
+        http.Connection.RemoteIpAddress?.ToString() ?? "?", _ => new() { PermitLimit = porConvidado, Window = TimeSpan.FromMinutes(1) }));
     o.AddPolicy("conta", http => RateLimitPartition.GetFixedWindowLimiter(
         http.Connection.RemoteIpAddress?.ToString() ?? "?",
         _ => new() { PermitLimit = tentativas, Window = TimeSpan.FromMinutes(1) }));
@@ -120,6 +123,8 @@ app.MapStaticAssets();
 app.MapGet("/saude", async (AppDb db) => await db.Database.CanConnectAsync() ? Results.Text("ok") : Results.StatusCode(503));
 app.MapConta();
 app.MapEvento();
+app.MapFesta();
+app.MapConvidado();
 app.MapPainel();
 app.MapDemonstracao();
 app.MapRazorComponents<App>()

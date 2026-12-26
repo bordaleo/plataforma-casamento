@@ -18,6 +18,10 @@ public class AppDb(DbContextOptions<AppDb> opcoes) : IdentityUserContext<Usuario
     public DbSet<Aporte> Aportes => Set<Aporte>();
     public DbSet<ItemOrcamento> Itens => Set<ItemOrcamento>();
     public DbSet<Parcela> Parcelas => Set<Parcela>();
+    public DbSet<Convite> Convites => Set<Convite>();
+    public DbSet<Convidado> Convidados => Set<Convidado>();
+    public DbSet<Presente> Presentes => Set<Presente>();
+    public DbSet<Promessa> Promessas => Set<Promessa>();
     public DbSet<DataProtectionKey> DataProtectionKeys => Set<DataProtectionKey>();
 
     public void AbrirEvento(Guid id)
@@ -31,6 +35,7 @@ public class AppDb(DbContextOptions<AppDb> opcoes) : IdentityUserContext<Usuario
     {
         c.Properties<decimal>().HavePrecision(14, 2);
         c.Properties<TipoEvento>().HaveConversion<string>().HaveMaxLength(20);
+        c.Properties<Resposta>().HaveConversion<string>().HaveMaxLength(20);
         c.Properties<Papel>().HaveConversion<string>().HaveMaxLength(20);
     }
 
@@ -45,6 +50,14 @@ public class AppDb(DbContextOptions<AppDb> opcoes) : IdentityUserContext<Usuario
             e.Property(x => x.Nome).HasMaxLength(120);
             e.Property(x => x.CodigoConvite).HasMaxLength(64);
             e.HasIndex(x => x.CodigoConvite).IsUnique();
+            e.Property(x => x.Endereco).HasMaxLength(40);
+            e.HasIndex(x => x.Endereco).IsUnique();
+            e.Property(x => x.EnderecosAntigos).HasDefaultValueSql("'{}'");
+            e.Property(x => x.ComoPresentear).HasMaxLength(300);
+            e.Property(x => x.Local).HasMaxLength(120);
+            e.Property(x => x.EnderecoDoLocal).HasMaxLength(200);
+            e.Property(x => x.Traje).HasMaxLength(80);
+            e.Property(x => x.Recado).HasMaxLength(1000);
         });
         m.Entity<Membro>(e =>
         {
@@ -78,6 +91,43 @@ public class AppDb(DbContextOptions<AppDb> opcoes) : IdentityUserContext<Usuario
                 .HasForeignKey(x => new { x.EventoId, x.ItemId })
                 .HasPrincipalKey(x => new { x.EventoId, x.Id });
             e.HasIndex(x => new { x.ItemId, x.Numero }).IsUnique();
+        });
+        m.Entity<Convite>(e =>
+        {
+            DoEvento(e);
+            e.HasAlternateKey(x => new { x.EventoId, x.Id });
+            e.HasIndex(x => x.Codigo).IsUnique();
+            e.Property(x => x.Nome).HasMaxLength(80);
+            e.Property(x => x.Codigo).HasMaxLength(32);
+            e.Property(x => x.Recado).HasMaxLength(500);
+        });
+        m.Entity<Convidado>(e =>
+        {
+            DoEvento(e);
+            e.HasOne(x => x.Convite).WithMany(x => x.Convidados)
+                .HasForeignKey(x => new { x.EventoId, x.ConviteId }).HasPrincipalKey(x => new { x.EventoId, x.Id });
+            e.Property(x => x.Nome).HasMaxLength(80);
+            e.Property(x => x.Restricao).HasMaxLength(120);
+        });
+        m.Entity<Presente>(e =>
+        {
+            DoEvento(e);
+            e.HasAlternateKey(x => new { x.EventoId, x.Id });
+            e.Property(x => x.Nome).HasMaxLength(120);
+            e.Property(x => x.Descricao).HasMaxLength(200);
+            e.ToTable(t => t.HasCheckConstraint("CK_Presentes_Valor", "\"Valor\" > 0 and \"Partes\" > 0"));
+        });
+        m.Entity<Promessa>(e =>
+        {
+            DoEvento(e);
+            // Presente ou convite com promessa não pode sumir: o casal precisa resolver a promessa antes.
+            e.HasOne(x => x.Presente).WithMany(x => x.Promessas).OnDelete(DeleteBehavior.Restrict)
+                .HasForeignKey(x => new { x.EventoId, x.PresenteId }).HasPrincipalKey(x => new { x.EventoId, x.Id });
+            e.HasOne(x => x.Convite).WithMany().OnDelete(DeleteBehavior.Restrict)
+                .HasForeignKey(x => new { x.EventoId, x.ConviteId }).HasPrincipalKey(x => new { x.EventoId, x.Id });
+            e.HasIndex(x => x.AporteId).IsUnique();
+            e.Property(x => x.Recado).HasMaxLength(500);
+            e.ToTable(t => t.HasCheckConstraint("CK_Promessas_Valor", "\"Valor\" > 0 and \"Partes\" > 0"));
         });
     }
 

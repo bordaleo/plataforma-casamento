@@ -15,11 +15,12 @@ public static class RotasDeEvento
     public static string NovoSegredo() => WebEncoders.Base64UrlEncode(RandomNumberGenerator.GetBytes(24));
 
     /// <summary>O formulário manda um id próprio: se a conexão cair e a pessoa tocar de novo, nada entra duas vezes.</summary>
-    private static Guid IdDoEnvio(IFormCollection campos) => Guid.TryParse(campos["id"], out var id) && id != Guid.Empty ? id : Guid.CreateVersion7();
+    internal static Guid IdDoEnvio(IFormCollection campos) => Guid.TryParse(campos["id"], out var id) && id != Guid.Empty ? id : Guid.CreateVersion7();
 
     private static void LerUnidades(Formulario f, ItemOrcamento i)
     {
         i.Unidades = f.InteiroOpcional("unidades", 1, 5000);
+        i.PorPessoa = f.ValorOpcional("porPessoa");
         i.MinimoDeUnidades = f.InteiroOpcional("minimo", 1, 5000) ?? 1;
         i.Nomes = [.. (f.TextoOpcional("nomes", 20_000) ?? "").Split('\n', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries)
             .Select(n => n.Length > 80 ? n[..(char.IsHighSurrogate(n[79]) ? 79 : 80)] : n).Take(5000)];   // quem passa do número de lugares fica na espera, e não some
@@ -67,6 +68,8 @@ public static class RotasDeEvento
             var f = new Formulario(campos);
             var (nome, data, meta) = (f.Texto("nome", 120), f.DataOpcional("data"), f.Valor("meta", aceitaZero: true));
             if (!f.Ok) return Voltar($"/e/{eventoId}/ajustes", "erro", f.Erro!);
+            if (acesso.Evento!.Publicado && data is null) return Voltar($"/e/{eventoId}/ajustes", "erro", "semdata");
+            if (acesso.Evento.ConfirmarAte > data) acesso.Evento.ConfirmarAte = data;   // a festa foi adiantada: o prazo não pode passar dela
             (acesso.Evento!.Nome, acesso.Evento.Data, acesso.Evento.Meta) = (nome, data, meta);
             await db.SaveChangesAsync();
             return Voltar($"/e/{eventoId}/ajustes", "aviso", "salvo");
@@ -119,8 +122,11 @@ public static class RotasDeEvento
         {
             var a = await db.Aportes.FirstOrDefaultAsync(x => x.Id == id);
             if (a is null) return Results.NotFound();
+            // Se o dinheiro veio de um presente, a promessa volta a ficar em aberto.
+            if (await db.Promessas.FirstOrDefaultAsync(p => p.AporteId == id) is { } promessa) (promessa.AporteId, promessa.RecebidaEm) = (null, null);
             db.Remove(a);
-            await db.SaveChangesAsync();
+            try { await db.SaveChangesAsync(); }
+            catch (DbUpdateConcurrencyException) { return Results.Conflict(); }
             return Voltar($"/e/{eventoId}/aportes", "aviso", "excluido");
         });
 

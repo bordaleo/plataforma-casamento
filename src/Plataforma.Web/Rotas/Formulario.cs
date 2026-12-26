@@ -34,6 +34,8 @@ public class Formulario(IFormCollection campos)
         return v;
     }
 
+    public decimal? ValorOpcional(string nome) => string.IsNullOrWhiteSpace(campos[nome]) ? null : Valor(nome);
+
     public DateOnly Data(string nome)
     {
         if (!Datas.Ler(campos[nome], out var d)) Falhou("data");

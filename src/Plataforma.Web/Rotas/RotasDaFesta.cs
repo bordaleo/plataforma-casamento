@@ -1,0 +1,220 @@
+using System.Globalization;
+using System.Text.RegularExpressions;
+using Microsoft.EntityFrameworkCore;
+using Npgsql;
+using Plataforma.Web.Dados;
+using Plataforma.Web.Dominio;
+using Plataforma.Web.Servicos;
+using static Plataforma.Web.Rotas.RotasDeConta;
+using static Plataforma.Web.Rotas.RotasDeEvento;
+
+namespace Plataforma.Web.Rotas;
+
+/// <summary>O que o casal muda em Convidados, Nosso site e Presentes.</summary>
+public static partial class RotasDaFesta
+{
+    private const int MaximoDeConvidados = 1000;
+
+    [GeneratedRegex("^[a-z0-9](?:[a-z0-9-]{1,38})[a-z0-9]$")]
+    private static partial Regex EnderecoAceito();
+
+    private static string Cortar(string nome, int maximo) => nome.Length <= maximo ? nome : nome[..(char.IsHighSurrogate(nome[maximo - 1]) ? maximo - 1 : maximo)].TrimEnd();
+
+    /// <summary>"Dita, Chico" vira um convite para "Dita e Chico".</summary>
+    private static string NomeDoConvite(string[] pessoas) => Cortar(pessoas.Length < 2 ? pessoas[0] : $"{string.Join(", ", pessoas[..^1])} e {pessoas[^1]}", 80);
+
+    public static void MapFesta(this WebApplication app)
+    {
+        var g = app.MapGroup("/e/{eventoId:guid}").RequireAuthorization().AddEndpointFilter<SomenteMembros>();
+        static IResult Salvo(Guid eventoId) => Voltar($"/e/{eventoId}", "aviso", "salvo");
+        static IResult Erro(Guid eventoId, string erro) => Voltar($"/e/{eventoId}", "erro", erro);
+
+        // Cada linha é um convite; vírgulas separam as pessoas do mesmo convite.
+        g.MapPost("/convites", async (Guid eventoId, IFormCollection campos, AppDb db) =>
+        {
+            var f = new Formulario(campos);
+            if (campos["lista"].ToString().Length > 60_000) return Erro(eventoId, "muitos");
+            var linhas = f.Texto("lista", 60_000).Split('\n').Select(l => l.Split([',', ';'], StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries)
+                .Select(n => Cortar(n, 80)).ToArray()).Where(l => l.Length > 0).ToList();
+            if (!f.Ok || linhas.Count == 0) return Erro(eventoId, "texto");
+            if (linhas.Any(l => l.Length > 20)) return Erro(eventoId, "pessoas");
+            var id = IdDoEnvio(campos);
+            if (await db.Convites.AnyAsync(c => c.Id == id)) return Salvo(eventoId);
+            if (await db.Convidados.CountAsync() + linhas.Sum(l => l.Length) > MaximoDeConvidados) return Erro(eventoId, "muitos");
+            var ordem = await db.Convites.MaxAsync(c => (int?)c.Ordem) ?? 0;
+            foreach (var pessoas in linhas)
+            {
+                var c = new Convite { Id = id, Nome = NomeDoConvite(pessoas), Codigo = NovoSegredo(), Ordem = ++ordem };
+                c.Convidados.AddRange(pessoas.Select((n, i) => new Convidado { Nome = n, Ordem = i }));
+                db.Add(c);
+                id = Guid.CreateVersion7();
+            }
+            try { await db.SaveChangesAsync(); }
+            catch (DbUpdateException) { return Results.Conflict(); }
+            return Salvo(eventoId);
+        });
+
+        // p_{id} muda o nome (vazio tira a pessoa), r_{id} anota a resposta dada por telefone, "novas" acrescenta uma por linha.
+        g.MapPost("/convites/{id:guid}", async (Guid eventoId, Guid id, IFormCollection campos, AppDb db) =>
+        {
+            await using var t = await db.Database.BeginTransactionAsync();
+            await TravarConvite(db, id);
+            var c = await db.Convites.Include(x => x.Convidados).FirstOrDefaultAsync(x => x.Id == id);
+            if (c is null) return Results.NotFound();
+            var f = new Formulario(campos);
+            c.Nome = f.Texto("nome", 80);
+            foreach (var p in c.Convidados.ToList())
+            {
+                if (!campos.ContainsKey($"p_{p.Id}")) continue;
+                if (f.TextoOpcional($"p_{p.Id}", 80) is not { } nome) { c.Convidados.Remove(p); db.Remove(p); continue; }
+                p.Nome = nome;
+                // Só vem o que o casal mudou: a resposta que o convidado mandou com a janela aberta não se perde.
+                if (campos.ContainsKey($"r_{p.Id}")) p.Resposta = f.Opcao<Resposta>($"r_{p.Id}");
+                if (campos.ContainsKey($"c_{p.Id}")) p.Restricao = f.TextoOpcional($"c_{p.Id}", 120);
+            }
+            var ordem = c.Convidados.Select(p => p.Ordem).DefaultIfEmpty(-1).Max();
+            var novas = (f.TextoOpcional("novas", 2000) ?? "").Split('\n', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
+            var idDaNova = IdDoEnvio(campos);   // o mesmo envio repetido não põe a pessoa duas vezes
+            if (novas.Length > 0 && await db.Convidados.AnyAsync(p => p.Id == idDaNova)) novas = [];
+            foreach (var n in novas) { var nova = new Convidado { Id = idDaNova, EventoId = eventoId, Nome = Cortar(n, 80), Ordem = ++ordem, ConviteId = id }; db.Add(nova); idDaNova = Guid.CreateVersion7(); }
+            if (!f.Ok) return Erro(eventoId, f.Erro!);
+            if (c.Convidados.Count is 0 or > 20) return Erro(eventoId, "pessoas");
+            if (await db.Convidados.CountAsync() + novas.Length > MaximoDeConvidados) return Erro(eventoId, "muitos");
+            try { await db.SaveChangesAsync(); }
+            catch (DbUpdateException) { return Results.Conflict(); }
+            await t.CommitAsync();
+            return Salvo(eventoId);
+        });
+
+        g.MapPost("/convites/{id:guid}/mover", async (Guid eventoId, Guid id, IFormCollection campos, AppDb db) =>
+        {
+            var l = await db.Convites.OrderBy(x => x.Ordem).ThenBy(x => x.Id).ToListAsync();
+            var de = l.FindIndex(x => x.Id == id);
+            if (de < 0) return Results.NotFound();
+            var c = l[de];
+            l.RemoveAt(de);
+            l.Insert(int.TryParse(campos["para"], out var lugar) ? Math.Clamp(lugar, 1, l.Count + 1) - 1 : Math.Max(0, de - 1), c);
+            for (var n = 0; n < l.Count; n++) l[n].Ordem = n + 1;
+            await db.SaveChangesAsync();
+            return Salvo(eventoId);
+        });
+
+        g.MapPost("/convites/{id:guid}/excluir", async (Guid eventoId, Guid id, IFormCollection _, AppDb db) =>
+        {
+            var c = await db.Convites.FirstOrDefaultAsync(x => x.Id == id);
+            if (c is null) return Results.NotFound();
+            if (await db.Promessas.AnyAsync(p => p.ConviteId == id)) return Erro(eventoId, "promessa");
+            db.Remove(c);
+            try { await db.SaveChangesAsync(); }
+            catch (DbUpdateException) { return Erro(eventoId, "promessa"); }   // o convidado prometeu neste instante
+            return Salvo(eventoId);
+        });
+
+        g.MapPost("/site", async (Guid eventoId, IFormCollection campos, AcessoAoEvento acesso, AppDb db) =>
+        {
+            var (f, e) = (new Formulario(campos), acesso.Evento!);
+            var endereco = Formulario.Limpo(campos, "endereco").ToLowerInvariant();
+            var hora = Formulario.Limpo(campos, "hora");
+            TimeOnly? quando = TimeOnly.TryParseExact(hora, "HH:mm", CultureInfo.InvariantCulture, DateTimeStyles.None, out var h) ? h : null;
+            if (!EnderecoAceito().IsMatch(endereco)) return Erro(eventoId, "endereco");
+            if (hora.Length > 0 && quando is null) return Erro(eventoId, "hora");
+            var antigo = e.Publicado ? e.Endereco : null;
+            (e.Endereco, e.Hora, e.Local, e.EnderecoDoLocal) = (endereco, quando, f.TextoOpcional("local", 120), f.TextoOpcional("enderecoDoLocal", 200));
+            (e.ComoPresentear, e.Traje, e.Recado, e.ConfirmarAte, e.Publicado) = (f.TextoOpcional("comoPresentear", 300), f.TextoOpcional("traje", 80), f.TextoOpcional("recado", 1000), f.DataOpcional("confirmarAte"), campos["publicado"] == "sim");
+            if (!f.Ok) return Erro(eventoId, f.Erro!);
+            if (e.Publicado && e.Data is null) return Erro(eventoId, "semdata");
+            if (e.ConfirmarAte > e.Data) return Erro(eventoId, "prazodepois");
+            if (await db.Eventos.AnyAsync(x => x.Id != e.Id && x.EnderecosAntigos.Contains(endereco))) return Erro(eventoId, "enderecousado");
+            if (antigo is not null && antigo != endereco) e.EnderecosAntigos = [.. e.EnderecosAntigos.Append(antigo).Where(x => x != endereco).Distinct()];
+            try { await db.SaveChangesAsync(); }
+            catch (DbUpdateException x) when (x.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation }) { return Erro(eventoId, "enderecousado"); }
+            return Salvo(eventoId);
+        });
+
+        static void LerPresente(Formulario f, Presente p) =>
+            (p.Nome, p.Descricao, p.Valor, p.Partes) = (f.Texto("nome", 120), f.TextoOpcional("descricao", 200), f.Valor("valor"), f.Inteiro("partes", 1, 500, "quantidade"));
+
+        g.MapPost("/presentes", async (Guid eventoId, IFormCollection campos, AppDb db) =>
+        {
+            var f = new Formulario(campos);
+            var p = new Presente { Id = IdDoEnvio(campos), Nome = "", Ordem = (await db.Presentes.MaxAsync(x => (int?)x.Ordem) ?? 0) + 1 };
+            LerPresente(f, p);
+            if (!f.Ok) return Erro(eventoId, f.Erro!);
+            if (await db.Presentes.AnyAsync(x => x.Id == p.Id)) return Salvo(eventoId);
+            if (await db.Presentes.CountAsync() >= 200) return Erro(eventoId, "muitos");
+            db.Add(p);
+            try { await db.SaveChangesAsync(); }
+            catch (DbUpdateException) { return Results.Conflict(); }
+            return Salvo(eventoId);
+        });
+
+        g.MapPost("/presentes/{id:guid}", async (Guid eventoId, Guid id, IFormCollection campos, AppDb db) =>
+        {
+            await using var t = await db.Database.BeginTransactionAsync();
+            await Travar(db, id);
+            var p = await db.Presentes.Include(x => x.Promessas).FirstOrDefaultAsync(x => x.Id == id);
+            if (p is null) return Results.NotFound();
+            var f = new Formulario(campos);
+            LerPresente(f, p);
+            if (!f.Ok) return Erro(eventoId, f.Erro!);
+            if (p.Partes < p.Promessas.Sum(x => x.Partes)) return Erro(eventoId, "partes");
+            await db.SaveChangesAsync();
+            await t.CommitAsync();
+            return Salvo(eventoId);
+        });
+
+        g.MapPost("/presentes/{id:guid}/excluir", async (Guid eventoId, Guid id, IFormCollection _, AppDb db) =>
+        {
+            var p = await db.Presentes.FirstOrDefaultAsync(x => x.Id == id);
+            if (p is null) return Results.NotFound();
+            if (await db.Promessas.AnyAsync(x => x.PresenteId == id)) return Erro(eventoId, "promessa");
+            db.Remove(p);
+            try { await db.SaveChangesAsync(); }
+            catch (DbUpdateException) { return Erro(eventoId, "promessa"); }
+            return Salvo(eventoId);
+        });
+
+        // Só aqui a promessa vira dinheiro guardado. Desfazer tira o aporte criado por ela.
+        g.MapPost("/promessas/{id:guid}", async (Guid eventoId, Guid id, IFormCollection campos, AppDb db, Relogio relogio) =>
+        {
+            await using var t = await db.Database.BeginTransactionAsync();
+            await db.Database.ExecuteSqlAsync($"select 1 from \"Promessas\" where \"Id\" = {id} for update");
+            var p = await db.Promessas.Include(x => x.Presente).Include(x => x.Convite).FirstOrDefaultAsync(x => x.Id == id);
+            if (p is null) return Results.NotFound();
+            if (campos["recebido"] == "sim" && p.RecebidaEm is null)
+            {
+                var a = new Aporte { Quem = p.Convite!.Nome, Valor = p.Valor, Data = relogio.Hoje, Nota = $"Presente: {p.Presente!.Nome}" };
+                db.Add(a);
+                (p.RecebidaEm, p.AporteId) = (relogio.Hoje, a.Id);
+            }
+            else if (campos["recebido"] == "nao" && p.RecebidaEm is not null)
+            {
+                if (await db.Aportes.FirstOrDefaultAsync(a => a.Id == p.AporteId) is { } a) db.Remove(a);
+                (p.RecebidaEm, p.AporteId) = (null, null);
+            }
+            try { await db.SaveChangesAsync(); }
+            catch (DbUpdateConcurrencyException) { return Results.Conflict(); }   // o aporte foi apagado neste instante
+            await t.CommitAsync();
+            return Salvo(eventoId);
+        });
+
+        g.MapPost("/promessas/{id:guid}/excluir", async (Guid eventoId, Guid id, IFormCollection _, AppDb db) =>
+        {
+            var p = await db.Promessas.FirstOrDefaultAsync(x => x.Id == id);
+            if (p is null) return Results.NotFound();
+            return await Apagar(db, id) ? Salvo(eventoId) : Erro(eventoId, "recebido");
+        });
+    }
+
+    /// <summary>Uma pessoa por vez mexe nas partes de um presente: duas promessas ao mesmo tempo não passam do total.</summary>
+    internal static Task Travar(AppDb db, Guid presenteId) =>
+        db.Database.ExecuteSqlAsync($"select 1 from \"Presentes\" where \"Id\" = {presenteId} for update");
+
+    /// <summary>O casal e o convidado não mexem no mesmo convite ao mesmo tempo.</summary>
+    internal static Task TravarConvite(AppDb db, Guid conviteId) =>
+        db.Database.ExecuteSqlAsync($"select 1 from \"Convites\" where \"Id\" = {conviteId} for update");
+
+    /// <summary>Apaga só se ainda não foi recebida, em um passo único no banco.</summary>
+    internal static async Task<bool> Apagar(AppDb db, Guid promessaId) =>
+        await db.Promessas.Where(p => p.Id == promessaId && p.RecebidaEm == null).ExecuteDeleteAsync() == 1;
+}

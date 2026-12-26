@@ -7,16 +7,16 @@ namespace Plataforma.Testes;
 [Collection("site")]
 public class PainelNovo(Site site)
 {
-    private static async Task<JsonElement> Json(Navegador n, string caminho) =>
+    internal static async Task<JsonElement> Json(Navegador n, string caminho) =>
         JsonDocument.Parse(await n.Http.GetStringAsync(caminho)).RootElement;
 
-    private static async Task<HttpResponseMessage> Mandar(Navegador n, string caminho, Dictionary<string, string> campos)
+    internal static async Task<HttpResponseMessage> Mandar(Navegador n, string caminho, Dictionary<string, string> campos)
     {
         campos["__RequestVerificationToken"] = (await Json(n, "/api/eu")).GetProperty("token").GetString()!;
         return await n.Http.PostAsync("/api" + caminho, new FormUrlEncodedContent(campos));
     }
 
-    private static string Para(HttpResponseMessage r)
+    internal static string Para(HttpResponseMessage r)
     {
         Assert.Equal(HttpStatusCode.NoContent, r.StatusCode);
         Assert.Null(r.Headers.Location);

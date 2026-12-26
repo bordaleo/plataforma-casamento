@@ -143,6 +143,83 @@ namespace Plataforma.Web.Dados.Migracoes
                         });
                 });
 
+            modelBuilder.Entity("Plataforma.Web.Dominio.Convidado", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("ConviteId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("EventoId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Nome")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)");
+
+                    b.Property<int>("Ordem")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Resposta")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<string>("Restricao")
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("EventoId");
+
+                    b.HasIndex("EventoId", "ConviteId");
+
+                    b.ToTable("Convidados");
+                });
+
+            modelBuilder.Entity("Plataforma.Web.Dominio.Convite", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Codigo")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)");
+
+                    b.Property<Guid>("EventoId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Nome")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)");
+
+                    b.Property<int>("Ordem")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Recado")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<DateTime?>("RespondidoEm")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Codigo")
+                        .IsUnique();
+
+                    b.HasIndex("EventoId");
+
+                    b.ToTable("Convites");
+                });
+
             modelBuilder.Entity("Plataforma.Web.Dominio.Evento", b =>
                 {
                     b.Property<Guid>("Id")
@@ -153,14 +230,42 @@ namespace Plataforma.Web.Dados.Migracoes
                         .HasMaxLength(64)
                         .HasColumnType("character varying(64)");
 
+                    b.Property<string>("ComoPresentear")
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)");
+
+                    b.Property<DateOnly?>("ConfirmarAte")
+                        .HasColumnType("date");
+
                     b.Property<DateTime>("CriadoEm")
                         .HasColumnType("timestamp with time zone");
 
                     b.Property<DateOnly?>("Data")
                         .HasColumnType("date");
 
+                    b.Property<string>("Endereco")
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)");
+
+                    b.Property<string>("EnderecoDoLocal")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.PrimitiveCollection<List<string>>("EnderecosAntigos")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("text[]")
+                        .HasDefaultValueSql("'{}'");
+
                     b.Property<string>("Foto")
                         .HasColumnType("text");
+
+                    b.Property<TimeOnly?>("Hora")
+                        .HasColumnType("time without time zone");
+
+                    b.Property<string>("Local")
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)");
 
                     b.Property<decimal>("Meta")
                         .HasPrecision(14, 2)
@@ -171,14 +276,28 @@ namespace Plataforma.Web.Dados.Migracoes
                         .HasMaxLength(120)
                         .HasColumnType("character varying(120)");
 
+                    b.Property<bool>("Publicado")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("Recado")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)");
+
                     b.Property<string>("Tipo")
                         .IsRequired()
                         .HasMaxLength(20)
                         .HasColumnType("character varying(20)");
 
+                    b.Property<string>("Traje")
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)");
+
                     b.HasKey("Id");
 
                     b.HasIndex("CodigoConvite")
+                        .IsUnique();
+
+                    b.HasIndex("Endereco")
                         .IsUnique();
 
                     b.ToTable("Eventos");
@@ -224,6 +343,10 @@ namespace Plataforma.Web.Dados.Migracoes
 
                     b.Property<int>("Ordem")
                         .HasColumnType("integer");
+
+                    b.Property<decimal?>("PorPessoa")
+                        .HasPrecision(14, 2)
+                        .HasColumnType("numeric(14,2)");
 
                     b.Property<decimal>("Previsto")
                         .HasPrecision(14, 2)
@@ -296,6 +419,96 @@ namespace Plataforma.Web.Dados.Migracoes
                         .IsUnique();
 
                     b.ToTable("Parcelas");
+                });
+
+            modelBuilder.Entity("Plataforma.Web.Dominio.Presente", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Descricao")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<Guid>("EventoId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Nome")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)");
+
+                    b.Property<int>("Ordem")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("Partes")
+                        .HasColumnType("integer");
+
+                    b.Property<decimal>("Valor")
+                        .HasPrecision(14, 2)
+                        .HasColumnType("numeric(14,2)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("EventoId");
+
+                    b.ToTable("Presentes", t =>
+                        {
+                            t.HasCheckConstraint("CK_Presentes_Valor", "\"Valor\" > 0 and \"Partes\" > 0");
+                        });
+                });
+
+            modelBuilder.Entity("Plataforma.Web.Dominio.Promessa", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("AporteId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("ConviteId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("EventoId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateOnly>("Mes")
+                        .HasColumnType("date");
+
+                    b.Property<int>("Partes")
+                        .HasColumnType("integer");
+
+                    b.Property<Guid>("PresenteId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Recado")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<DateOnly?>("RecebidaEm")
+                        .HasColumnType("date");
+
+                    b.Property<decimal>("Valor")
+                        .HasPrecision(14, 2)
+                        .HasColumnType("numeric(14,2)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AporteId")
+                        .IsUnique();
+
+                    b.HasIndex("EventoId");
+
+                    b.HasIndex("EventoId", "ConviteId");
+
+                    b.HasIndex("EventoId", "PresenteId");
+
+                    b.ToTable("Promessas", t =>
+                        {
+                            t.HasCheckConstraint("CK_Promessas_Valor", "\"Valor\" > 0 and \"Partes\" > 0");
+                        });
                 });
 
             modelBuilder.Entity("Plataforma.Web.Dominio.Usuario", b =>
@@ -410,6 +623,33 @@ namespace Plataforma.Web.Dados.Migracoes
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("Plataforma.Web.Dominio.Convidado", b =>
+                {
+                    b.HasOne("Plataforma.Web.Dominio.Evento", null)
+                        .WithMany()
+                        .HasForeignKey("EventoId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Plataforma.Web.Dominio.Convite", "Convite")
+                        .WithMany("Convidados")
+                        .HasForeignKey("EventoId", "ConviteId")
+                        .HasPrincipalKey("EventoId", "Id")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Convite");
+                });
+
+            modelBuilder.Entity("Plataforma.Web.Dominio.Convite", b =>
+                {
+                    b.HasOne("Plataforma.Web.Dominio.Evento", null)
+                        .WithMany()
+                        .HasForeignKey("EventoId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("Plataforma.Web.Dominio.ItemOrcamento", b =>
                 {
                     b.HasOne("Plataforma.Web.Dominio.Evento", null)
@@ -456,6 +696,47 @@ namespace Plataforma.Web.Dados.Migracoes
                     b.Navigation("Item");
                 });
 
+            modelBuilder.Entity("Plataforma.Web.Dominio.Presente", b =>
+                {
+                    b.HasOne("Plataforma.Web.Dominio.Evento", null)
+                        .WithMany()
+                        .HasForeignKey("EventoId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Plataforma.Web.Dominio.Promessa", b =>
+                {
+                    b.HasOne("Plataforma.Web.Dominio.Evento", null)
+                        .WithMany()
+                        .HasForeignKey("EventoId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Plataforma.Web.Dominio.Convite", "Convite")
+                        .WithMany()
+                        .HasForeignKey("EventoId", "ConviteId")
+                        .HasPrincipalKey("EventoId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Plataforma.Web.Dominio.Presente", "Presente")
+                        .WithMany("Promessas")
+                        .HasForeignKey("EventoId", "PresenteId")
+                        .HasPrincipalKey("EventoId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Convite");
+
+                    b.Navigation("Presente");
+                });
+
+            modelBuilder.Entity("Plataforma.Web.Dominio.Convite", b =>
+                {
+                    b.Navigation("Convidados");
+                });
+
             modelBuilder.Entity("Plataforma.Web.Dominio.Evento", b =>
                 {
                     b.Navigation("Membros");
@@ -464,6 +745,11 @@ namespace Plataforma.Web.Dados.Migracoes
             modelBuilder.Entity("Plataforma.Web.Dominio.ItemOrcamento", b =>
                 {
                     b.Navigation("Parcelas");
+                });
+
+            modelBuilder.Entity("Plataforma.Web.Dominio.Presente", b =>
+                {
+                    b.Navigation("Promessas");
                 });
 #pragma warning restore 612, 618
         }

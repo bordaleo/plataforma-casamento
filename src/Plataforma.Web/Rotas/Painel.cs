@@ -10,13 +10,15 @@ namespace Plataforma.Web.Rotas;
 /// <summary>Entrega o site e o painel (compilados em web/dist) e os dados em JSON que o painel usa.</summary>
 public static class Painel
 {
+    internal static string Pasta(WebApplication app) => Path.GetFullPath(app.Configuration["Site:Pasta"] ?? "../../web/dist", app.Environment.ContentRootPath);
+
     /// <summary>
     /// Precisa vir antes de UseRouting. Páginas novas saem de web/dist. Um POST em /api/x usa a mesma rota de formulário x,
     /// com as mesmas validações, e recebe 204 com o cabeçalho X-Para no lugar do redirecionamento.
     /// </summary>
     public static void UsarSiteNovo(this WebApplication app)
     {
-        var pasta = Path.GetFullPath(app.Configuration["Site:Pasta"] ?? "../../web/dist", app.Environment.ContentRootPath);
+        var pasta = Pasta(app);
         if (!File.Exists(Path.Combine(pasta, "index.html")) && app.Environment.IsProduction())
             throw new InvalidOperationException($"O site não foi compilado: falta index.html em {pasta}.");
         if (Directory.Exists(pasta))
@@ -35,6 +37,7 @@ public static class Painel
                     http.Response.Redirect("/painel" + evento + entrou);
                     return Task.CompletedTask;
                 }
+                if (p is "/casamento" or "/casamento.html") { http.Request.Path = "/casamento"; return proximo(); }   // o servidor preenche o título e a foto
                 if (partes is ["convite", _]) p = "/convite";
                 var pagina = p == "/" ? "/index.html" : p + ".html";
                 if (!Path.HasExtension(p) && arquivos.GetFileInfo(pagina).Exists)
@@ -71,7 +74,7 @@ public static class Painel
         });
     }
 
-    private static long Centavos(decimal v) => decimal.ToInt64(v * 100);
+    internal static long Centavos(decimal v) => decimal.ToInt64(v * 100);
 
     public static void MapPainel(this WebApplication app)
     {
@@ -99,17 +102,32 @@ public static class Painel
             http.Response.Headers.CacheControl = "no-store";
             var e = acesso.Evento!;
             var aportes = await db.Aportes.AsNoTracking().OrderByDescending(a => a.Data).ThenByDescending(a => a.Id).ToListAsync();
+            var convites = await db.Convites.AsNoTracking().Include(c => c.Convidados).OrderBy(c => c.Ordem).ThenBy(c => c.Id).ToListAsync();
+            var presentes = await db.Presentes.AsNoTracking().Include(p => p.Promessas).OrderBy(p => p.Ordem).ThenBy(p => p.Id).ToListAsync();
+            // Quem disse que não vai sai da conta; quem ainda não respondeu continua, para o casal não ser pego de surpresa.
+            string[] lista = [.. convites.SelectMany(c => c.Convidados.OrderBy(p => p.Ordem).ThenBy(p => p.Id)).Where(p => p.Resposta != Resposta.NaoVai).Select(p => p.Nome)];
+            var dePresente = presentes.SelectMany(p => p.Promessas).Where(p => p.AporteId is not null).Select(p => p.AporteId!.Value).ToHashSet();
             var itens = await db.Itens.AsNoTracking().Include(i => i.Parcelas).OrderBy(i => i.Ordem).ThenBy(i => i.Id).ToListAsync();
             return Results.Json(new
             {
                 relogio.Hoje,
-                Evento = new { e.Id, e.Nome, e.Data, Meta = Centavos(e.Meta), e.Foto, Convite = e.CodigoConvite, Pessoas = e.Membros.Select(m => m.Usuario!.Nome) },
-                Aportes = aportes.Select(a => new { a.Id, a.Quem, Valor = Centavos(a.Valor), a.Data, a.Nota }),
+                Evento = new { e.Id, e.Nome, e.Data, Meta = Centavos(e.Meta), e.Foto, e.Endereco, e.Publicado, Hora = e.Hora?.ToString("HH:mm"), e.Local, e.EnderecoDoLocal, e.Traje, e.Recado, e.ComoPresentear, e.ConfirmarAte, Convite = e.CodigoConvite, Pessoas = e.Membros.Select(m => m.Usuario!.Nome) },
+                Aportes = aportes.Select(a => new { a.Id, a.Quem, Valor = Centavos(a.Valor), a.Data, a.Nota, Presente = dePresente.Contains(a.Id) }),
                 Itens = itens.Select(i => new
                 {
-                    i.Id, Nome = i.Descricao, i.Categoria, i.Fornecedor, i.Contato, Previsto = Centavos(i.Previsto),
-                    Contratado = i.Contratado is { } c ? Centavos(c) : (long?)null, i.Unidades, Minimo = i.MinimoDeUnidades, i.Nomes,
+                    i.Id, Nome = i.Descricao, i.Categoria, i.Fornecedor, i.Contato, Previsto = Centavos(i.PorPessoa * lista.Length ?? i.Previsto), PorPessoa = i.PorPessoa is { } pp ? Centavos(pp) : (long?)null,
+                    Contratado = i.Contratado is { } c ? Centavos(c) : (long?)null, Unidades = i.PorPessoa is null ? i.Unidades : lista.Length > 0 ? lista.Length : null, Minimo = i.MinimoDeUnidades, Nomes = i.PorPessoa is null ? [.. i.Nomes] : lista,
                     Parcelas = i.Parcelas.OrderBy(p => p.Numero).Select(p => new { p.Id, p.Numero, Valor = Centavos(p.Valor), p.Vencimento, p.PagoEm }),
+                }),
+                Convites = convites.Select(c => new
+                {
+                    c.Id, c.Nome, c.Codigo, c.Recado, c.RespondidoEm,
+                    Pessoas = c.Convidados.OrderBy(p => p.Ordem).ThenBy(p => p.Id).Select(p => new { p.Id, p.Nome, Resposta = p.Resposta.ToString(), p.Restricao }),
+                }),
+                Presentes = presentes.Select(p => new
+                {
+                    p.Id, p.Nome, p.Descricao, Valor = Centavos(p.Valor), p.Partes,
+                    Promessas = p.Promessas.OrderBy(x => x.Mes).ThenBy(x => x.Id).Select(x => new { x.Id, x.ConviteId, x.Partes, Valor = Centavos(x.Valor), x.Mes, x.Recado, x.RecebidaEm }),
                 }),
             });
         }).RequireAuthorization().AddEndpointFilter<SomenteMembros>();
