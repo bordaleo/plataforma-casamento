@@ -555,3 +555,43 @@ Nenhuma é ruim por definição; ficaram fora das 10 por serem repetidas, distan
 - **A pessoa ao seu lado:** Na confirmação, o convidado pode contar uma história curta que aceita dividir com a mesa.
 - **A festa que vocês não viram:** O sistema dá a cada convidado voluntário uma única missão de foto, ligada a um lugar e horário em que os noivos estarão ocupados: a mãe segundos antes da entrada, a cozinha, as crianças debaixo da mesa.
 - **A cadeira de quem falta:** Para alguém que já morreu ou não poderá estar, um noivo ou parente abre uma página reservada e convida quem conviveu com a pessoa a gravar uma lembrança.
+
+## Segunda versão: site e sistema separados (26/12/2026)
+
+A primeira versão foi reprovada no visual. Ela está guardada na tag `primeira-versao` do git. As funções e as ideias continuam; a cara mudou por inteiro.
+
+- **Site** (antes do login): `web/`, feito em Astro. **Sistema** (depois do login): `/painel`, em React. Tudo em JavaScript, sem TypeScript.
+- **C# e PostgreSQL ficaram** para login, contas e regras de segurança, porque já tinham testes. As páginas compiladas saem do mesmo servidor, então o custo de hospedagem não muda.
+- As contas de tela estão em `web/src/lib/contas.js`, em centavos, com testes que repetem os casos do C#.
+- **Nome provisório: Valsar.** valsar.com.br aparecia livre em 26/12/2026. Fica em `web/src/lib/marca.js`. Outras opções: Longa Mesa, Dia Claro, Alvorea e Com os Nossos. Falta consultar o INPI e decidir; "Sonho de Valsa" é marca famosa e entra nessa consulta.
+- Fotos do Unsplash, com autoria em `web/fotos/CREDITOS.md`. São pessoas de banco de imagens: nunca apresentar como clientes.
+
+| Pacote | Para quê | Licença |
+|---|---|---|
+| astro 7, @astrojs/react | montar as páginas | MIT |
+| react 19 | painel e simuladores | MIT |
+| gsap 3.15 | cenas que mudam ao rolar | gratuita, inclusive em produto pago (não é MIT) |
+| lenis 1.3 | rolagem suave | MIT |
+| Archivo e Bodoni Moda | letras, hospedadas no projeto | OFL |
+
+Tailwind foi descartado: o visual é todo próprio e não precisou dele.
+
+Entrar, criar conta, senha e o link para chamar o par já estão no visual novo. Endereços antigos do sistema levam ao painel.
+
+Regras que nasceram da revisão:
+
+- "Cabe" não é "pago". O painel só diz que algo foi pago quando a parcela está marcada como paga.
+- O primeiro valor anotado é o que o casal já tinha. Ele não entra na média do mês, para a previsão não prometer dinheiro que não vem.
+- Convite, lista de presença e presentes aparecem no site como "em breve", porque ainda são demonstração.
+- O mesmo envio repetido (conexão ruim, dois toques) grava uma vez só.
+
+Falta fazer:
+
+- Convidados, Nosso site e Presentes no visual novo e funcionando de verdade.
+- Página de erro no visual novo.
+- Privacidade, termos e contato, antes de abrir ao público.
+- Aviso quando os dois mudam o mesmo item ao mesmo tempo. Hoje vale a última gravação.
+- Teste em iPhone e Android de verdade.
+- O Dockerfile já compila o site, mas nunca foi testado em um servidor.
+
+O dono decide: nome, preços, o que entra no grátis, quem paga a taxa do presente e quando publicar.

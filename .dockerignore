@@ -1,6 +1,10 @@
 **/bin
 **/obj
-node_modules
+**/node_modules
+web/dist
+web/.astro
+web/fotos
+web/ferramentas
 .local
 .git
 .claude
