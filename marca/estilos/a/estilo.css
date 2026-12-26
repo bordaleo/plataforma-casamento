@@ -21,6 +21,7 @@ body {
 
 h1, h2, h3, p, ol, dl, dd, fieldset { margin: 0; padding: 0; }
 ol { list-style: none; }
+svg, img { display: block; }
 strong { font-weight: var(--peso-forte); }
 
 /* Campos de cor: cada um define tinta e papel; o resto herda */
@@ -88,7 +89,7 @@ strong { font-weight: var(--peso-forte); }
   align-items: center;
   justify-content: center;
   min-height: var(--menu-altura);
-  padding: var(--e-1);
+  padding: var(--e-1) 0;
   color: var(--cor-papel);
   font-size: var(--t-menu);
   font-weight: var(--peso-forte);
@@ -205,7 +206,7 @@ html:has(.tem-menu) { scroll-padding-bottom: calc(var(--menu-altura) + var(--e-5
 /* Programacao: bloco cheio, bloco ate a fracao, so contorno */
 .programacao { padding: var(--margem); }
 .lista { container: lista / inline-size; }
-.lista-itens { display: grid; gap: var(--e-2); }
+.lista-itens { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--e-2); }
 
 .item {
   position: relative;
@@ -263,8 +264,7 @@ html:has(.tem-menu) { scroll-padding-bottom: calc(var(--menu-altura) + var(--e-5
 
 /* Pagamento e ritmo do mes */
 .pagamento, .mes { padding: var(--e-5) var(--margem); }
-.bloco { container-type: inline-size; display: grid; gap: var(--e-3); align-content: start; }
-.pagamento .chamada { padding-top: var(--e-2); }
+.bloco { container-type: inline-size; display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--e-3); align-content: start; }
 .medidor {
   position: relative;
   isolation: isolate;
@@ -276,7 +276,12 @@ html:has(.tem-menu) { scroll-padding-bottom: calc(var(--menu-altura) + var(--e-5
 
 /* Convite */
 .capa { display: flex; flex-direction: column; }
-.capa-nomes { padding: var(--e-5) var(--margem); }
+/* Varal: a bandeirinha do simbolo, esticada para ocupar a altura que sobrar */
+.bandeirinhas { width: 100%; height: var(--varal); }
+.bandeira-guardado { fill: var(--cor-guardado); }
+.bandeira-papel { fill: var(--cor-papel); }
+.bandeira-cartaz { fill: var(--cor-cartaz); }
+.capa-nomes { padding: var(--e-4) var(--margem) var(--e-5); }
 .capa-nomes h1 { display: grid; }
 .capa-nomes span + span { margin-top: 0.1em; }
 .linha-marina { font-size: var(--t-linha-marina); }
@@ -291,7 +296,7 @@ html:has(.tem-menu) { scroll-padding-bottom: calc(var(--menu-altura) + var(--e-5
 .capa-quando p { text-wrap: balance; }
 
 .parte { padding: var(--e-5) var(--margem); }
-.pilha { container: pilha / inline-size; display: grid; gap: var(--e-4); }
+.pilha { container: pilha / inline-size; display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--e-4); }
 
 .lugares-lista { display: grid; gap: var(--e-2); }
 .lugar {
@@ -354,7 +359,7 @@ html:has(.tem-menu) { scroll-padding-bottom: calc(var(--menu-altura) + var(--e-5
 }
 
 /* Campo de texto */
-.grupo { display: grid; gap: var(--e-2); min-width: 0; border: 0; }
+.grupo { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--e-2); min-width: 0; border: 0; }
 .grupo legend { padding: 0 0 var(--e-2); }
 .rotulo { font-weight: var(--peso-forte); }
 .campo {
@@ -370,6 +375,7 @@ html:has(.tem-menu) { scroll-padding-bottom: calc(var(--menu-altura) + var(--e-5
 .campo span { padding-left: var(--e-3); }
 .campo input {
   flex: 1;
+  width: 100%;
   min-width: 0;
   min-height: var(--toque);
   padding: var(--e-2) var(--e-3);
@@ -426,8 +432,8 @@ html:has(.tem-menu) { scroll-padding-bottom: calc(var(--menu-altura) + var(--e-5
   .sobra p + p .valor { display: inline; }
 }
 
-@container pilha (min-width: 36rem) {
-  .lugares-lista { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+@container pilha (min-width: 32rem) {
+  .lugar { grid-template-columns: 15rem minmax(0, 1fr); align-items: center; }
 }
 
 @media (min-width: 40rem) {
@@ -450,9 +456,10 @@ html:has(.tem-menu) { scroll-padding-bottom: calc(var(--menu-altura) + var(--e-5
   .acoes { grid-template-columns: 1fr; justify-content: stretch; }
   .pagamento, .mes { padding-block: var(--e-6); }
 
-  .convite { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .convite { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); }
   .capa { min-height: 100vh; }
-  .capa-nomes { flex: 1; padding-block: var(--margem); }
+  .bandeirinhas { flex: 1 0 var(--varal); }
+  .capa-nomes { padding-block: var(--margem); }
   .capa-quando { padding-block: var(--e-5); }
   .parte { padding-block: var(--e-6); }
 }
@@ -468,7 +475,7 @@ html:has(.tem-menu) { scroll-padding-bottom: calc(var(--menu-altura) + var(--e-5
   @keyframes encher { from { transform: scaleX(0); } }
 }
 @media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after { transition: none; animation: none; }
+  *, *::before, *::after { transition: none !important; animation: none !important; }
   .botao:active { transform: none; }
 }
 

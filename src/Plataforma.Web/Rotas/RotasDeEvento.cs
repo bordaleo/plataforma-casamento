@@ -68,6 +68,26 @@ public static class RotasDeEvento
             return Voltar($"/e/{eventoId}/ajustes", "aviso", "salvo");
         });
 
+        g.MapPost("/foto", async (Guid eventoId, IFormCollection campos, AcessoAoEvento acesso, AppDb db, IFotos fotos, CancellationToken ct) =>
+        {
+            var arquivo = campos.Files["foto"];
+            if (arquivo is null or { Length: 0 or > Imagem.Maximo }) return Voltar($"/e/{eventoId}/ajustes", "erro", "foto");
+            using var memoria = new MemoryStream();
+            await arquivo.CopyToAsync(memoria, ct);
+            var bytes = memoria.ToArray();
+            if (Imagem.Tipo(bytes) is null) return Voltar($"/e/{eventoId}/ajustes", "erro", "foto");
+            acesso.Evento!.Foto = await fotos.Guardar(eventoId, bytes, ct);
+            await db.SaveChangesAsync(ct);
+            return Voltar($"/e/{eventoId}/ajustes", "aviso", "salvo");
+        });
+
+        g.MapGet("/foto", async (Guid eventoId, HttpContext http, IFotos fotos, CancellationToken ct) =>
+        {
+            if (fotos is not FotosEmPasta pasta || await pasta.Ler(eventoId, ct) is not { } bytes || Imagem.Tipo(bytes) is not { } tipo) return Results.NotFound();
+            http.Response.Headers.CacheControl = "private, max-age=3600";
+            return Results.Bytes(bytes, tipo);
+        });
+
         g.MapPost("/convite/novo", async (Guid eventoId, IFormCollection _, AcessoAoEvento acesso, AppDb db) =>
         {
             acesso.Evento!.CodigoConvite = NovoSegredo();

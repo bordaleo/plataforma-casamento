@@ -34,6 +34,7 @@ public static class Avisos
         ["texto"] = "Preencha os campos obrigatórios. Pode ser que algum texto esteja longo demais.",
         ["parcelas"] = "Use de 1 a 60 parcelas.",
         ["quantidade"] = "Use uma quantidade entre 1 e 5.000.",
+        ["foto"] = "Use uma foto JPG, PNG ou WebP de até 5 MB.",
         ["pago"] = "Este item já tem parcela paga. Desmarque o pagamento antes de mudar o contrato.",
         ["muitas"] = "Muitas tentativas seguidas. Espere um minuto.",
     };

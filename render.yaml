@@ -19,5 +19,13 @@ services:
         value: brevo
       - key: Email__Remetente
         sync: false
+      - key: Fotos__Provedor
+        value: cloudinary
+      - key: Cloudinary__Nuvem
+        sync: false
+      - key: Cloudinary__Chave
+        sync: false
+      - key: Cloudinary__Segredo
+        sync: false
       - key: Brevo__ApiKey
         sync: false

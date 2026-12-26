@@ -19,7 +19,6 @@
   /* Cores por funcao */
   --cor-papel: #ffffff;
   --cor-texto: #0b0b0b;
-  --cor-texto-apoio: #5c5c5c;
   --cor-cartaz: #0a3bd6;
   --cor-guardado: #ffc20a;
   --cor-agora: #db2b12;
@@ -84,6 +83,7 @@
   --menu-altura: 3.75rem;
   --regua: 2.75rem;
   --simbolo: 2.5rem;
+  --varal: clamp(5.5rem, 24vw, 9rem);
 
   /* Parte da mesa ja paga (23 de 90). Alinha o texto do proximo lugar. */
   --mesa-paga: 25.556%;

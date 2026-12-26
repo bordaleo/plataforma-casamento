@@ -49,6 +49,7 @@ public class Site : WebApplicationFactory<Program>, IAsyncLifetime
         b.UseSetting("ConnectionStrings:Banco", conexao);
         b.UseSetting("Limites:ContaPorMinuto", "100000");
         b.UseSetting("Email:Pasta", PastaDeEmails);
+        b.UseSetting("Fotos:Pasta", Path.Combine(PastaDeEmails, "fotos"));
     }
 
     public async Task<T> NoBanco<T>(Func<AppDb, Task<T>> f)

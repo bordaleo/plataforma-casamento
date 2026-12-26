@@ -26,6 +26,8 @@ public class Evento
     public required string Nome { get; set; }
     public DateOnly? Data { get; set; }
     public decimal Meta { get; set; }
+    /// <summary>Endereço da foto, dado por IFotos.</summary>
+    public string? Foto { get; set; }
     /// <summary>Código de uso único para o parceiro entrar. Fica nulo depois de usado.</summary>
     public string? CodigoConvite { get; set; }
     public DateTime CriadoEm { get; set; } = DateTime.UtcNow;

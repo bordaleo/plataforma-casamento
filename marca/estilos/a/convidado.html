@@ -13,6 +13,11 @@
 
   <div class="convite">
     <header class="capa fundo-agora">
+      <svg class="bandeirinhas" viewBox="0 0 360 120" preserveAspectRatio="none" aria-hidden="true" focusable="false">
+        <path class="bandeira-guardado" d="M0 0h60v120L30 88 0 120zM180 0h60v120l-30-32-30 32z"/>
+        <path class="bandeira-papel" d="M60 0h60v120L90 88l-30 32zM240 0h60v120l-30-32-30 32z"/>
+        <path class="bandeira-cartaz" d="M120 0h60v120l-30-32-30 32zM300 0h60v120l-30-32-30 32z"/>
+      </svg>
       <div class="capa-nomes">
         <h1 class="cartaz-titulo"><span class="linha-marina">Marina </span><span class="linha-davi">e Davi </span><span class="linha-casam">se casam</span></h1>
       </div>
@@ -22,6 +27,7 @@
       </div>
     </header>
 
+    <div class="coluna">
     <main id="resposta">
       <!-- method="dialog" fora de um dialog valida os campos e nao envia nada: e uma demonstracao -->
       <form method="dialog">
@@ -55,7 +61,7 @@
             <div class="grupo">
               <label class="rotulo" for="valor">Valor do presente (se quiser)</label>
               <div class="campo"><span aria-hidden="true">R$</span><input id="valor" name="valor" type="text" inputmode="decimal" autocomplete="off" maxlength="12" pattern="[0-9.]+(,[0-9]{1,2})?" title="Só números e vírgula" aria-describedby="erro-valor"></div>
-              <p class="erro" id="erro-valor">Não deu para ler o valor. Use só números e vírgula.</p>
+              <p class="erro" id="erro-valor">Use só números e vírgula no valor.</p>
             </div>
             <fieldset class="grupo">
               <legend class="rotulo">Quando fica melhor para você?</legend>
@@ -73,12 +79,13 @@
           <button class="botao botao-principal" type="submit">Responder</button>
         </div>
       </form>
+    </main>
 
       <footer class="rodape fundo-papel">
         <p><img src="icone.svg" alt="" width="28" height="28">Feito com Nome provisório</p>
         <p>Demonstração</p>
       </footer>
-    </main>
+    </div>
   </div>
 </body>
 </html>

@@ -1,0 +1,111 @@
+/* Estilo C: Mesa posta. Todas as decisões visuais ficam aqui. */
+@font-face {
+  font-family: "Gabarito";
+  src: url("../../letras/gabarito.woff2") format("woff2");
+  font-weight: 400 900;
+  font-style: normal;
+  font-display: swap;
+}
+
+:root {
+  color-scheme: light;
+
+  /* Cores por função */
+  --salao: #2e1433;            /* berinjela: só no salão e no convite */
+  --salao-claro: #47264d;      /* hover sobre berinjela */
+  --salao-texto: #f6f2f8;
+  --salao-texto-2: #d3c4d9;
+  --salao-linha: #a48dac;      /* contorno de lugar vazio */
+
+  --fundo: #f4f1f6;            /* lilás acinzentado quase branco */
+  --fundo-2: #e7e0eb;
+  --papel: #ffffff;
+  --texto: #2a1730;
+  --texto-2: #5d4d65;
+  --linha: #cbbfd1;
+  --contorno: #7d6a86;         /* borda de campo, 3:1 no claro */
+
+  --folha: #3fa35a;
+  --tangerina: #ff8a2a;
+  --tangerina-forte: #ffa257;
+  --piscina: #28b4d6;
+
+  --acao: var(--tangerina);
+  --acao-hover: var(--tangerina-forte);
+  --acao-texto: #2a1730;
+  --erro: #a3281c;
+  --foco: #2a1730;
+  --foco-no-salao: #ffffff;
+  --desligado: #ddd5e1;
+  --desligado-texto: #5d4d65;
+
+  /* Letra */
+  --letra: "Gabarito", "Trebuchet MS", system-ui, sans-serif;
+  --peso-texto: 400;
+  --peso-medio: 600;
+  --peso-forte: 800;
+
+  --t-menu: 0.75rem;
+  --t-nota: 0.9375rem;
+  --t-corpo: 1.0625rem;
+  --t-guia: 1.1875rem;
+  --t-item: 1.125rem;
+  --t-secao: 1.75rem;
+  --t-valor: clamp(2.5rem, 5vw, 4rem);
+  --t-titulo: min(15vw, 4.5rem);
+  --t-convite: min(14.5vw, 4.25rem);
+  --t-prato: 3.25rem;
+  --entrelinha: 1.5;
+  --entrelinha-curta: 1.02;
+  --entrelinha-secao: 1.15;
+  --aperto: -0.02em;
+  --coluna-texto: 34rem;
+
+  /* Espaços */
+  --e1: 0.25rem;
+  --e2: 0.5rem;
+  --e3: 0.75rem;
+  --e4: 1rem;
+  --e5: 1.5rem;
+  --e6: 2rem;
+  --e7: 3rem;
+  --e8: 4rem;
+  --margem: 1rem;
+
+  /* Cantos: reto de um lado e meia-lua do outro, como uma cadeira */
+  --canto: 0.25rem;
+  --canto-cadeira: 0.25rem 1.625rem 1.625rem 0.25rem;
+  --canto-salao: 0;            /* no computador acompanha a mesa do canto */
+
+  /* Bordas e traços */
+  --fio: 1px;
+  --traco: 2px;
+  --traco-foco: 3px;
+
+  /* Medidas */
+  --toque: 3rem;
+  --simbolo: 2.75rem;
+  --icone: 1.5rem;
+  --prato: 7.5rem;
+  --barra: 1.25rem;
+  --menu-baixo: 4.25rem;
+  --pagina: 100rem;
+
+  /* Movimento */
+  --curva: cubic-bezier(0.2, 0, 0, 1);
+  --rapido: 140ms;
+  --chegada: 450ms;
+}
+
+@media (min-width: 40rem) {
+  :root { --margem: 2rem; }
+}
+
+@media (min-width: 64rem) {
+  :root {
+    --margem: clamp(2rem, 3.4vw, 3.5rem);
+    --t-titulo: clamp(3.25rem, 5vw, 5rem);
+    --t-convite: clamp(3.25rem, 5vw, 4.75rem);
+    --canto-salao: 0 clamp(6.5rem, 10.5vw, 11rem) 0 0;
+  }
+}

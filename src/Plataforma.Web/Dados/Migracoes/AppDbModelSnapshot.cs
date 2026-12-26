@@ -159,6 +159,9 @@ namespace Plataforma.Web.Dados.Migracoes
                     b.Property<DateOnly?>("Data")
                         .HasColumnType("date");
 
+                    b.Property<string>("Foto")
+                        .HasColumnType("text");
+
                     b.Property<decimal>("Meta")
                         .HasPrecision(14, 2)
                         .HasColumnType("numeric(14,2)");

@@ -46,6 +46,9 @@ builder.Services.AddScoped<AcessoAoEvento>();
 builder.Services.AddScoped<Resumo>();
 if (config["Email:Provedor"] == "brevo") builder.Services.AddHttpClient<IEnviaEmail, EmailBrevo>();
 else builder.Services.AddSingleton<IEnviaEmail, EmailEmArquivo>();
+var cloudinary = config["Fotos:Provedor"] == "cloudinary";
+if (cloudinary) builder.Services.AddHttpClient<IFotos, FotosCloudinary>();
+else builder.Services.AddSingleton<IFotos, FotosEmPasta>();
 
 var tentativas = config.GetValue("Limites:ContaPorMinuto", 20);
 builder.Services.AddRateLimiter(o =>
@@ -87,12 +90,11 @@ if (!app.Environment.IsDevelopment())
 app.Use(async (http, proximo) =>
 {
     var h = http.Response.Headers;
-    h.ContentSecurityPolicy = "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; img-src 'self' data:; "
+    h.ContentSecurityPolicy = "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; img-src 'self' data:" + (cloudinary ? " https://res.cloudinary.com" : "") + "; "
         + "object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'";
     h.XContentTypeOptions = "nosniff";
     h["Referrer-Policy"] = "same-origin";   // links com segredo não vazam para outros sites
     await proximo();
-    
 });
 app.UseStatusCodePagesWithReExecute("/nao-encontrado", createScopeForStatusCodePages: true);
 app.UseAuthentication();
