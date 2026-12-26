@@ -22,7 +22,7 @@ public class UsoDoSistema(Site site)
     public async Task Formulario_sem_codigo_de_seguranca_e_recusado()
     {
         var (n, evento) = await site.Casal();
-        var r = await n.Http.PostAsync(evento + "/aportes", new FormUrlEncodedContent(new Dictionary<string, string> { ["quem"] = "x", ["valor"] = "10", ["data"] = "2027-01-01" }));
+        var r = await n.Http.PostAsync(evento + "/aportes", new FormUrlEncodedContent(new Dictionary<string, string> { ["quem"] = "x", ["valor"] = "10", ["data"] = "2026-01-01" }));
         Assert.Equal(HttpStatusCode.BadRequest, r.StatusCode);
     }
 
@@ -99,7 +99,7 @@ public class UsoDoSistema(Site site)
     public async Task Valores_no_limite(string valor, string esperado)
     {
         var (n, evento) = await site.Casal();
-        var r = await n.Enviar(evento + "/aportes", evento + "/aportes", new() { ["quem"] = "Lia", ["valor"] = valor, ["data"] = "2027-01-01" });
+        var r = await n.Enviar(evento + "/aportes", evento + "/aportes", new() { ["quem"] = "Lia", ["valor"] = valor, ["data"] = "2026-01-01" });
         Assert.Contains(esperado, r.Destino);
         Assert.Equal(HttpStatusCode.OK, (await n.Ver(evento)).Status);
     }
@@ -179,5 +179,26 @@ public class UsoDoSistema(Site site)
         Assert.Contains("Compromissos", json);
         Assert.Contains("Plataforma.Nucleo.Pagamento[]", json);
         Assert.DoesNotContain("Plataforma.Web", json);
+    }
+
+    [Fact]
+    public async Task Dinheiro_prometido_nao_conta_como_guardado()
+    {
+        var (n, evento) = await site.Casal();
+        var r = await n.Enviar(evento + "/aportes", evento + "/aportes", new() { ["quem"] = "Lia", ["valor"] = "10.000", ["data"] = "2090-01-01" });
+        Assert.Contains("erro=futuro", r.Destino);
+        Assert.Contains("Já guardado: R$ 0,00", (await n.Ver(evento + "/aportes")).Html);
+    }
+
+    [Fact]
+    public async Task Cabecalhos_de_protecao_em_todas_as_paginas()
+    {
+        foreach (var pagina in new[] { "/", "/entrar", "/nao-existe", "/demonstracao/convidado" })
+        {
+            var r = await site.Abrir().Http.GetAsync(pagina);
+            var csp = r.Headers.GetValues("Content-Security-Policy").Single();
+            Assert.Contains("frame-ancestors 'none'", csp);
+            Assert.DoesNotContain("unsafe-inline", csp);
+        }
     }
 }

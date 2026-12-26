@@ -1,4 +1,5 @@
 using System.Security.Cryptography;
+using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.WebUtilities;
 using Microsoft.EntityFrameworkCore;
 using Plataforma.Nucleo;
@@ -18,7 +19,7 @@ public static class RotasDeEvento
         i.Unidades = f.InteiroOpcional("unidades", 1, 5000);
         i.MinimoDeUnidades = f.InteiroOpcional("minimo", 1, 5000) ?? 1;
         i.Nomes = [.. (f.TextoOpcional("nomes", 20_000) ?? "").Split('\n', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries)
-            .Select(n => n.Length > 80 ? n[..80] : n).Take(i.Unidades ?? 0)];
+            .Select(n => n.Length > 80 ? n[..(char.IsHighSurrogate(n[79]) ? 79 : 80)] : n).Take(i.Unidades ?? 0)];
     }
 
     public static void MapEvento(this WebApplication app)
@@ -76,10 +77,11 @@ public static class RotasDeEvento
             await arquivo.CopyToAsync(memoria, ct);
             var bytes = memoria.ToArray();
             if (Imagem.Tipo(bytes) is null) return Voltar($"/e/{eventoId}/ajustes", "erro", "foto");
-            acesso.Evento!.Foto = await fotos.Guardar(eventoId, bytes, ct);
+            try { acesso.Evento!.Foto = await fotos.Guardar(eventoId, bytes, ct); }
+            catch (HttpRequestException) { return Voltar($"/e/{eventoId}/ajustes", "erro", "foto"); }
             await db.SaveChangesAsync(ct);
             return Voltar($"/e/{eventoId}/ajustes", "aviso", "salvo");
-        });
+        }).WithMetadata(new RequestSizeLimitAttribute(Imagem.Maximo + 1024 * 1024));
 
         g.MapGet("/foto", async (Guid eventoId, HttpContext http, IFotos fotos, CancellationToken ct) =>
         {
@@ -95,11 +97,12 @@ public static class RotasDeEvento
             return Voltar($"/e/{eventoId}/ajustes", "aviso", "salvo");
         });
 
-        g.MapPost("/aportes", async (Guid eventoId, IFormCollection campos, AppDb db) =>
+        g.MapPost("/aportes", async (Guid eventoId, IFormCollection campos, AppDb db, Relogio relogio) =>
         {
             var f = new Formulario(campos);
             var a = new Aporte { Quem = f.Texto("quem", 80), Valor = f.Valor("valor"), Data = f.Data("data"), Nota = f.TextoOpcional("nota", 200) };
             if (!f.Ok) return Voltar($"/e/{eventoId}/aportes", "erro", f.Erro!);
+            if (a.Data > relogio.Hoje) return Voltar($"/e/{eventoId}/aportes", "erro", "futuro"); // promessa não é dinheiro guardado
             db.Add(a);
             await db.SaveChangesAsync();
             return Results.LocalRedirect($"/e/{eventoId}?novo={a.Id}");
@@ -182,11 +185,14 @@ public static class RotasDeEvento
 
         g.MapPost("/orcamento/{id:guid}/excluir", async (Guid eventoId, Guid id, IFormCollection _, AppDb db) =>
         {
+            await using var t = await db.Database.BeginTransactionAsync();
+            await db.Database.ExecuteSqlAsync($"select 1 from \"Itens\" where \"Id\" = {id} for update");
             var i = await db.Itens.Include(x => x.Parcelas).FirstOrDefaultAsync(x => x.Id == id);
             if (i is null) return Results.NotFound();
             if (i.Parcelas.Any(p => p.PagoEm is not null)) return Voltar($"/e/{eventoId}/orcamento/{id}", "erro", "pago");
             db.Remove(i);
             await db.SaveChangesAsync();
+            await t.CommitAsync();
             return Voltar($"/e/{eventoId}/orcamento", "aviso", "excluido");
         });
 

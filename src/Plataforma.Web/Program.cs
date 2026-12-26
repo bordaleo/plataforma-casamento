@@ -31,6 +31,7 @@ builder.Services.AddIdentityCore<Usuario>(o =>
     })
     .AddEntityFrameworkStores<AppDb>().AddSignInManager().AddDefaultTokenProviders();
 builder.Services.Configure<DataProtectionTokenProviderOptions>(o => o.TokenLifespan = TimeSpan.FromHours(2));
+builder.Services.Configure<SecurityStampValidatorOptions>(o => o.ValidationInterval = TimeSpan.FromMinutes(5)); // senha trocada derruba as outras sessões
 builder.Services.ConfigureApplicationCookie(o =>
 {
     o.LoginPath = "/entrar";
@@ -60,6 +61,8 @@ builder.Services.AddRateLimiter(o =>
 });
 
 var app = builder.Build();
+if (!app.Environment.IsDevelopment() && !args.Contains("--migrar") && string.IsNullOrWhiteSpace(config["EnderecoPublico"]))
+    throw new InvalidOperationException("Falta a configuração EnderecoPublico, usada nos links de senha e convite.");
 
 // "--migrar" prepara o banco e sai. Em desenvolvimento isso acontece sozinho ao abrir.
 if (args.Contains("--migrar") || app.Environment.IsDevelopment())

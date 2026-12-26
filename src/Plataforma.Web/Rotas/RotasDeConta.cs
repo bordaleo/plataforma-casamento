@@ -2,6 +2,7 @@ using System.Security.Claims;
 using System.Text;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.WebUtilities;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using Plataforma.Web.Dominio;
 using Plataforma.Web.Servicos;
@@ -24,13 +25,15 @@ public static class RotasDeConta
             var pagina = QueryHelpers.AddQueryString("/criar-conta", "voltar", voltar);
             if (!f.Ok) return Voltar(pagina, "erro", f.Erro!);
 
-            var origem = campos["origem"].ToString();
+            var origem = Formulario.Limpo(campos, "origem");
             var usuario = new Usuario
             {
                 Nome = nome, UserName = email, Email = email,
                 Origem = origem.Length is > 0 and <= 40 ? origem : null,
             };
-            var r = await usuarios.CreateAsync(usuario, senha);
+            IdentityResult r;
+            try { r = await usuarios.CreateAsync(usuario, senha); }
+            catch (DbUpdateException) { return Voltar(pagina, "erro", "cadastro"); } // dois cliques ao mesmo tempo
             if (!r.Succeeded) return Voltar(pagina, "erro", "cadastro");
             await login.SignInAsync(usuario, isPersistent: true);
             return Results.LocalRedirect(Destino(voltar));
@@ -39,7 +42,7 @@ public static class RotasDeConta
         g.MapPost("/entrar", async (IFormCollection campos, SignInManager<Usuario> login) =>
         {
             var voltar = campos["voltar"].ToString();
-            var r = await login.PasswordSignInAsync(campos["email"].ToString().Trim(), campos["senha"].ToString(),
+            var r = await login.PasswordSignInAsync(Formulario.Limpo(campos, "email"), campos["senha"].ToString(),
                 isPersistent: true, lockoutOnFailure: true);
             return r.Succeeded
                 ? Results.LocalRedirect(Destino(voltar))
@@ -53,22 +56,24 @@ public static class RotasDeConta
         });
 
         g.MapPost("/esqueci", async (IFormCollection campos, UserManager<Usuario> usuarios, IEnviaEmail email,
-            IOptions<Marca> marca, IConfiguration config, HttpRequest req) =>
+            IOptions<Marca> marca, IConfiguration config, HttpRequest req, ILogger<Email> registro) =>
         {
-            var usuario = await usuarios.FindByEmailAsync(campos["email"].ToString().Trim());
+            var usuario = await usuarios.FindByEmailAsync(Formulario.Limpo(campos, "email"));
             if (usuario is not null)
             {
                 var token = WebEncoders.Base64UrlEncode(Encoding.UTF8.GetBytes(await usuarios.GeneratePasswordResetTokenAsync(usuario)));
                 var link = $"{Endereco(config, req)}/nova-senha?u={usuario.Id}&t={token}";
-                await email.Enviar(new(usuario.Email!, $"Crie outra senha no {marca.Value.Nome}",
-                    $"Oi, {usuario.Nome}.\n\nPara criar outra senha, abra este link em até 2 horas:\n{link}\n\nSe não foi você, pode ignorar."));
+                // Sem o nome da pessoa: ele é texto livre e viraria isca em um e-mail nosso.
+                try { await email.Enviar(new(usuario.Email!, $"Crie outra senha no {marca.Value.Nome}",
+                    $"Oi.\n\nPara criar outra senha, abra este link em até 2 horas:\n{link}\n\nSe não foi você, pode ignorar.")); }
+                catch (HttpRequestException e) { registro.LogError(e, "Falha ao enviar o e-mail de senha."); }
             }
             return Voltar("/entrar", "aviso", "email-enviado"); // mesma resposta, exista a conta ou não
         });
 
         g.MapPost("/nova-senha", async (IFormCollection campos, UserManager<Usuario> usuarios) =>
         {
-            var usuario = await usuarios.FindByIdAsync(campos["u"].ToString());
+            var usuario = await usuarios.FindByIdAsync(Formulario.Limpo(campos, "u"));
             string token;
             try { token = Encoding.UTF8.GetString(WebEncoders.Base64UrlDecode(campos["t"].ToString())); }
             catch (FormatException) { return Voltar("/entrar", "erro", "link"); }

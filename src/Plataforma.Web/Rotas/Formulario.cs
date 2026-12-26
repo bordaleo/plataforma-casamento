@@ -9,16 +9,19 @@ public class Formulario(IFormCollection campos)
     public bool Ok => Erro is null;
     private void Falhou(string codigo) => Erro ??= codigo;
 
+    /// <summary>Sem espaços nas pontas e sem o caractere nulo, que o PostgreSQL não aceita.</summary>
+    public static string Limpo(IFormCollection campos, string nome) => campos[nome].ToString().Replace("\0", "").Trim();
+
     public string Texto(string nome, int maximo)
     {
-        var v = campos[nome].ToString().Trim();
+        var v = Limpo(campos, nome);
         if (v.Length == 0 || v.Length > maximo) Falhou("texto");
         return v;
     }
 
     public string? TextoOpcional(string nome, int maximo)
     {
-        var v = campos[nome].ToString().Trim();
+        var v = Limpo(campos, nome);
         if (v.Length > maximo) Falhou("texto");
         return v.Length == 0 ? null : v;
     }

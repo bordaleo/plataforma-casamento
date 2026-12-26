@@ -52,6 +52,7 @@ public class FotosCloudinary(HttpClient http, IConfiguration config, TimeProvide
     {
         var campos = new SortedDictionary<string, string>(StringComparer.Ordinal)
         {
+            ["type"] = "authenticated",   // só abre com endereço assinado
             ["public_id"] = $"{Pasta}/{eventoId:N}",
             ["timestamp"] = tempo.GetUtcNow().ToUnixTimeSeconds().ToString(),
             ["transformation"] = "c_limit,w_1600,h_1600,q_auto",   // grava já reduzida

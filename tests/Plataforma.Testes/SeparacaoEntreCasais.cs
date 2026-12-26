@@ -48,7 +48,7 @@ public class SeparacaoEntreCasais(Site site)
     {
         var (dona, evento) = await site.Casal("Dona");
         var (intruso, dele) = await site.Casal("Intruso");
-        await dona.Enviar(evento + "/aportes", evento + "/aportes", new() { ["quem"] = "Dona", ["valor"] = "123,45", ["data"] = "2027-01-01" });
+        await dona.Enviar(evento + "/aportes", evento + "/aportes", new() { ["quem"] = "Dona", ["valor"] = "123,45", ["data"] = "2026-01-01" });
         var item = (await dona.Enviar(evento + "/orcamento", evento + "/orcamento", new() { ["categoria"] = "Local", ["descricao"] = "Salão", ["previsto"] = "900" })).Destino!.Split('?')[0];
         await dona.Enviar(item, item + "/contrato", new() { ["valor"] = "900", ["parcelas"] = "3", ["primeira"] = "2027-02-10" });
         var guid = Guid.Parse(Id(evento));
@@ -65,7 +65,7 @@ public class SeparacaoEntreCasais(Site site)
 
         Dictionary<string, string> Campos() => new()
         {
-            ["nome"] = "Invadido", ["meta"] = "1", ["quem"] = "x", ["valor"] = "1", ["data"] = "2027-01-01", ["categoria"] = "x",
+            ["nome"] = "Invadido", ["meta"] = "1", ["quem"] = "x", ["valor"] = "1", ["data"] = "2026-01-01", ["categoria"] = "x",
             ["descricao"] = "x", ["previsto"] = "1", ["parcelas"] = "1", ["primeira"] = "2027-01-01", ["pago"] = "sim",
         };
         foreach (var rota in acoes)
@@ -95,7 +95,7 @@ public class SeparacaoEntreCasais(Site site)
     public async Task O_banco_recusa_ler_ou_gravar_fora_do_evento_aberto()
     {
         var (dona, evento) = await site.Casal();
-        await dona.Enviar(evento + "/aportes", evento + "/aportes", new() { ["quem"] = "Dona", ["valor"] = "50", ["data"] = "2027-01-01" });
+        await dona.Enviar(evento + "/aportes", evento + "/aportes", new() { ["quem"] = "Dona", ["valor"] = "50", ["data"] = "2026-01-01" });
         var id = Guid.Parse(Id(evento));
         var (_, outro) = await site.Casal();
 

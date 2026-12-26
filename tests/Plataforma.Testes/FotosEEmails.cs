@@ -65,6 +65,7 @@ public class FotosEEmails(Site site)
         Assert.Equal("https://api.cloudinary.com/v1_1/nuvem/image/upload", falso.Endereco);
         Assert.Contains($"casamento/{id:N}", falso.Corpo);
         Assert.Contains("signature", falso.Corpo);
+        Assert.Contains("authenticated", falso.Corpo);
         Assert.DoesNotContain("segredo-falso", falso.Corpo);
     }
 

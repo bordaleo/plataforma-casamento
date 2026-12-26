@@ -31,6 +31,7 @@ public static class Avisos
         ["link"] = "Este link não vale mais. Peça outro.",
         ["valor"] = "Escreva o valor em reais, como 1.500 ou 1.500,50.",
         ["data"] = "Escolha uma data válida.",
+        ["futuro"] = "Registre só o que já foi guardado. Dinheiro prometido ainda não conta.",
         ["texto"] = "Preencha os campos obrigatórios. Pode ser que algum texto esteja longo demais.",
         ["parcelas"] = "Use de 1 a 60 parcelas.",
         ["quantidade"] = "Use uma quantidade entre 1 e 5.000.",
