@@ -28,5 +28,11 @@
 .casamento footer { padding: 30px 20px; text-align: center; background: var(--lilas); } .so-o-casal { padding: 12px 20px; background: var(--noite); color: var(--papel); text-align: center; font-size: 15.5px; }
 .total { font-size: 38px; font-weight: 800; letter-spacing: -.045em; line-height: 1; }
 .meses-de-dar > div { margin-top: 12px; } .meses-de-dar > div > p { font-size: 15px; color: var(--apagado); margin-bottom: 6px; } .meses-de-dar > div > div { display: grid; grid-template-columns: repeat(auto-fill, minmax(72px, 1fr)); gap: 8px; } .meses-de-dar span { display: grid; place-items: center; min-height: 50px; border-radius: 14px; background: var(--nevoa); font-size: 17px; font-weight: 550; } .meses-de-dar input:checked + span { background: var(--rubro); color: var(--papel); font-weight: 700; }
+/* Em tela larga o nome fica ao lado da foto: nunca cobre o rosto de ninguém, seja qual for a foto. */
+@container (min-width: 900px) {
+  .cartaz { display: grid; grid-template-columns: 1fr 1fr; align-items: stretch; background: var(--lilas); color: var(--noite); } .cartaz::after { content: none; }
+  .cartaz img { position: absolute; left: 50%; right: 0; width: 50%; z-index: 0; } .cartaz-texto { align-content: end; } .cartaz h1 { color: var(--rubro); font-size: min(calc(66cqw / var(--letras, 8)), 11cqw, 25svh); } .cartaz h1 em { color: var(--noite); }
+  .cartaz .botao.claro { background: var(--noite); color: var(--papel); } .recado-do-casal { background: var(--papel); } .recado-do-casal + .o-dia { padding-top: 0; }
+}
 @container (max-width: 700px) { .dar li { grid-template-columns: minmax(0, 1fr); } .cartaz-texto .botao { width: 100%; } .o-dia dl { grid-template-columns: minmax(0, 1fr); } }
 @media (prefers-reduced-motion: reduce) { .casamento * { animation: none !important; transition: none !important; } }

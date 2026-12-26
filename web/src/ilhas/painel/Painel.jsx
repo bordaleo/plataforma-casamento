@@ -90,12 +90,12 @@ export default function Painel() {
     if (new URLSearchParams(location.search).get('aviso') === 'entrou') setRecado('Agora vocês dois cuidam desta conta.');
     carregar().then(() => { if (!exemplo && location.search) history.replaceState(null, '', '/painel' + location.hash); });
   }, [carregar]);
-  // A conta é de duas pessoas: ao voltar para a aba, busca o que a outra mudou. E uma página guardada pelo navegador não reaparece depois de sair.
+  // A conta é de duas pessoas: ao voltar para a aba ou trocar de tela, busca o que a outra e os convidados mudaram. E uma página guardada pelo navegador não reaparece depois de sair.
   useEffect(() => {
     const voltou = () => { const id = aberta.current; if (document.visibilityState === 'visible' && id) pedir(`/e/${id}`).then((x) => aberta.current === id && setD(x), () => {}); };
     const guardada = (e) => { if (e.persisted) location.reload(); };
-    document.addEventListener('visibilitychange', voltou); addEventListener('pageshow', guardada);
-    return () => { document.removeEventListener('visibilitychange', voltou); removeEventListener('pageshow', guardada); };
+    document.addEventListener('visibilitychange', voltou); addEventListener('hashchange', voltou); addEventListener('pageshow', guardada);
+    return () => { document.removeEventListener('visibilitychange', voltou); removeEventListener('hashchange', voltou); removeEventListener('pageshow', guardada); };
   }, []);
   useEffect(() => { const f = () => { setTela(telaDaUrl()); scrollTo(0, 0); }; addEventListener('hashchange', f); return () => removeEventListener('hashchange', f); }, []);
   useEffect(() => { if (!recado) return; const t = setTimeout(() => setRecado(''), 4500); return () => clearTimeout(t); }, [recado]);

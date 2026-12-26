@@ -129,6 +129,7 @@ a.quieto { display: inline-flex; align-items: center; text-decoration: none; whi
   .lateral nav a { flex-direction: column; gap: 3px; justify-content: center; min-height: 54px; padding: 0; font-size: 12.5px; } .lateral nav [data-tela=festa] { display: none; } .lateral nav [data-dentro] { background: var(--noite); color: var(--papel); }
   .lateral { flex-wrap: wrap; } .lateral .abrir-fechar { min-height: 44px; margin-left: auto; padding: 0 16px; font-size: 15px; }
   .montar-site { grid-template-columns: minmax(0, 1fr); } .filtros input { flex: 1 1 100%; margin: 0; } .aparelho { position: static; max-width: 380px; margin: 20px auto 0; width: 100%; } .promessas > ol > li { grid-template-columns: minmax(0, 1fr); gap: 0; } .promessas h3 em { display: inline; font-size: 1em; } .lista-de-presentes > ul > li { grid-template-columns: minmax(0, 1fr) auto; gap: 0 16px; padding-bottom: 14px; } .lista-de-presentes > ul:not(.ideias) > li > div { grid-column: 1 / -1; } .promessas .contas li { flex-wrap: wrap; padding-bottom: 12px; } .promessas .contas .abrir { flex: 1 1 60%; }
+  .convites .abrir { flex-basis: 170px; }
   .conteudo { padding: 14px 14px 110px; } .faixa { border-radius: 12px; font-size: 14px; }
   .abre, .colunas, .colunas.iguais { grid-template-columns: minmax(0, 1fr); } .retrato { min-height: 52svh; } .retrato::after { background: linear-gradient(transparent 22%, #10090fe0 80%); } .retrato h1 { font-size: 40px; } .proximo h2 { font-size: 38px; }
   .rumo { grid-template-columns: 1fr 1fr; gap: 28px 20px; } .rumo-guardado { grid-column: 1 / -1; }

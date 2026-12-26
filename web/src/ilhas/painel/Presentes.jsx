@@ -5,7 +5,7 @@ import { Trilha } from './pecas.jsx';
 export default function Presentes({ d, s, abrir, ir, fazer }) {
   const t = somaDosPresentes(d.presentes), convite = (id) => d.convites.find((c) => c.id === id);
   const mesa = s.festa.itens.find((c) => c.item.unidades > 1 && (c.item.porPessoa != null || ehComida(c.item)))?.item;
-  const ideias = [mesa && { nome: `Um lugar em “${mesa.nome}”`, valor: Math.ceil(mesa.valor / (mesa.unidades || 1)), partes: 20 }, ...s.festa.itens.filter((c) => c.item !== mesa && !c.item.contratado && c.item.valor > 0).slice(0, 3).map(({ item }) => ({ nome: `Uma parte: ${item.nome}`, valor: Math.max(100, Math.round(item.valor / 10 / 1000) * 1000), partes: 10 }))].filter((x) => x && x.valor > 0);
+  const ideias = [mesa && { nome: /^(jantar|almoço|churrasco|buffet|bufê)$/i.test(mesa.nome) ? `Um lugar no ${mesa.nome.toLowerCase()}` : `Um lugar em “${mesa.nome}”`, valor: Math.ceil(mesa.valor / (mesa.unidades || 1)), partes: 20 }, ...s.festa.itens.filter((c) => c.item !== mesa && !c.item.contratado && c.item.valor > 0).slice(0, 3).map(({ item }) => ({ nome: `Uma parte: ${item.nome}`, valor: Math.max(100, Math.round(item.valor / 10 / 1000) * 1000), partes: 10 }))].filter((x) => x && x.valor > 0);
   const meses = [...new Set(t.abertas.map((x) => x.mes))];
   return (
     <>

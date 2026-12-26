@@ -31,7 +31,7 @@ export function lugares(convites, festa) {
   }
   // Se o dinheiro parou antes do jantar, o que falta é para esse outro item.
   const antes = c.cobertas === 0 && festa.proximo && festa.proximo.item.id !== c.item.id ? festa.proximo : null;
-  return { item: c.item, falta: c.falta, antes, linhas };
+  return { item: c.item, cabem: c.cobertas, falta: c.falta, antes, linhas };
 }
 
 export function somaDosPresentes(presentes) {

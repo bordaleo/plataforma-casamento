@@ -582,12 +582,12 @@ Regras que nasceram da revisão:
 
 - "Cabe" não é "pago". O painel só diz que algo foi pago quando a parcela está marcada como paga.
 - O primeiro valor anotado é o que o casal já tinha. Ele não entra na média do mês, para a previsão não prometer dinheiro que não vem.
-- Convite, lista de presença e presentes aparecem no site como "em breve", porque ainda são demonstração.
+- Convite, lista de presença e presentes aparecem no site como "em breve", porque ainda são demonstração. (Atualização: já funcionam, e o "em breve" saiu.)
 - O mesmo envio repetido (conexão ruim, dois toques) grava uma vez só.
 
 Falta fazer:
 
-- Convidados, Nosso site e Presentes no visual novo e funcionando de verdade.
+- [x] Convidados, Nosso site e Presentes no visual novo e funcionando de verdade (feito em 26/12/2026, veja a seção seguinte).
 - Página de erro no visual novo.
 - Privacidade, termos e contato, antes de abrir ao público.
 - Aviso quando os dois mudam o mesmo item ao mesmo tempo. Hoje vale a última gravação.
@@ -595,3 +595,33 @@ Falta fazer:
 - O Dockerfile já compila o site, mas nunca foi testado em um servidor.
 
 O dono decide: nome, preços, o que entra no grátis, quem paga a taxa do presente e quando publicar.
+
+## Convidados, Nosso site e Presentes (26/12/2026)
+
+O contador de dinheiro saiu do site. No lugar entrou a lista na ordem do casal, com a foto trocando ao lado. As cores agora são quatro e não mudam por cena: lilás, vermelho, quase preto e branco, definidas em `web/src/estilos/base.css`.
+
+O que já funciona:
+
+- **Convidados:** colar a lista (uma linha por convite), ordem de prioridade, resposta de cada pessoa, restrição de comida, link próprio de cada convite e mensagem pronta para o WhatsApp.
+- **Jantar ligado à lista:** o preço por pessoa acompanha a lista. Quem não vai sai da conta e o lugar passa para a pessoa seguinte.
+- **Nosso site:** endereço próprio em `/c/nome-do-casal`, com prévia ao lado enquanto o casal escreve. Se o endereço mudar, os links já mandados continuam abrindo.
+- **Presentes com mês marcado:** o convidado escolhe o presente, as partes e o mês. A promessa não conta como dinheiro guardado. Só entra na conta quando o casal toca em "Chegou", e dá para desfazer.
+- Convite de exemplo em `/casamento` e painel de exemplo em `/painel?exemplo`, sem cadastro.
+
+Decisões que tomei e que dá para desfazer:
+
+- Nenhum pagamento passa pelo sistema. O casal escreve como quer receber (por exemplo, a chave Pix), e isso só aparece para quem abre pelo link do convite.
+- O convidado responde sem senha: quem tem o link responde por aquele convite.
+- Quem ainda não respondeu continua contando no jantar, para o casal não ser pego de surpresa.
+- Lembretes não saem sozinhos: o casal toca em "Lembrar" e o WhatsApp abre com o texto pronto.
+- Limites: 1.000 convidados, 20 pessoas por convite e 200 presentes.
+
+Dúvidas para o dono:
+
+1. As quatro cores fixas estão como você imaginava?
+2. O nome Valsar fica? Antes de decidir, falta consultar o INPI.
+3. O presente deve continuar indo direto para o casal ou passar pelo Mercado Pago? Se passar, quem paga a taxa?
+4. O que fica no grátis e o que fica no plano de R$ 149?
+5. Quando publicar? Antes, faltam chaves próprias de e-mail e fotos, privacidade, termos e um contato.
+
+Ainda falta: mapa de mesas, check-in no dia, mural de recados, álbum da festa, "Esta foto foi você" e página de erro no visual novo.

@@ -3,7 +3,7 @@ import { reais } from '../../lib/contas.js';
 import { contagem, lerLista, lugares, paraWhatsApp, semPrefixo } from '../../lib/festa.js';
 import { Formulario } from './Janela.jsx';
 
-const respostas = { Vai: 'vai', NaoVai: 'não vai', Pendente: 'não respondeu' };
+const respostas = { Vai: 'vai', NaoVai: 'não vai', Pendente: 'não respondeu' }, todos = { Vai: 'todos vão', NaoVai: 'ninguém vai', Pendente: 'ninguém respondeu' };
 export const linkDoConvite = (evento, c) => evento.id === 'exemplo' ? `${location.origin}/casamento` : `${location.origin}/c/${evento.endereco}/${c.codigo}`;
 export const recadoDoConvite = (evento, c) => `Oi, ${c.nome}! Este é o convite do casamento de ${semPrefixo(evento.nome)}. ${c.pessoas.length > 1 ? 'Respondam por aqui se vão' : 'Responda por aqui se vai'}: ${linkDoConvite(evento, c)}`;
 
@@ -21,7 +21,7 @@ export default function Convidados({ d, s, abrir, ir, fazer, agir }) {
   if (!d.convites.length) return <><header className="cabeca-da-tela"><h1>Quem não <em>pode faltar?</em></h1><p>Comecem por essas pessoas. A ordem da lista é a ordem em que cada uma ganha lugar conforme vocês guardam.</p></header><div className="folha-solta"><NovosConvites agir={agir} /></div></>;
   const filtros = { Todos: () => true, 'Sem resposta': (c) => c.pessoas.some((p) => p.resposta === 'Pendente'), 'Vão': (c) => c.pessoas.some((p) => p.resposta === 'Vai'), 'Não vão': (c) => c.pessoas.some((p) => p.resposta === 'NaoVai') };
   const inteira = filtro === 'Todos' && !busca, visiveis = d.convites.filter(filtros[filtro]).filter((c) => simples([c.nome, ...c.pessoas.map((p) => p.nome)].join(' ')).includes(simples(busca)));
-  const corte = mesa && (mesa.antes ? `Antes de “${mesa.item.nome}” ainda falta “${mesa.antes.item.nome}”: ${reais(mesa.antes.falta)}.` : `Com o que já guardaram, cabe até aqui. Para o próximo lugar faltam ${reais(mesa.falta)}.`);
+  const corte = mesa && (mesa.antes ? `Antes de “${mesa.item.nome}” ainda falta “${mesa.antes.item.nome}”: ${reais(mesa.antes.falta)}.` : `Com o que já guardaram, ${mesa.cabem === 1 ? 'cabe 1 pessoa' : `cabem ${mesa.cabem} pessoas`}. Para o próximo lugar faltam ${reais(mesa.falta)}.`);
   return (
     <>
       <header className="cabeca-da-tela"><h1>{n.vao ? <>{n.vao} {n.vao === 1 ? 'vai' : 'vão'}{n.faltam ? <>, <em>{n.faltam} {n.faltam === 1 ? 'não respondeu.' : 'não responderam.'}</em></> : '.'}</> : <>{n.total} {n.total === 1 ? 'pessoa' : 'pessoas'} <em>na lista.</em></>}</h1>
@@ -32,7 +32,7 @@ export default function Convidados({ d, s, abrir, ir, fazer, agir }) {
       <ol className="convites">{visiveis.map((c) => {
         const l = mesa?.linhas.get(c.id), primeiro = d.convites[0] === c;
         return <li key={c.id} data-corte={l?.corte && inteira ? corte : undefined}>
-          <button type="button" className="abrir" onClick={() => abrir({ tipo: 'convite', id: c.id })}><strong>{c.nome}</strong><span>{c.pessoas.length === 1 ? respostas[c.pessoas[0].resposta] : c.pessoas.map((p) => `${p.nome} ${respostas[p.resposta]}`).join(', ')}</span>{c.recado && <q>{c.recado}</q>}</button>
+          <button type="button" className="abrir" onClick={() => abrir({ tipo: 'convite', id: c.id })}><strong>{c.nome}</strong><span>{c.pessoas.length === 1 ? respostas[c.pessoas[0].resposta] : c.pessoas.every((p) => p.resposta === c.pessoas[0].resposta) ? todos[c.pessoas[0].resposta] : c.pessoas.map((p) => `${p.nome} ${respostas[p.resposta]}`).join(', ')}</span>{c.recado && <q>{c.recado}</q>}</button>
           {l && l.contam > 0 && <b data-tem={l.tem === l.contam ? '' : undefined}>{l.tem === l.contam ? 'Tem lugar' : l.tem ? `${l.tem} de ${l.contam} têm lugar` : 'Ainda não cabe'}</b>}
           {d.evento.publicado && c.pessoas.some((p) => p.resposta === 'Pendente') && <a className="quieto" href={paraWhatsApp(recadoDoConvite(d.evento, c))} target="_blank" rel="noreferrer">Mandar no WhatsApp</a>}
           {inteira && <button type="button" className="subir" aria-disabled={primeiro} aria-label={`Subir ${c.nome} na ordem`} onClick={() => primeiro || fazer(`/convites/${c.id}/mover`, { para: 'cima' })}><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 16V4M4.5 9.5 10 4l5.5 5.5" /></svg></button>}
