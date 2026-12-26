@@ -1,0 +1,3 @@
+{ "version": "0.0.1", "configurations": [
+  { "name": "plataforma", "runtimeExecutable": "C:/Program Files/dotnet/dotnet.exe",
+    "runtimeArgs": ["run", "--project", "src/Plataforma.Web", "--no-build"], "port": 5180 } ] }

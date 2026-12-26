@@ -1,0 +1,1 @@
+{"name":"plataforma-casamento","private":true,"license":"UNLICENSED","scripts":{"css":"tailwindcss -i src/Plataforma.Web/Estilos/app.css -o src/Plataforma.Web/wwwroot/app.css --minify","css:observar":"tailwindcss -i src/Plataforma.Web/Estilos/app.css -o src/Plataforma.Web/wwwroot/app.css --watch"},"devDependencies":{"@tailwindcss/cli":"^4.3.5","tailwindcss":"^4.3.5"}}

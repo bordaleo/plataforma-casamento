@@ -1,0 +1,10 @@
+.local/
+bin/
+obj/
+node_modules/
+.vs/
+*.user
+.env
+.env.*
+!.env.example
+TestResults/
