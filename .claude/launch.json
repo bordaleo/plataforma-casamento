@@ -1,3 +1,30 @@
-{ "version": "0.0.1", "configurations": [
-  { "name": "plataforma", "runtimeExecutable": "C:/Program Files/dotnet/dotnet.exe",
-    "runtimeArgs": ["run", "--project", "src/Plataforma.Web", "--no-build"], "port": 5180 } ] }
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "plataforma",
+      "runtimeExecutable": "C:/Program Files/dotnet/dotnet.exe",
+      "runtimeArgs": [
+        "run",
+        "--project",
+        "src/Plataforma.Web",
+        "--no-build"
+      ],
+      "port": 5180
+    },
+    {
+      "name": "estilos",
+      "runtimeExecutable": "python",
+      "runtimeArgs": [
+        "-m",
+        "http.server",
+        "5190",
+        "--bind",
+        "127.0.0.1",
+        "-d",
+        "marca"
+      ],
+      "port": 5190
+    }
+  ]
+}

@@ -1,10 +1,10 @@
 @page "/demonstracao/convidado/resposta"
 @layout LayoutConvidado
 <PageTitle>Resposta enviada (demonstração)</PageTitle>
-<header class="convidado-capa">
+<header class="convidado-capa"><div>
     <h1>@(vao.Count > 0 ? "Seu lugar está guardado" : "Obrigado por avisar")</h1>
     <p>@Presenca()</p>
-</header>
+</div></header>
 @if (valor > 0)
 {
     <section>

@@ -173,10 +173,10 @@ main:focus { outline: none; }
 .convite-dados strong { display: block; font-weight: var(--peso-forte); }
 .toalha { width: 100%; height: auto; margin-bottom: -1px; }
 .toalha-lado { display: none; }
-.toalha .pano { fill: var(--fundo); }
-.toalha .cadeira, .toalha .prato-mesa { stroke-width: 2; }
-.toalha .prato-mesa { stroke: var(--linha); fill: var(--papel); }
-.toalha .coberto .prato-mesa { stroke: var(--texto); }
+.toalha .pano, .toalha-lado .pano { fill: var(--fundo); }
+.toalha .cadeira, .toalha .prato-mesa, .toalha-lado .cadeira, .toalha-lado .prato-mesa { stroke-width: 2; }
+.toalha .prato-mesa, .toalha-lado .prato-mesa { stroke: var(--linha); fill: var(--papel); }
+.toalha .coberto .prato-mesa, .toalha-lado .coberto .prato-mesa { stroke: var(--texto); }
 
 .resposta { padding: var(--e4) var(--margem) var(--e6); }
 .resposta form { max-width: 38rem; margin-inline: auto; }

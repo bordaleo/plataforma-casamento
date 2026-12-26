@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Os três estilos lado a lado</title>
+<style>
+@font-face{font-family:Commissioner;src:url(letras/commissioner.woff2);font-weight:100 900}
+body{margin:0;padding:2rem clamp(1rem,3vw,3rem);font:1rem/1.5 Commissioner,sans-serif;color:#1c1c1c;background:#d9dad7}
+h1{font-size:2rem;margin:0 0 .5rem;line-height:1.1}h2{margin:3rem 0 1rem;font-size:1.4rem}h3{margin:0 0 .5rem;font-size:1.05rem}
+p{max-width:65ch;margin:.25rem 0}a{color:inherit}
+.tres{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1.5rem}
+.tela{position:relative;overflow:hidden;background:#fff;border:1px solid #888;container-type:inline-size}
+.tela iframe{border:0;position:absolute;left:0;top:0;transform-origin:0 0}
+.pc{aspect-ratio:1360/1150}.pc iframe{width:1360px;height:1150px;transform:scale(calc(100cqi/1360px))}
+.cel{aspect-ratio:390/1000;max-width:390px}.cel iframe{width:390px;height:1000px;transform:scale(calc(100cqi/390px))}
+@media(max-width:700px){.tres{grid-template-columns:1fr}}
+</style></head><body>
+<h1>Os três estilos lado a lado</h1>
+<p>As mesmas duas telas, com os mesmos números, em três jeitos de ser. São desenhos: os botões não gravam nada. Clique no título para abrir uma tela inteira.</p>
+<h2>Painel do casal, no computador</h2>
+<div class="tres">
+<section><h3><a href="estilos/a/painel.html">A: Cartaz de rua</a></h3><div class="tela pc"><iframe src="estilos/a/painel.html" title="A: Cartaz de rua, Painel do casal, no computador" loading="lazy"></iframe></div></section>
+<section><h3><a href="estilos/b/painel.html">B: Caderneta</a></h3><div class="tela pc"><iframe src="estilos/b/painel.html" title="B: Caderneta, Painel do casal, no computador" loading="lazy"></iframe></div></section>
+<section><h3><a href="estilos/c/painel.html">C: Mesa posta</a></h3><div class="tela pc"><iframe src="estilos/c/painel.html" title="C: Mesa posta, Painel do casal, no computador" loading="lazy"></iframe></div></section>
+</div>
+<h2>Painel do casal, no celular</h2>
+<div class="tres">
+<section><h3><a href="estilos/a/painel.html">A: Cartaz de rua</a></h3><div class="tela cel"><iframe src="estilos/a/painel.html" title="A: Cartaz de rua, Painel do casal, no celular" loading="lazy"></iframe></div></section>
+<section><h3><a href="estilos/b/painel.html">B: Caderneta</a></h3><div class="tela cel"><iframe src="estilos/b/painel.html" title="B: Caderneta, Painel do casal, no celular" loading="lazy"></iframe></div></section>
+<section><h3><a href="estilos/c/painel.html">C: Mesa posta</a></h3><div class="tela cel"><iframe src="estilos/c/painel.html" title="C: Mesa posta, Painel do casal, no celular" loading="lazy"></iframe></div></section>
+</div>
+<h2>Site do convidado, no computador</h2>
+<div class="tres">
+<section><h3><a href="estilos/a/convidado.html">A: Cartaz de rua</a></h3><div class="tela pc"><iframe src="estilos/a/convidado.html" title="A: Cartaz de rua, Site do convidado, no computador" loading="lazy"></iframe></div></section>
+<section><h3><a href="estilos/b/convidado.html">B: Caderneta</a></h3><div class="tela pc"><iframe src="estilos/b/convidado.html" title="B: Caderneta, Site do convidado, no computador" loading="lazy"></iframe></div></section>
+<section><h3><a href="estilos/c/convidado.html">C: Mesa posta</a></h3><div class="tela pc"><iframe src="estilos/c/convidado.html" title="C: Mesa posta, Site do convidado, no computador" loading="lazy"></iframe></div></section>
+</div>
+<h2>Site do convidado, no celular</h2>
+<div class="tres">
+<section><h3><a href="estilos/a/convidado.html">A: Cartaz de rua</a></h3><div class="tela cel"><iframe src="estilos/a/convidado.html" title="A: Cartaz de rua, Site do convidado, no celular" loading="lazy"></iframe></div></section>
+<section><h3><a href="estilos/b/convidado.html">B: Caderneta</a></h3><div class="tela cel"><iframe src="estilos/b/convidado.html" title="B: Caderneta, Site do convidado, no celular" loading="lazy"></iframe></div></section>
+<section><h3><a href="estilos/c/convidado.html">C: Mesa posta</a></h3><div class="tela cel"><iframe src="estilos/c/convidado.html" title="C: Mesa posta, Site do convidado, no celular" loading="lazy"></iframe></div></section>
+</div>
+</body></html>

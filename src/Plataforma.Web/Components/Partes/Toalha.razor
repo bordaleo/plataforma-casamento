@@ -1,0 +1,13 @@
+@* A beirada de uma mesa: o lugar de cada pessoa se pinta quando ela responde "Vou". *@
+<svg class="toalha" viewBox="0 0 400 172" aria-hidden="true">
+    @for (var i = 0; i < 6; i++)
+    {
+        <g class="lugar @Pessoa(i)" transform="rotate(@(i * 14 - 35) 200 420)"><path class="cadeira" d="M168 68a32 32 0 0 1 64 0z" /></g>
+    }
+    <circle class="pano" cx="200" cy="420" r="340" /><path class="pano" d="M-900 135h2200v38h-2200z" />
+    @for (var i = 0; i < 6; i++)
+    {
+        <g class="lugar" transform="rotate(@(i * 14 - 35) 200 420)"><circle class="prato" cx="200" cy="118" r="24" /></g>
+    }
+</svg>
+@code { private static string? Pessoa(int i) => i is 2 or 3 ? $"pessoa-{i - 1}" : null; }

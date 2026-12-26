@@ -17,7 +17,7 @@
   --papel: #e9f5f3;
   --papel-toque: #d8eae7;
   --linha: #a9c8c2;
-  --risco-vazio: #6d918a;
+  --risco-vazio: #4f756d;
   --tinta: #10352c;
   --tinta-toque: #24584a;
   --lapis: #45625b;
@@ -94,7 +94,7 @@
   --fio-desligado: 1.5px dashed var(--risco-vazio);
   --fio-carimbo: 2px solid var(--carimbo);
   --risco: 2.6;
-  --risco-fino: 1;
+  --risco-fino: 1.8;
   --canto: 3px;
   --foco: 3px solid var(--tinta);
   --foco-capa: 3px solid var(--capa-texto);

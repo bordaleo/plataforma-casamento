@@ -425,7 +425,7 @@ html:has(.tem-menu) { scroll-padding-bottom: calc(var(--menu-altura) + var(--e-5
   .item-parte > :not(.encher, .regua) { padding-inline: var(--e-4); }
   .item-parte .item-nome, .regua, .sobra { grid-column: 1 / -1; }
   .lugares { font-size: calc(var(--t-destaque) * 1.3); font-stretch: var(--largura-cartaz); }
-  .item-parte > .sobra { grid-template-columns: var(--mesa-paga) minmax(0, 1fr); gap: 0; padding-inline: 0; }
+  .item-parte > .sobra { grid-template-columns: minmax(max-content, var(--mesa-paga)) minmax(0, 1fr); gap: 0; padding-inline: 0; }
   .sobra p { padding-inline: var(--e-4) var(--e-2); }
   .sobra p + p { padding-left: var(--e-1); }
   .sobra .valor { display: block; }

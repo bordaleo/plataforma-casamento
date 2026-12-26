@@ -1,0 +1,51 @@
+/* TODAS as cores, letras e espaços do sistema. O estilo ativo é escolhido em
+   appsettings.json, em Marca > Estilo: "a", "b" ou "c". Nada visual mora fora daqui. */
+@font-face { font-family: "Gabarito"; src: url("/letras/gabarito.woff2") format("woff2"); font-weight: 400 900; font-display: swap; }
+@font-face { font-family: "Archivo"; src: url("/letras/archivo.woff2") format("woff2"); font-weight: 100 900; font-stretch: 62% 125%; font-display: swap; }
+@font-face { font-family: "Besley"; src: url("/letras/besley.woff2") format("woff2"); font-weight: 400 900; font-display: swap; }
+@font-face { font-family: "Commissioner"; src: url("/letras/commissioner.woff2") format("woff2"); font-weight: 100 900; font-display: swap; }
+
+/* Comum aos três */
+:root {
+  --e1: .25rem; --e2: .5rem; --e3: .75rem; --e4: 1rem; --e5: 1.5rem; --e6: 2rem; --e7: 3rem; --e8: 4.5rem;
+  --margem: clamp(1rem, 3.4vw, 3.5rem); --pagina: 88rem; --texto-max: 38rem; --toque: 3rem; --menu-baixo: 4.25rem;
+  --t-menu: .75rem; --t-nota: .9375rem; --t-corpo: 1.0625rem; --t-guia: 1.1875rem;
+  --t-secao: clamp(1.375rem, 1.2rem + .8vw, 1.75rem); --t-numero: clamp(2.25rem, 1.6rem + 3vw, 3.75rem); --t-titulo: clamp(2.75rem, 1.9rem + 4vw, 5rem);
+  --curva: cubic-bezier(.2, 0, 0, 1); --rapido: 140ms; --chegada: 450ms;
+}
+
+/* C: Mesa posta */
+[data-estilo="c"] {
+  --letra: "Gabarito", "Trebuchet MS", system-ui, sans-serif; --letra-titulo: var(--letra); --largura-titulo: 100%;
+  --peso-texto: 400; --peso-medio: 600; --peso-forte: 800; --aperto: -.02em;
+  --fundo: #f4f1f6; --fundo-2: #e7e0eb; --papel: #fff; --texto: #2a1730; --texto-2: #5d4d65; --linha: #cbbfd1; --contorno: #7d6a86;
+  --palco: #2e1433; --palco-texto: #f6f2f8; --palco-texto-2: #d3c4d9; --palco-linha: #a48dac; --palco-comecado: #47264d;
+  --lugar-1: #3fa35a; --lugar-2: #ff8a2a; --lugar-3: #28b4d6;
+  --acao: #ff8a2a; --acao-toque: #ffa257; --acao-texto: #2a1730; --marca-ativa: #ff8a2a; --certo: #1d6b36; --erro: #a3281c; --erro-fundo: #fbe9e4;
+  --canto: .25rem; --canto-botao: .25rem 1.625rem 1.625rem .25rem; --canto-palco: 0 clamp(4rem, 10vw, 10rem) 0 0; --traco: 2px;
+}
+
+/* A: Cartaz de rua */
+[data-estilo="a"] {
+  --letra: "Archivo", Arial, sans-serif; --letra-titulo: var(--letra); --largura-titulo: 118%;
+  --peso-texto: 450; --peso-medio: 650; --peso-forte: 900; --aperto: -.01em;
+  --t-titulo: clamp(2.25rem, 1.4rem + 3.6vw, 4.25rem); --t-numero: clamp(1.875rem, 1.3rem + 2.6vw, 3.25rem);
+  --fundo: #fff; --fundo-2: #ececec; --papel: #fff; --texto: #0b0b0b; --texto-2: #4d4d4d; --linha: #0b0b0b; --contorno: #0b0b0b;
+  --palco: #0a3bd6; --palco-texto: #fff; --palco-texto-2: #fff; --palco-linha: #9fb3f5; --palco-comecado: #0830ad;
+  --lugar-1: #ffc20a; --lugar-2: #ffc20a; --lugar-3: #ffc20a;
+  --acao: #ffc20a; --acao-toque: #ffd24a; --acao-texto: #0b0b0b; --marca-ativa: #db2b12; --certo: #0a3bd6; --erro: #b3200b; --erro-fundo: #fdeae6;
+  --canto: 0; --canto-botao: 0; --canto-palco: 0; --traco: 3px;
+}
+
+/* B: Caderneta */
+[data-estilo="b"] {
+  --letra: "Commissioner", system-ui, sans-serif; --letra-titulo: "Besley", Georgia, serif; --largura-titulo: 100%;
+  --peso-texto: 400; --peso-medio: 600; --peso-forte: 700; --aperto: -.015em;
+  --fundo: #e9f5f3; --fundo-2: #d8eae7; --papel: #f6fbfa; --texto: #10352c; --texto-2: #45625b; --linha: #a9c8c2; --contorno: #5f8a7e;
+  --palco: #10352c; --palco-texto: #e9f5f3; --palco-texto-2: #b5d0c9; --palco-linha: #6d918a; --palco-comecado: #24584a;
+  --lugar-1: #e9f5f3; --lugar-2: #e9f5f3; --lugar-3: #e9f5f3;
+  --acao: #10352c; --acao-toque: #24584a; --acao-texto: #e9f5f3; --marca-ativa: #b83215; --certo: #10352c; --erro: #a32a10; --erro-fundo: #f7e6e0;
+  --canto: 2px; --canto-botao: 2px; --canto-palco: 0; --traco: 1.5px;
+}
+/* O botão principal da Caderneta é escuro: dentro do palco escuro ele inverte. */
+[data-estilo="b"] .palco { --acao: #e9f5f3; --acao-toque: #fff; --acao-texto: #10352c; }

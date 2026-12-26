@@ -1,13 +1,23 @@
-@* Um ponto por lugar. É só desenho: a mesma informação está escrita ao lado. *@
-<svg class="lugares" viewBox="0 0 @(Colunas * 12) @(Linhas * 12)" aria-hidden="true">
-    @for (var n = 0; n < Total; n++)
+@* Mesas de dez vistas de cima. É só desenho: a mesma informação está escrita ao lado. *@
+<div class="mesas @(Mesas > 12 ? "muitas" : null)" aria-hidden="true">
+    @for (var m = 0; m < Mesas; m++)
     {
-        <circle class="@(n < Cobertos ? "cheio" : "vago")" cx="@(n % Colunas * 12 + 6)" cy="@(n / Colunas * 12 + 6)" r="4" />
+        var primeiro = m * 10;
+        var lugares = Math.Min(10, Total - primeiro);
+        <svg viewBox="0 0 200 200">
+            <circle class="tampo @(Cobertos >= primeiro + lugares ? "posto" : Cobertos > primeiro ? "comecado" : null)" cx="100" cy="100" r="59" />
+            @for (var i = 0; i < lugares; i++)
+            {
+                var n = primeiro + i;
+                <g class="@(n == Cobertos - 1 ? "chega" : null)"><g class="lugar @(n < Cobertos ? $"l{(n + 1) % 3}" : n == Cobertos ? "seguinte" : null)" transform="rotate(@(i * 360 / lugares) 100 100)">
+                    <path class="cadeira" d="M83 33a17 17 0 0 1 34 0z" /><circle class="prato" cx="100" cy="59" r="8" />
+                </g></g>
+            }
+        </svg>
     }
-</svg>
+</div>
 @code {
     [Parameter, EditorRequired] public int Total { get; set; }
     [Parameter, EditorRequired] public int Cobertos { get; set; }
-    private int Colunas => Math.Min(30, Total);
-    private int Linhas => (Total + Colunas - 1) / Colunas;
+    private int Mesas => (Total + 9) / 10;
 }
