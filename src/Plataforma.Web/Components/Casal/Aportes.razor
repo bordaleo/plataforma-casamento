@@ -1,0 +1,46 @@
+@page "/e/{EventoId:guid}/aportes"
+@inherits PaginaDeEvento
+@if (Evento is null) { return; }
+<PageTitle>Guardar · @Evento.Nome</PageTitle>
+<Menu Evento="Evento" />
+<div class="duas-colunas">
+    <section>
+        <h2>Registrar dinheiro guardado</h2>
+        <form class="formulario" method="post" action="@($"{Base}/aportes")">
+            <AntiforgeryToken />
+            <label class="campo">Valor <input name="valor" inputmode="decimal" placeholder="500" required /></label>
+            <label class="campo">Quem guardou <input name="quem" list="pessoas" maxlength="80" value="@Eu" required /></label>
+            <datalist id="pessoas">@foreach (var m in Evento.Membros) { <option value="@m.Usuario!.Nome"></option> }</datalist>
+            <label class="campo">Quando <input type="date" name="data" value="@Relogio.Hoje.ToString("yyyy-MM-dd")" required /></label>
+            <label class="campo">Observação <input name="nota" maxlength="200" /><small>Opcional.</small></label>
+            <button class="botao">Guardar</button>
+        </form>
+    </section>
+    <section>
+        <h2>Já guardado: @Dinheiro.Reais(total)</h2>
+        @if (aportes.Count == 0) { <p>Ainda nada. O primeiro valor pode ser pequeno.</p> }
+        <ul class="lista">
+            @foreach (var a in aportes)
+            {
+                <li class="linha">
+                    <div><strong>@a.Quem</strong> <span>@Datas.Curta(a.Data)@(a.Nota is null ? null : $" · {a.Nota}")</span></div>
+                    <span class="valor">@Dinheiro.Reais(a.Valor)</span>
+                    <Excluir Acao="@($"{Base}/aportes/{a.Id}/excluir")" />
+                </li>
+            }
+        </ul>
+        @if (total > 0 && aportes.Count == Limite) { <p>Mostrando os @Limite mais recentes. O total considera todos.</p> }
+    </section>
+</div>
+@code {
+    private const int Limite = 200;
+    private List<Aporte> aportes = [];
+    private decimal total;
+    private string Eu => Evento!.Membros.First(m => m.UsuarioId == Http.User.Id()).Usuario!.Nome;
+    protected override async Task<bool> Carregar(Evento evento)
+    {
+        aportes = await Db.Aportes.AsNoTracking().OrderByDescending(a => a.Data).ThenByDescending(a => a.Id).Take(Limite).ToListAsync();
+        total = await Db.Aportes.SumAsync(a => a.Valor);
+        return true;
+    }
+}

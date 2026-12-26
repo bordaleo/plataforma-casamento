@@ -1,0 +1,31 @@
+@page "/eventos"
+@attribute [Authorize]
+@inject AppDb Db
+<PageTitle>Meus eventos</PageTitle>
+<h1>Meus eventos</h1>
+@if (eventos.Count == 0)
+{
+    <section class="vazio">
+        <p>Nenhum evento ainda. Comecem pelo nome; data e valor podem vir depois.</p>
+        <a class="botao" href="/eventos/novo">Criar o primeiro</a>
+    </section>
+}
+else
+{
+    <ul class="lista">
+        @foreach (var e in eventos)
+        {
+            <li><a href="@($"/e/{e.Id}")"><strong>@e.Nome</strong> <span>@(e.Data is { } d ? Datas.Curta(d) : "Sem data")</span></a></li>
+        }
+    </ul>
+    <p><a class="botao secundario" href="/eventos/novo">Criar outro evento</a></p>
+}
+@code {
+    [CascadingParameter] private HttpContext Http { get; set; } = default!;
+    private List<Evento> eventos = [];
+    protected override async Task OnInitializedAsync()
+    {
+        var id = Http.User.Id();
+        eventos = await Db.Eventos.AsNoTracking().Where(e => e.Membros.Any(m => m.UsuarioId == id)).OrderBy(e => e.Data ?? DateOnly.MaxValue).ToListAsync();
+    }
+}

@@ -1,0 +1,14 @@
+<header class="evento-topo">
+    <h1>@Evento.Nome</h1>
+    <nav aria-label="@Evento.Nome" class="abas">
+        <NavLink href="@Base" Match="NavLinkMatch.All">Painel</NavLink>
+        <NavLink href="@($"{Base}/aportes")">Guardar</NavLink>
+        <NavLink href="@($"{Base}/orcamento")">Orçamento</NavLink>
+        <NavLink href="@($"{Base}/podemos-fechar")">Podemos fechar?</NavLink>
+        <NavLink href="@($"{Base}/ajustes")">Ajustes</NavLink>
+    </nav>
+</header>
+@code {
+    [Parameter, EditorRequired] public Evento Evento { get; set; } = default!;
+    private string Base => $"/e/{Evento.Id}";
+}

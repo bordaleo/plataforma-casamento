@@ -1,0 +1,9 @@
+<label class="campo">Categoria <input name="categoria" list="categorias" maxlength="60" value="@Item?.Categoria" required /></label>
+<datalist id="categorias">@foreach (var c in Sugestoes) { <option value="@c"></option> }</datalist>
+<label class="campo">Item <input name="descricao" maxlength="120" value="@Item?.Descricao" placeholder="Buffet" required /></label>
+<label class="campo">Quanto acham que custa <input name="previsto" inputmode="decimal" value="@Dinheiro.Campo(Item?.Previsto)" placeholder="12.000" /></label>
+<label class="campo">Fornecedor <input name="fornecedor" maxlength="120" value="@Item?.Fornecedor" /><small>Opcional.</small></label>
+@code {
+    [Parameter] public ItemOrcamento? Item { get; set; }
+    private static readonly string[] Sugestoes = ["Comida e bebida", "Local", "Fotos e vídeo", "Roupas", "Música", "Decoração", "Cartório e cerimônia", "Convites", "Lua de mel", "Reserva para imprevistos"];
+}

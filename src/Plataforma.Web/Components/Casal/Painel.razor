@@ -1,0 +1,93 @@
+@page "/e/{EventoId:guid}"
+@inherits PaginaDeEvento
+@inject Resumo Resumo
+@if (Evento is null) { return; }
+<PageTitle>@Evento.Nome</PageTitle>
+<Menu Evento="Evento" />
+
+@if (Evento.Meta == 0 || Evento.Data is null)
+{
+    <section class="vazio">
+        <h2>Faltam duas respostas</h2>
+        <p>Com a data e o valor que querem juntar, a gente calcula quanto guardar por mês.</p>
+        <a class="botao" href="@($"{Base}/ajustes")">Completar</a>
+    </section>
+}
+else
+{
+    <section class="destaque" aria-labelledby="t-mes">
+        @if (s.Falta == 0)
+        {
+            <h2 id="t-mes">Meta batida</h2>
+            <p class="numerao">@Dinheiro.Reais(s.Guardado)</p>
+            <p>Vocês juntaram tudo o que planejaram.</p>
+        }
+        else if (s.Meses == 0)
+        {
+            <h2 id="t-mes">A data já passou</h2>
+            <p class="numerao">@Dinheiro.Reais(s.Falta)</p>
+            <p>É o que faltou para a meta. Se a festa mudou de dia, <a href="@($"{Base}/ajustes")">atualizem a data</a>.</p>
+        }
+        else
+        {
+            <h2 id="t-mes">Para chegar lá, guardem por mês</h2>
+            <p class="numerao">@Dinheiro.Reais(s.PorMes)</p>
+            <p>@FraseDoRitmo()</p>
+        }
+        <progress max="100" value="@s.Percentual" aria-label="Quanto da meta já foi guardado">@s.Percentual%</progress>
+        <p class="legenda"><span>@Dinheiro.Reais(s.Guardado) guardados</span><span>@s.Percentual% de @Dinheiro.Reais(Evento.Meta)</span></p>
+    </section>
+}
+
+<dl class="numeros">
+    <div><dt>Disponível agora</dt><dd class="@(s.Caixa < 0 ? "negativo" : null)">@Dinheiro.Reais(s.Caixa)</dd></div>
+    <div><dt>Já pago</dt><dd>@Dinheiro.Reais(s.Pago)</dd></div>
+    <div><dt>Em contratos</dt><dd>@Dinheiro.Reais(s.Contratado)</dd></div>
+    <div><dt>Orçamento total</dt><dd>@Dinheiro.Reais(s.Orcado)</dd></div>
+</dl>
+
+@if (Evento.Meta > 0 && s.Orcado > Evento.Meta)
+{
+    <p class="aviso aviso-erro">O orçamento passou da meta em @Dinheiro.Reais(s.Orcado - Evento.Meta). Vale cortar algo ou aumentar a meta.</p>
+}
+
+<section>
+    <h2>Próximos pagamentos</h2>
+    @if (s.Abertas.Count == 0)
+    {
+        <p>Nenhum pagamento em aberto. Eles aparecem aqui quando vocês registram um contrato no <a href="@($"{Base}/orcamento")">orçamento</a>.</p>
+    }
+    else
+    {
+        <ul class="lista">
+            @foreach (var p in s.Abertas.Take(5))
+            {
+                <li class="linha">
+                    <a href="@($"{Base}/orcamento/{p.ItemId}")"><strong>@p.Item!.Descricao</strong>
+                        <span class="@(p.Vencimento < hoje ? "negativo" : null)">@(p.Vencimento < hoje ? "Venceu em" : "Vence em") @Datas.Curta(p.Vencimento)</span></a>
+                    <span class="valor">@Dinheiro.Reais(p.Valor)</span>
+                </li>
+            }
+        </ul>
+    }
+</section>
+
+@code {
+    private Situacao s = default!;
+    private DateOnly hoje;
+    protected override async Task<bool> Carregar(Evento evento)
+    {
+        hoje = Relogio.Hoje;
+        s = await Resumo.Calcular(evento);
+        return true;
+    }
+
+    private string FraseDoRitmo()
+    {
+        var prazo = s.Meses == 1 ? "Falta 1 mês" : $"Faltam {s.Meses} meses";
+        if (s.Ritmo == 0) return $"{prazo}. Nos últimos 3 meses, nada foi guardado.";
+        return s.Ritmo >= s.PorMes
+            ? $"{prazo}. Vocês têm guardado {Dinheiro.Reais(s.Ritmo)} por mês: estão no ritmo."
+            : $"{prazo}. Vocês têm guardado {Dinheiro.Reais(s.Ritmo)} por mês: faltam {Dinheiro.Reais(s.PorMes - s.Ritmo)}.";
+    }
+}

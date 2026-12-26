@@ -1,0 +1,99 @@
+@* Roda no navegador: cada tecla recalcula na hora, sem ir ao servidor. Usa as mesmas contas do sistema. *@
+<div class="simulador">
+    <form class="formulario" @onsubmit:preventDefault @onsubmit="() => {}">
+        <label class="campo">Valor do contrato
+            <input inputmode="decimal" autocomplete="off" placeholder="12.000" value="@valor" @oninput="e => valor = Texto(e)" aria-invalid="@Invalido(valor)" />
+        </label>
+        <label class="campo">Entrada
+            <input inputmode="decimal" autocomplete="off" placeholder="0" value="@entrada" @oninput="e => entrada = Texto(e)" aria-invalid="@Invalido(entrada)" />
+        </label>
+        <label class="campo">Parcelas
+            <input type="number" min="1" max="60" value="@vezes" @oninput="e => vezes = Texto(e)" />
+        </label>
+        <label class="campo">Primeiro pagamento
+            <input type="date" value="@primeira" @oninput="e => primeira = Texto(e)" />
+        </label>
+        <label class="campo">Quanto vocês guardam por mês
+            <input inputmode="decimal" autocomplete="off" value="@porMes" @oninput="e => porMes = Texto(e)" aria-invalid="@Invalido(porMes)" />
+        </label>
+    </form>
+
+    <div class="resposta" role="status">
+        @if (Conta() is { } r)
+        {
+            <p class="veredito @(r.Cabe ? "cabe" : "nao-cabe")">@r.Titulo</p>
+            <p>@r.Explica</p>
+        }
+        else
+        {
+            <p class="veredito espera">Preencha o contrato</p>
+            <p>A resposta aparece aqui enquanto vocês digitam. Nada é salvo.</p>
+        }
+    </div>
+
+    @if (linhas is not null)
+    {
+        <div class="rolagem">
+            <table class="tabela">
+                <caption>Dinheiro no fim de cada mês</caption>
+                <thead><tr><th scope="col">Mês</th><th scope="col">Entra</th><th scope="col">Sai</th><th scope="col">Sobra</th></tr></thead>
+                <tbody>
+                @foreach (var m in linhas)
+                {
+                    <tr class="@(m.Saldo < 0 ? "negativo" : null)">
+                        <th scope="row">@Datas.MesCurto(m.Mes)</th>
+                        <td>@Dinheiro.Reais(m.Entra)</td>
+                        <td>@Dinheiro.Reais(m.Sai)</td>
+                        <td>@Dinheiro.Reais(m.Saldo)</td>
+                    </tr>
+                }
+                </tbody>
+            </table>
+        </div>
+    }
+</div>
+
+@code {
+    [Parameter, EditorRequired] public decimal Caixa { get; set; }
+    [Parameter, EditorRequired] public decimal PorMes { get; set; }
+    [Parameter, EditorRequired] public DateOnly Hoje { get; set; }
+    [Parameter, EditorRequired] public DateOnly Evento { get; set; }
+    [Parameter, EditorRequired] public IReadOnlyList<Pagamento> Compromissos { get; set; } = [];
+    [Parameter] public decimal? ValorInicial { get; set; }
+
+    private string valor = "", entrada = "", vezes = "6", primeira = "", porMes = "";
+    private IReadOnlyList<MesDeCaixa>? linhas;
+
+    private record Resultado(bool Cabe, string Titulo, string Explica);
+
+    protected override void OnInitialized()
+    {
+        valor = Dinheiro.Campo(ValorInicial);
+        porMes = Dinheiro.Campo(PorMes);
+        primeira = Hoje.AddMonths(1).ToString("yyyy-MM-dd");
+    }
+
+    private static string Texto(ChangeEventArgs e) => e.Value?.ToString() ?? "";
+    private static string? Invalido(string t) => t.Length > 0 && !Dinheiro.Ler(t, out _) ? "true" : null;
+
+    private Resultado? Conta()
+    {
+        linhas = null;
+        if (!Dinheiro.Ler(valor, out var total) || total == 0) return null;
+        decimal sinal = 0, mensal = 0;
+        if (entrada.Length > 0 && !Dinheiro.Ler(entrada, out sinal) || porMes.Length > 0 && !Dinheiro.Ler(porMes, out mensal)) return null;
+        if (sinal > total || !int.TryParse(vezes, out var n) || n is < 1 or > 60 || !Datas.Ler(primeira, out var inicio)) return null;
+
+        Pagamento[] todos = [.. Compromissos, .. Contrato.Pagamentos(total, sinal, n, inicio)];
+        linhas = Calculos.Fluxo(Caixa, mensal, Hoje, Evento, todos);
+        var pior = linhas.MinBy(m => m.Saldo)!;
+        if (pior.Saldo >= 0)
+            return new(true, "Cabe.", $"O mês mais apertado é {Datas.MesCurto(pior.Mes)}, e ainda sobram {Dinheiro.Reais(pior.Saldo)}.");
+
+        var primeiroFuro = linhas.First(m => m.Saldo < 0);
+        var minimo = Calculos.MinimoPorMes(Caixa, Hoje, Evento, todos);
+        return new(false, "Assim, não cabe.", $"Falta dinheiro em {Datas.MesCurto(primeiroFuro.Mes)}: {Dinheiro.Reais(-primeiroFuro.Saldo)}. " + (minimo is null
+            ? "Como falta já neste mês, guardar mais depois não resolve. Tentem mudar a data do primeiro pagamento ou a entrada."
+            : $"Caberia guardando {Dinheiro.Reais(minimo.Value)} por mês, ou com outras parcelas."));
+    }
+}

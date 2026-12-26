@@ -1,0 +1,139 @@
+using System.Net;
+using Microsoft.AspNetCore.Routing;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using Plataforma.Web.Dominio;
+
+namespace Plataforma.Testes;
+
+[Collection("site")]
+public class SeparacaoEntreCasais(Site site)
+{
+    private static string Id(string evento) => evento["/e/".Length..];
+
+    [Fact]
+    public async Task Quem_nao_entrou_vai_para_o_login()
+    {
+        var (_, evento) = await site.Casal();
+        var r = await site.Abrir().Ver(evento + "/aportes");
+        Assert.Equal(HttpStatusCode.Redirect, r.Status);
+        Assert.Contains("/entrar?voltar=", r.Destino);
+    }
+
+    [Fact]
+    public async Task Outro_casal_recebe_404_em_todas_as_paginas_do_evento()
+    {
+        var (dona, evento) = await site.Casal("Dona");
+        var (intruso, _) = await site.Casal("Intruso");
+        var item = (await dona.Enviar(evento + "/orcamento", evento + "/orcamento", new() { ["categoria"] = "Local", ["descricao"] = "Segredo", ["previsto"] = "10" })).Destino!.Split('?')[0];
+
+        // Descobre as páginas pelo próprio site: uma página nova entra no teste sozinha.
+        var paginas = site.Services.GetRequiredService<EndpointDataSource>().Endpoints.OfType<RouteEndpoint>()
+            .Where(e => e.RoutePattern.RawText!.TrimStart('/').StartsWith("e/{EventoId", StringComparison.Ordinal))
+            .Select(e => "/" + e.RoutePattern.RawText!.TrimStart('/').Replace("{EventoId:guid}", Id(evento)).Replace("{ItemId:guid}", item.Split('/')[^1])).Distinct().ToList();
+        Assert.True(paginas.Count >= 6, $"Achei só {paginas.Count} páginas");
+        foreach (var p in paginas)
+        {
+            Assert.DoesNotContain("{", p);
+            Assert.Equal(HttpStatusCode.OK, (await dona.Ver(p)).Status);
+            var r = await intruso.Ver(p);
+            Assert.Equal(HttpStatusCode.NotFound, r.Status);
+            Assert.DoesNotContain("Festa de Dona", r.Html);
+            Assert.DoesNotContain("Segredo", r.Html);
+        }
+    }
+
+    [Fact]
+    public async Task Outro_casal_recebe_404_em_todas_as_gravacoes_e_nada_muda()
+    {
+        var (dona, evento) = await site.Casal("Dona");
+        var (intruso, dele) = await site.Casal("Intruso");
+        await dona.Enviar(evento + "/aportes", evento + "/aportes", new() { ["quem"] = "Dona", ["valor"] = "123,45", ["data"] = "2027-01-01" });
+        var item = (await dona.Enviar(evento + "/orcamento", evento + "/orcamento", new() { ["categoria"] = "Local", ["descricao"] = "Salão", ["previsto"] = "900" })).Destino!.Split('?')[0];
+        await dona.Enviar(item, item + "/contrato", new() { ["valor"] = "900", ["parcelas"] = "3", ["primeira"] = "2027-02-10" });
+        var guid = Guid.Parse(Id(evento));
+        var (aporte, parcela) = await site.NoBanco(async db => (
+            await db.Aportes.IgnoreQueryFilters().Where(a => a.EventoId == guid).Select(a => a.Id).SingleAsync(),
+            await db.Parcelas.IgnoreQueryFilters().Where(a => a.EventoId == guid).Select(a => a.Id).FirstAsync()));
+        var antes = await Retrato(guid);
+
+        var acoes = site.Services.GetRequiredService<EndpointDataSource>().Endpoints.OfType<RouteEndpoint>()
+            .Where(e => e.RoutePattern.RawText!.StartsWith("/e/{eventoId", StringComparison.Ordinal)
+                && e.Metadata.GetMetadata<HttpMethodMetadata>()?.HttpMethods.Contains("POST") == true)
+            .Select(e => e.RoutePattern.RawText!).ToList();
+        Assert.True(acoes.Count >= 9, $"Achei só {acoes.Count} ações");
+
+        Dictionary<string, string> Campos() => new()
+        {
+            ["nome"] = "Invadido", ["meta"] = "1", ["quem"] = "x", ["valor"] = "1", ["data"] = "2027-01-01", ["categoria"] = "x",
+            ["descricao"] = "x", ["previsto"] = "1", ["parcelas"] = "1", ["primeira"] = "2027-01-01", ["pago"] = "sim",
+        };
+        foreach (var rota in acoes)
+        {
+            var idReal = rota.Contains("aportes") ? aporte.ToString() : rota.Contains("parcelas") ? parcela.ToString() : item.Split('/')[^1];
+            // 1) direto no evento da dona
+            var r = await intruso.Enviar(dele + "/aportes", rota.Replace("{eventoId:guid}", Id(evento)).Replace("{id:guid}", idReal), Campos());
+            Assert.Equal(HttpStatusCode.NotFound, r.Status);
+            // 2) pelo próprio evento, usando o id de um registro da dona
+            if (!rota.Contains("{id:guid}")) continue;
+            r = await intruso.Enviar(dele + "/aportes", rota.Replace("{eventoId:guid}", Id(dele)).Replace("{id:guid}", idReal), Campos());
+            Assert.Equal(HttpStatusCode.NotFound, r.Status);
+        }
+        Assert.Equal(antes, await Retrato(guid));
+    }
+
+    private Task<string> Retrato(Guid id) => site.NoBanco(async db =>
+    {
+        var e = await db.Eventos.AsNoTracking().SingleAsync(x => x.Id == id);
+        var a = await db.Aportes.IgnoreQueryFilters().Where(x => x.EventoId == id).OrderBy(x => x.Id).Select(x => $"{x.Id}{x.Valor}").ToListAsync();
+        var i = await db.Itens.IgnoreQueryFilters().Where(x => x.EventoId == id).OrderBy(x => x.Id).Select(x => $"{x.Id}{x.Descricao}{x.Previsto}{x.Contratado}").ToListAsync();
+        var p = await db.Parcelas.IgnoreQueryFilters().Where(x => x.EventoId == id).OrderBy(x => x.Id).Select(x => $"{x.Id}{x.Valor}{x.PagoEm}").ToListAsync();
+        return string.Join("|", [e.Nome, $"{e.Meta}", $"{e.CodigoConvite}", .. a, .. i, .. p]);
+    });
+
+    [Fact]
+    public async Task O_banco_recusa_ler_ou_gravar_fora_do_evento_aberto()
+    {
+        var (dona, evento) = await site.Casal();
+        await dona.Enviar(evento + "/aportes", evento + "/aportes", new() { ["quem"] = "Dona", ["valor"] = "50", ["data"] = "2027-01-01" });
+        var id = Guid.Parse(Id(evento));
+        var (_, outro) = await site.Casal();
+
+        Assert.Equal(0, await site.NoBanco(db => db.Aportes.CountAsync()));   // nenhum evento aberto: nada aparece
+        await site.NoBanco(async db =>
+        {
+            db.Add(new Aporte { EventoId = id, Quem = "x", Valor = 1, Data = new(2027, 1, 1) });
+            await Assert.ThrowsAsync<InvalidOperationException>(() => db.SaveChangesAsync());
+            return 0;
+        });
+        await site.NoBanco(async db =>
+        {
+            db.AbrirEvento(Guid.Parse(Id(outro)));
+            Assert.Equal(0, await db.Aportes.CountAsync());
+            db.Add(new Aporte { EventoId = id, Quem = "x", Valor = 1, Data = new(2027, 1, 1) });
+            await Assert.ThrowsAsync<InvalidOperationException>(() => db.SaveChangesAsync());
+            Assert.Throws<InvalidOperationException>(() => db.AbrirEvento(id));
+            return 0;
+        });
+    }
+
+    [Fact]
+    public async Task Convite_coloca_uma_pessoa_so()
+    {
+        var (dona, evento) = await site.Casal();
+        var codigo = await site.NoBanco(db => db.Eventos.Where(e => e.Id == Guid.Parse(Id(evento))).Select(e => e.CodigoConvite).SingleAsync());
+        var convite = $"/convite/{codigo}";
+
+        var par = site.Abrir();
+        Assert.Contains("/entrar", (await par.Ver(convite)).Destino);
+        await par.CriarConta("Par", convite);
+        Assert.StartsWith(evento, (await par.Enviar(convite, convite, [])).Destino);
+        Assert.Equal(HttpStatusCode.OK, (await par.Ver(evento)).Status);
+
+        var terceiro = site.Abrir();
+        await terceiro.CriarConta("Terceiro");
+        Assert.Contains("não vale mais", (await terceiro.Ver(convite)).Html);
+        Assert.Contains("erro=link", (await terceiro.Enviar("/eventos/novo", convite, [])).Destino);
+        Assert.Equal(HttpStatusCode.NotFound, (await terceiro.Ver(evento)).Status);
+    }
+}

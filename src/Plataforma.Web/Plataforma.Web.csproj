@@ -8,6 +8,11 @@
     <UserSecretsId>e53774ea-30d2-4cf0-9665-dbdafce4d3fb</UserSecretsId>
   </PropertyGroup>
   <ItemGroup>
+    <ProjectReference Include="../Plataforma.Nucleo/Plataforma.Nucleo.csproj" />
+    <ProjectReference Include="../Plataforma.Navegador/Plataforma.Navegador.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.AspNetCore.Components.WebAssembly.Server" Version="10.0.*" />
     <PackageReference Include="Microsoft.AspNetCore.DataProtection.EntityFrameworkCore" Version="10.0.*" />
     <PackageReference Include="Microsoft.AspNetCore.Identity.EntityFrameworkCore" Version="10.0.*" />
     <PackageReference Include="Microsoft.EntityFrameworkCore.Design" Version="10.0.*" PrivateAssets="all" />

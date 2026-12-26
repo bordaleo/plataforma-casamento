@@ -1,0 +1,47 @@
+@page "/e/{EventoId:guid}/orcamento"
+@inherits PaginaDeEvento
+@if (Evento is null) { return; }
+<PageTitle>Orçamento · @Evento.Nome</PageTitle>
+<Menu Evento="Evento" />
+@if (itens.Count == 0)
+{
+    <section class="vazio"><p>O orçamento está vazio. Coloquem primeiro o que pesa mais: comida, local e fotos.</p></section>
+}
+else
+{
+    <div class="rolagem">
+        <table class="tabela">
+            <caption>Orçamento por categoria</caption>
+            <thead><tr><th scope="col">Item</th><th scope="col">Previsto</th><th scope="col">Contratado</th><th scope="col">Pago</th></tr></thead>
+            @foreach (var g in itens.GroupBy(i => i.Categoria))
+            {
+                <tbody>
+                    <tr class="grupo"><th scope="rowgroup">@g.Key</th><td>@Dinheiro.Reais(g.Sum(i => i.Previsto))</td><td>@Dinheiro.Reais(g.Sum(i => i.Contratado ?? 0))</td><td>@Dinheiro.Reais(g.Sum(Pago))</td></tr>
+                    @foreach (var i in g)
+                    {
+                        <tr><th scope="row"><a href="@($"{Base}/orcamento/{i.Id}")">@i.Descricao</a></th><td>@Dinheiro.Reais(i.Previsto)</td>
+                            <td class="@(i.Contratado > i.Previsto ? "negativo" : null)">@(i.Contratado is { } c ? Dinheiro.Reais(c) : "Em aberto")</td><td>@Dinheiro.Reais(Pago(i))</td></tr>
+                    }
+                </tbody>
+            }
+            <tfoot><tr><th scope="row">Total</th><td>@Dinheiro.Reais(itens.Sum(i => i.Previsto))</td><td>@Dinheiro.Reais(itens.Sum(i => i.Contratado ?? 0))</td><td>@Dinheiro.Reais(itens.Sum(Pago))</td></tr></tfoot>
+        </table>
+    </div>
+}
+<section class="estreito">
+    <h2>Adicionar item</h2>
+    <form class="formulario" method="post" action="@($"{Base}/orcamento")">
+        <AntiforgeryToken />
+        <CamposDoItem />
+        <button class="botao">Adicionar</button>
+    </form>
+</section>
+@code {
+    private List<ItemOrcamento> itens = [];
+    private static decimal Pago(ItemOrcamento i) => i.Parcelas.Where(p => p.PagoEm is not null).Sum(p => p.Valor);
+    protected override async Task<bool> Carregar(Evento evento)
+    {
+        itens = await Db.Itens.AsNoTracking().Include(i => i.Parcelas).OrderBy(i => i.Categoria).ThenBy(i => i.Descricao).ToListAsync();
+        return true;
+    }
+}

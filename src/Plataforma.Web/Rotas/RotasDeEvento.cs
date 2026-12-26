@@ -1,0 +1,164 @@
+using System.Security.Cryptography;
+using Microsoft.AspNetCore.WebUtilities;
+using Microsoft.EntityFrameworkCore;
+using Plataforma.Nucleo;
+using Plataforma.Web.Dados;
+using Plataforma.Web.Dominio;
+using Plataforma.Web.Servicos;
+using static Plataforma.Web.Rotas.RotasDeConta;
+
+namespace Plataforma.Web.Rotas;
+
+public static class RotasDeEvento
+{
+    public static string NovoSegredo() => WebEncoders.Base64UrlEncode(RandomNumberGenerator.GetBytes(24));
+
+    public static void MapEvento(this WebApplication app)
+    {
+        app.MapPost("/eventos", async (IFormCollection campos, HttpContext http, AppDb db) =>
+        {
+            var f = new Formulario(campos);
+            var evento = new Evento
+            {
+                Nome = f.Texto("nome", 120), Tipo = f.Opcao<TipoEvento>("tipo"),
+                Data = f.DataOpcional("data"), Meta = f.Valor("meta", aceitaZero: true), CodigoConvite = NovoSegredo(),
+            };
+            if (!f.Ok) return Voltar("/eventos/novo", "erro", f.Erro!);
+            evento.Membros.Add(new() { UsuarioId = http.User.Id()!, Papel = Papel.Casal });
+            db.Eventos.Add(evento);
+            await db.SaveChangesAsync();
+            return Results.LocalRedirect($"/e/{evento.Id}");
+        }).RequireAuthorization();
+
+        app.MapPost("/convite/{codigo}", async (string codigo, IFormCollection _, HttpContext http, AppDb db) =>
+        {
+            var usuarioId = http.User.Id()!;
+            await using var t = await db.Database.BeginTransactionAsync();
+            // Gasta o código no próprio banco: dois cliques ao mesmo tempo não colocam duas pessoas.
+            var evento = await db.Eventos.FirstOrDefaultAsync(e => e.CodigoConvite == codigo);
+            if (evento is null) return Voltar("/eventos", "erro", "link");
+            if (await db.Membros.AnyAsync(m => m.EventoId == evento.Id && m.UsuarioId == usuarioId))
+                return Results.LocalRedirect($"/e/{evento.Id}");
+            var gastou = await db.Eventos.Where(e => e.Id == evento.Id && e.CodigoConvite == codigo)
+                .ExecuteUpdateAsync(s => s.SetProperty(e => e.CodigoConvite, (string?)null));
+            if (gastou == 0) return Voltar("/eventos", "erro", "link");
+            db.Membros.Add(new() { EventoId = evento.Id, UsuarioId = usuarioId, Papel = Papel.Casal });
+            await db.SaveChangesAsync();
+            await t.CommitAsync();
+            return Voltar($"/e/{evento.Id}", "aviso", "entrou");
+        }).RequireAuthorization().RequireRateLimiting("conta");
+
+        var g = app.MapGroup("/e/{eventoId:guid}").RequireAuthorization().AddEndpointFilter<SomenteMembros>();
+
+        g.MapPost("/ajustes", async (Guid eventoId, IFormCollection campos, AcessoAoEvento acesso, AppDb db) =>
+        {
+            var f = new Formulario(campos);
+            var (nome, data, meta) = (f.Texto("nome", 120), f.DataOpcional("data"), f.Valor("meta", aceitaZero: true));
+            if (!f.Ok) return Voltar($"/e/{eventoId}/ajustes", "erro", f.Erro!);
+            (acesso.Evento!.Nome, acesso.Evento.Data, acesso.Evento.Meta) = (nome, data, meta);
+            await db.SaveChangesAsync();
+            return Voltar($"/e/{eventoId}/ajustes", "aviso", "salvo");
+        });
+
+        g.MapPost("/convite/novo", async (Guid eventoId, IFormCollection _, AcessoAoEvento acesso, AppDb db) =>
+        {
+            acesso.Evento!.CodigoConvite = NovoSegredo();
+            await db.SaveChangesAsync();
+            return Voltar($"/e/{eventoId}/ajustes", "aviso", "salvo");
+        });
+
+        g.MapPost("/aportes", async (Guid eventoId, IFormCollection campos, AppDb db) =>
+        {
+            var f = new Formulario(campos);
+            var a = new Aporte { Quem = f.Texto("quem", 80), Valor = f.Valor("valor"), Data = f.Data("data"), Nota = f.TextoOpcional("nota", 200) };
+            if (!f.Ok) return Voltar($"/e/{eventoId}/aportes", "erro", f.Erro!);
+            db.Add(a);
+            await db.SaveChangesAsync();
+            return Voltar($"/e/{eventoId}/aportes", "aviso", "salvo");
+        });
+
+        g.MapPost("/aportes/{id:guid}/excluir", async (Guid eventoId, Guid id, IFormCollection _, AppDb db) =>
+        {
+            var a = await db.Aportes.FirstOrDefaultAsync(x => x.Id == id);
+            if (a is null) return Results.NotFound();
+            db.Remove(a);
+            await db.SaveChangesAsync();
+            return Voltar($"/e/{eventoId}/aportes", "aviso", "excluido");
+        });
+
+        g.MapPost("/orcamento", async (Guid eventoId, IFormCollection campos, AppDb db) =>
+        {
+            var f = new Formulario(campos);
+            var i = new ItemOrcamento
+            {
+                Categoria = f.Texto("categoria", 60), Descricao = f.Texto("descricao", 120),
+                Fornecedor = f.TextoOpcional("fornecedor", 120), Previsto = f.Valor("previsto", aceitaZero: true),
+            };
+            if (!f.Ok) return Voltar($"/e/{eventoId}/orcamento", "erro", f.Erro!);
+            db.Add(i);
+            await db.SaveChangesAsync();
+            return Voltar($"/e/{eventoId}/orcamento/{i.Id}", "aviso", "salvo");
+        });
+
+        g.MapPost("/orcamento/{id:guid}", async (Guid eventoId, Guid id, IFormCollection campos, AppDb db) =>
+        {
+            var i = await db.Itens.FirstOrDefaultAsync(x => x.Id == id);
+            if (i is null) return Results.NotFound();
+            var f = new Formulario(campos);
+            (i.Categoria, i.Descricao, i.Fornecedor, i.Contato, i.Previsto) = (f.Texto("categoria", 60), f.Texto("descricao", 120),
+                f.TextoOpcional("fornecedor", 120), f.TextoOpcional("contato", 120), f.Valor("previsto", aceitaZero: true));
+            var pagina = $"/e/{eventoId}/orcamento/{id}";
+            if (!f.Ok) return Voltar(pagina, "erro", f.Erro!);
+            await db.SaveChangesAsync();
+            return Voltar(pagina, "aviso", "salvo");
+        });
+
+        g.MapPost("/orcamento/{id:guid}/contrato", async (Guid eventoId, Guid id, IFormCollection campos, AppDb db) =>
+        {
+            var pagina = $"/e/{eventoId}/orcamento/{id}";
+            await using var t = await db.Database.BeginTransactionAsync();
+            // Trava o item: um pagamento marcado ao mesmo tempo não pode ser apagado pela troca do contrato.
+            await db.Database.ExecuteSqlAsync($"select 1 from \"Itens\" where \"Id\" = {id} for update");
+            var i = await db.Itens.Include(x => x.Parcelas).FirstOrDefaultAsync(x => x.Id == id);
+            if (i is null) return Results.NotFound();
+            var f = new Formulario(campos);
+            var (valor, entrada, vezes, primeira) = (f.Valor("valor"), f.Valor("entrada", aceitaZero: true),
+                f.Inteiro("parcelas", 1, 60, "parcelas"), f.Data("primeira"));
+            if (entrada > valor) return Voltar(pagina, "erro", "valor");
+            if (!f.Ok) return Voltar(pagina, "erro", f.Erro!);
+            if (i.Parcelas.Any(p => p.PagoEm is not null)) return Voltar(pagina, "erro", "pago");
+            db.RemoveRange(i.Parcelas);
+            await db.SaveChangesAsync();
+            i.Contratado = valor;
+            db.AddRange(Contrato.Pagamentos(valor, entrada, vezes, primeira)
+                .Select((p, n) => new Parcela { ItemId = id, Numero = n + 1, Valor = p.Valor, Vencimento = p.Vencimento }));
+            await db.SaveChangesAsync();
+            await t.CommitAsync();
+            return Voltar(pagina, "aviso", "salvo");
+        });
+
+        g.MapPost("/orcamento/{id:guid}/excluir", async (Guid eventoId, Guid id, IFormCollection _, AppDb db) =>
+        {
+            var i = await db.Itens.Include(x => x.Parcelas).FirstOrDefaultAsync(x => x.Id == id);
+            if (i is null) return Results.NotFound();
+            if (i.Parcelas.Any(p => p.PagoEm is not null)) return Voltar($"/e/{eventoId}/orcamento/{id}", "erro", "pago");
+            db.Remove(i);
+            await db.SaveChangesAsync();
+            return Voltar($"/e/{eventoId}/orcamento", "aviso", "excluido");
+        });
+
+        g.MapPost("/parcelas/{id:guid}", async (Guid eventoId, Guid id, IFormCollection campos, AppDb db, Relogio relogio) =>
+        {
+            await using var t = await db.Database.BeginTransactionAsync();
+            var itemId = await db.Parcelas.Where(x => x.Id == id).Select(x => (Guid?)x.ItemId).FirstOrDefaultAsync();
+            if (itemId is null) return Results.NotFound();
+            await db.Database.ExecuteSqlAsync($"select 1 from \"Itens\" where \"Id\" = {itemId} for update");
+            var p = await db.Parcelas.FirstOrDefaultAsync(x => x.Id == id);
+            if (p is null) return Results.NotFound();
+            p.PagoEm = campos["pago"] == "sim" ? p.PagoEm ?? relogio.Hoje : null;
+            await db.SaveChangesAsync();
+            await t.CommitAsync();
+            return Voltar(Destino(campos["voltar"]), "aviso", "salvo");
+        });
+    }
+}

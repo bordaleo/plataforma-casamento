@@ -1,0 +1,8 @@
+@page "/"
+@inject IOptionsSnapshot<Marca> Marca
+<PageTitle>@Marca.Value.Nome</PageTitle>
+<section class="abertura">
+    <h1>@Marca.Value.Frase</h1>
+    <p>Quanto falta guardar, o que já tem dono e se dá para assinar aquele contrato sem ficar no vermelho.</p>
+    <p><a class="botao" href="/criar-conta">Começar de graça</a> <a href="/entrar">Já tenho conta</a></p>
+</section>

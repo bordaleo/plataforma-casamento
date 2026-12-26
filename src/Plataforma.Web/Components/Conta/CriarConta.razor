@@ -1,0 +1,20 @@
+@page "/criar-conta"
+<PageTitle>Criar conta</PageTitle>
+<section class="estreito">
+    <h1>Criar conta</h1>
+    <form class="formulario" method="post" action="/conta/criar">
+        <AntiforgeryToken />
+        <input type="hidden" name="voltar" value="@Voltar" />
+        <input type="hidden" name="origem" value="@De" />
+        <label class="campo">Seu nome <input name="nome" autocomplete="name" maxlength="80" required /></label>
+        <label class="campo">E-mail <input type="email" name="email" autocomplete="username" maxlength="254" required /></label>
+        <label class="campo">Senha <input type="password" name="senha" autocomplete="new-password" minlength="10" aria-describedby="dica-senha" required />
+            <small id="dica-senha">Pelo menos 10 caracteres. Uma frase curta funciona bem.</small></label>
+        <button class="botao">Criar conta</button>
+    </form>
+    <p>Já tem conta? <a href="@($"/entrar?voltar={Uri.EscapeDataString(Voltar ?? "")}")">Entrar</a></p>
+</section>
+@code {
+    [SupplyParameterFromQuery] private string? Voltar { get; set; }
+    [SupplyParameterFromQuery] private string? De { get; set; }
+}

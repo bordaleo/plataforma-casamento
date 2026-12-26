@@ -1,0 +1,23 @@
+@page "/convite/{Codigo}"
+@attribute [Authorize]
+@inject AppDb Db
+<PageTitle>Convite</PageTitle>
+<section class="estreito">
+@if (evento is null)
+{
+    <h1>Este convite não vale mais</h1>
+    <p>Cada convite serve para uma pessoa só. Peça outro a quem enviou.</p>
+}
+else
+{
+    <h1>@evento.Membros[0].Usuario!.Nome chamou você</h1>
+    <p>Para cuidar juntos de <strong>@evento.Nome</strong>. Vocês dois vão ver e mudar as mesmas contas.</p>
+    <form method="post" action="@($"/convite/{Codigo}")"><AntiforgeryToken /><button class="botao">Entrar no evento</button></form>
+}
+</section>
+@code {
+    [Parameter] public string Codigo { get; set; } = "";
+    private Evento? evento;
+    protected override async Task OnInitializedAsync() => evento = await Db.Eventos.AsNoTracking()
+        .Include(e => e.Membros).ThenInclude(m => m.Usuario).FirstOrDefaultAsync(e => e.CodigoConvite == Codigo);
+}

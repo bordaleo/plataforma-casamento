@@ -1,11 +1,113 @@
+using System.Threading.RateLimiting;
+using Microsoft.AspNetCore.DataProtection;
+using Microsoft.AspNetCore.HttpOverrides;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.RateLimiting;
+using Microsoft.EntityFrameworkCore;
 using Plataforma.Web.Components;
+using Plataforma.Web.Dados;
+using Plataforma.Web.Dominio;
+using Plataforma.Web.Rotas;
+using Plataforma.Web.Servicos;
 
 var builder = WebApplication.CreateBuilder(args);
-builder.Services.AddRazorComponents();
-builder.Services.AddSingleton(_ => Npgsql.NpgsqlDataSource.Create(
-    builder.Configuration.GetConnectionString("Banco") ?? throw new InvalidOperationException("Falta ConnectionStrings:Banco.")));
+var config = builder.Configuration;
+
+builder.Services.AddRazorComponents().AddInteractiveWebAssemblyComponents();
+builder.Services.AddCascadingAuthenticationState();
+builder.Services.AddDbContext<AppDb>((s, o) => o.UseNpgsql(s.GetRequiredService<IConfiguration>().GetConnectionString("Banco")
+    ?? throw new InvalidOperationException("Falta a configuração ConnectionStrings:Banco.")));
+builder.Services.AddDataProtection().PersistKeysToDbContext<AppDb>().SetApplicationName("plataforma-casamento");
+
+builder.Services.AddAuthentication(IdentityConstants.ApplicationScheme).AddIdentityCookies();
+builder.Services.AddAuthorization();
+builder.Services.AddIdentityCore<Usuario>(o =>
+    {
+        o.User.RequireUniqueEmail = true;
+        o.Password.RequiredLength = 10;
+        o.Password.RequireDigit = o.Password.RequireLowercase = o.Password.RequireUppercase = o.Password.RequireNonAlphanumeric = false;
+        o.Lockout.MaxFailedAccessAttempts = 5;
+        o.Lockout.DefaultLockoutTimeSpan = TimeSpan.FromMinutes(10);
+    })
+    .AddEntityFrameworkStores<AppDb>().AddSignInManager().AddDefaultTokenProviders();
+builder.Services.Configure<DataProtectionTokenProviderOptions>(o => o.TokenLifespan = TimeSpan.FromHours(2));
+builder.Services.ConfigureApplicationCookie(o =>
+{
+    o.LoginPath = "/entrar";
+    o.ReturnUrlParameter = "voltar";
+    o.ExpireTimeSpan = TimeSpan.FromDays(14);
+    o.Cookie.SecurePolicy = builder.Environment.IsDevelopment() ? CookieSecurePolicy.SameAsRequest : CookieSecurePolicy.Always;
+});
+
+builder.Services.Configure<Marca>(config.GetSection("Marca"));
+builder.Services.AddSingleton(TimeProvider.System);
+builder.Services.AddSingleton<Relogio>();
+builder.Services.AddScoped<AcessoAoEvento>();
+builder.Services.AddScoped<Resumo>();
+if (config["Email:Provedor"] == "brevo") builder.Services.AddHttpClient<IEnviaEmail, EmailBrevo>();
+else builder.Services.AddSingleton<IEnviaEmail, EmailEmArquivo>();
+
+var tentativas = config.GetValue("Limites:ContaPorMinuto", 20);
+builder.Services.AddRateLimiter(o =>
+{
+    o.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+    o.AddPolicy("conta", http => RateLimitPartition.GetFixedWindowLimiter(
+        http.Connection.RemoteIpAddress?.ToString() ?? "?",
+        _ => new() { PermitLimit = tentativas, Window = TimeSpan.FromMinutes(1) }));
+});
+
 var app = builder.Build();
+
+// "--migrar" prepara o banco e sai. Em desenvolvimento isso acontece sozinho ao abrir.
+if (args.Contains("--migrar") || app.Environment.IsDevelopment())
+{
+    await using var escopo = app.Services.CreateAsyncScope();
+    var db = escopo.ServiceProvider.GetRequiredService<AppDb>();
+    var banco = db.Database.GetDbConnection().Database;
+    // Trava: nunca mexer no banco de outro projeto por causa de um endereço trocado.
+    if (!banco.StartsWith("casamento_")) throw new InvalidOperationException($"O banco '{banco}' não é deste projeto. O nome precisa começar com casamento_.");
+    await db.Database.MigrateAsync();
+    if (args.Contains("--exemplo")) await Exemplo.Criar(escopo.ServiceProvider);
+    if (args.Contains("--migrar")) return;
+}
+
+// O Render fica na frente do site e informa o endereço real do visitante por cabeçalho.
+if (config.GetValue<bool>("AtrasDeProxy"))
+{
+    var o = new ForwardedHeadersOptions { ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto, ForwardLimit = 1 };
+    o.KnownIPNetworks.Clear();
+    o.KnownProxies.Clear();
+    app.UseForwardedHeaders(o);
+}
+if (!app.Environment.IsDevelopment())
+{
+    app.UseExceptionHandler("/erro", createScopeForErrors: true);
+    app.UseHsts();
+}
+app.Use(async (http, proximo) =>
+{
+    var h = http.Response.Headers;
+    h.ContentSecurityPolicy = "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; img-src 'self' data:; "
+        + "object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'";
+    h.XContentTypeOptions = "nosniff";
+    h["Referrer-Policy"] = "same-origin";   // links com segredo não vazam para outros sites
+    await proximo();
+    
+});
+app.UseStatusCodePagesWithReExecute("/nao-encontrado", createScopeForStatusCodePages: true);
+app.UseAuthentication();
+app.UseAuthorization();
+app.UseRateLimiter();
 app.UseAntiforgery();
+
 app.MapStaticAssets();
-app.MapRazorComponents<App>();
+app.MapGet("/saude", async (AppDb db) => await db.Database.CanConnectAsync() ? Results.Text("ok") : Results.StatusCode(503));
+app.MapConta();
+app.MapEvento();
+app.MapRazorComponents<App>()
+    .AddInteractiveWebAssemblyRenderMode()
+    .AddAdditionalAssemblies(typeof(Plataforma.Navegador.PodemosFechar).Assembly);
+
 app.Run();
+
+public partial class Program;

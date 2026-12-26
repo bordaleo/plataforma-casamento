@@ -1,0 +1,67 @@
+@page "/e/{EventoId:guid}/orcamento/{ItemId:guid}"
+@inherits PaginaDeEvento
+@if (Evento is null) { return; }
+<PageTitle>@item.Descricao · @Evento.Nome</PageTitle>
+<Menu Evento="Evento" />
+<p><a href="@($"{Base}/orcamento")">Voltar ao orçamento</a></p>
+<h2>@item.Descricao</h2>
+<div class="duas-colunas">
+    <section>
+        <h3>Contrato</h3>
+        @if (item.Contratado is { } valor)
+        {
+            <p>Fechado por <strong>@Dinheiro.Reais(valor)</strong>@(item.Previsto > 0 && valor != item.Previsto ? $", {Dinheiro.Reais(Math.Abs(valor - item.Previsto))} {(valor > item.Previsto ? "acima" : "abaixo")} do previsto" : null).</p>
+            <ol class="lista">
+                @foreach (var p in item.Parcelas)
+                {
+                    <li class="linha">
+                        <div><strong>@Datas.Curta(p.Vencimento)</strong> <span>@(p.PagoEm is { } em ? $"Paga em {Datas.Curta(em)}" : $"Parcela {p.Numero} de {item.Parcelas.Count}")</span></div>
+                        <span class="valor">@Dinheiro.Reais(p.Valor)</span>
+                        <form method="post" action="@($"{Base}/parcelas/{p.Id}")">
+                            <AntiforgeryToken /><input type="hidden" name="voltar" value="@($"{Base}/orcamento/{ItemId}")" />
+                            <input type="hidden" name="pago" value="@(p.PagoEm is null ? "sim" : "nao")" />
+                            <button class="botao secundario pequeno" aria-label="@($"{(p.PagoEm is null ? "Marcar como paga" : "Desmarcar pagamento")}: parcela {p.Numero}")">@(p.PagoEm is null ? "Paguei" : "Desmarcar")</button>
+                        </form>
+                    </li>
+                }
+            </ol>
+        }
+        else
+        {
+            <p>Ainda não fechado. Antes de assinar, <a href="@($"{Base}/podemos-fechar?valor={Uri.EscapeDataString(Dinheiro.Campo(item.Previsto))}")">vejam se cabe</a>.</p>
+        }
+        @if (item.Parcelas.All(p => p.PagoEm is null))
+        {
+            <details open="@(item.Contratado is null)">
+                <summary>@(item.Contratado is null ? "Registrar contrato fechado" : "Mudar o contrato")</summary>
+                <form class="formulario" method="post" action="@($"{Base}/orcamento/{ItemId}/contrato")">
+                    <AntiforgeryToken />
+                    <label class="campo">Valor total <input name="valor" inputmode="decimal" value="@Dinheiro.Campo(item.Contratado ?? item.Previsto)" required /></label>
+                    <label class="campo">Entrada <input name="entrada" inputmode="decimal" placeholder="0" /></label>
+                    <label class="campo">Parcelas <input type="number" name="parcelas" min="1" max="60" value="1" required /></label>
+                    <label class="campo">Primeiro pagamento <input type="date" name="primeira" value="@Relogio.Hoje.AddMonths(1).ToString("yyyy-MM-dd")" required /></label>
+                    <button class="botao">Registrar</button>
+                </form>
+            </details>
+        }
+    </section>
+    <section>
+        <h3>Detalhes</h3>
+        <form class="formulario" method="post" action="@($"{Base}/orcamento/{ItemId}")">
+            <AntiforgeryToken />
+            <CamposDoItem Item="item" />
+            <label class="campo">Contato do fornecedor <input name="contato" maxlength="120" value="@item.Contato" /></label>
+            <button class="botao secundario">Salvar</button>
+        </form>
+        <Excluir Acao="@($"{Base}/orcamento/{ItemId}/excluir")" Pergunta="O item e as parcelas em aberto somem. Não dá para desfazer." />
+    </section>
+</div>
+@code {
+    [Parameter] public Guid ItemId { get; set; }
+    private ItemOrcamento item = default!;
+    protected override async Task<bool> Carregar(Evento evento)
+    {
+        item = (await Db.Itens.AsNoTracking().Include(i => i.Parcelas.OrderBy(p => p.Numero)).FirstOrDefaultAsync(i => i.Id == ItemId))!;
+        return item is not null;
+    }
+}

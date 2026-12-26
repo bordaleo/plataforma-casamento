@@ -1,0 +1,11 @@
+@page "/esqueci-a-senha"
+<PageTitle>Esqueci a senha</PageTitle>
+<section class="estreito">
+    <h1>Criar outra senha</h1>
+    <p>Enviamos um link para o e-mail da sua conta.</p>
+    <form class="formulario" method="post" action="/conta/esqueci">
+        <AntiforgeryToken />
+        <label class="campo">E-mail <input type="email" name="email" autocomplete="username" required /></label>
+        <button class="botao">Enviar link</button>
+    </form>
+</section>

@@ -1,0 +1,9 @@
+@* Dois passos sem JavaScript: abrir e confirmar. *@
+<details class="excluir">
+    <summary>Excluir</summary>
+    <form method="post" action="@Acao"><AntiforgeryToken /><p>@Pergunta</p><button class="botao perigo">Sim, excluir</button></form>
+</details>
+@code {
+    [Parameter, EditorRequired] public string Acao { get; set; } = "";
+    [Parameter] public string Pergunta { get; set; } = "Não dá para desfazer.";
+}
