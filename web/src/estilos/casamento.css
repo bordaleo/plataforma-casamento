@@ -1,0 +1,32 @@
+/* O site do casal. As medidas usam cqw: a mesma peça serve para a tela inteira e para o celular dentro do painel. */
+.casamento { container-type: inline-size; background: var(--papel); }
+.casamento section { padding: clamp(56px, 9cqw, 130px) clamp(20px, 5cqw, 80px); }
+.casamento h2, .presenca h2 { font-size: clamp(40px, 7.4cqw, 112px); }
+.cartaz { position: relative; min-height: min(100svh, 215cqw); display: flex; align-items: end; overflow: clip; isolation: isolate; color: var(--papel); background: var(--noite); }
+.aparelho .cartaz { min-height: 640px; }
+.cartaz img { position: absolute; z-index: -2; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 40%; animation: aproxima 1.8s var(--sai) both; }
+.cartaz::after { content: ''; position: absolute; z-index: -1; inset: 0; background: linear-gradient(transparent 25%, #10090fd9 88%); }
+@keyframes aproxima { from { transform: scale(1.12); } }
+.cartaz-texto { width: 100%; padding: clamp(20px, 5cqw, 64px); display: grid; justify-items: start; gap: clamp(12px, 1.6cqw, 22px); }
+.cartaz h1 { font-size: min(calc(136cqw / var(--letras, 8)), 21cqw, 25svh); font-weight: 850; line-height: .84; letter-spacing: -.055em; } .aparelho .cartaz h1 { font-size: min(calc(136cqw / var(--letras, 8)), 21cqw); }
+.cartaz h1 span { display: block; animation: sobe 1s var(--sai) both; } .cartaz h1 span + span { animation-delay: .08s; } @keyframes sobe { from { opacity: 0; transform: translateY(40%); } }
+.cartaz h1 em { font-size: .8em; }
+.para { font-size: clamp(18px, 2cqw, 26px); font-weight: 600; } .quando-e-onde { font-size: clamp(18px, 2cqw, 26px); }
+.recado-do-casal { background: var(--lilas); } .recado-do-casal p { max-width: 24em; font-size: clamp(25px, 3.5cqw, 52px); font-weight: 650; line-height: 1.16; letter-spacing: -.03em; white-space: pre-line; overflow-wrap: anywhere; }
+.o-dia h2::first-letter { text-transform: uppercase; } .o-dia h2 em { display: block; }
+.o-dia dl { margin-top: clamp(32px, 5cqw, 64px); display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 28px 40px; } .o-dia dl > div { border-top: 1.5px solid var(--linha); padding-top: 16px; } .o-dia dt { font-size: 16px; color: var(--apagado); } .o-dia dd { margin: 6px 0 0; font-size: 24px; font-weight: 700; letter-spacing: -.03em; line-height: 1.25; } .o-dia dd span { display: block; font-size: 17px; font-weight: 450; letter-spacing: 0; margin-top: 6px; } .o-dia dd .elo { display: inline-block; padding: 10px 0; font-size: 17px; letter-spacing: 0; }
+.presenca { background: var(--noite); color: var(--papel); } .presenca > p { margin: 18px 0 26px; max-width: 32em; font-size: 18px; }
+.presenca .formulario { max-width: 640px; margin-top: 32px; } .presenca .formulario .botao { background: var(--papel); color: var(--noite); } .presenca .formulario input, .presenca .formulario textarea { color: var(--noite); } .presenca .erro { color: #ffb3a8; } .presenca .quieto { border-color: #ffffff80; color: inherit; }
+@media (hover: hover) { .presenca .quieto:hover, .presenca .formulario .botao:hover { background: var(--lilas); color: var(--noite); } }
+.pessoa { display: grid; gap: 14px; padding: 22px 0 !important; border-top: 1px solid #ffffff40 !important; } .pessoa legend { float: left; width: 100%; font-size: 28px; letter-spacing: -.035em; line-height: 1.1; }
+.vou { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; } .vou label, .meses-de-dar label { position: relative; display: block; } .vou input, .meses-de-dar input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; } .vou span { display: grid; place-items: center; min-height: 60px; border: 1.5px solid #ffffff80; border-radius: 16px; font-size: 19px; font-weight: 700; transition: background-color .2s, color .2s; } .vou input:checked + span { background: var(--lilas); border-color: var(--lilas); color: var(--noite); } .vou input:focus-visible + span, .meses-de-dar input:focus-visible + span { outline: 3px solid var(--rubro); outline-offset: 3px; }
+.meus-presentes { margin-top: 48px; max-width: 720px; } .meus-presentes h3 { font-size: 24px; margin-bottom: 8px; } .meus-presentes li { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px 20px; padding: 16px 0; border-top: 1px solid #ffffff40; } .meus-presentes strong { display: block; font-size: 19px; }
+.sem-convite { background: var(--noite); color: var(--papel); } .sem-convite p { margin-top: 18px; max-width: 30em; font-size: 18px; } .como-mandar { padding: 16px 20px; border-radius: 16px; background: var(--lilas); color: var(--noite); margin-bottom: 16px; white-space: pre-line; overflow-wrap: anywhere; }
+.dar-explica { margin: 18px 0 clamp(28px, 4cqw, 56px); max-width: 32em; font-size: 18px; }
+.dar li { display: grid; grid-template-columns: minmax(0, 6fr) minmax(0, 4fr) 170px; gap: 12px 32px; align-items: center; padding: 24px 0; border-top: 1.5px solid var(--linha); } .dar h3 { font-size: clamp(25px, 2.9cqw, 42px); } .dar li p { font-size: 17px; } .dar h3 + p { margin-top: 8px; color: var(--apagado); }
+.dar .dar-valor { font-size: 26px; font-weight: 750; letter-spacing: -.03em; } .dar-valor span { display: block; font-size: 15.5px; font-weight: 450; letter-spacing: 0; color: var(--apagado); } .dar [data-acabou] { color: var(--apagado); } .dar li .botao { width: 100%; }
+.casamento footer { padding: 30px 20px; text-align: center; background: var(--lilas); } .so-o-casal { padding: 12px 20px; background: var(--noite); color: var(--papel); text-align: center; font-size: 15.5px; }
+.total { font-size: 38px; font-weight: 800; letter-spacing: -.045em; line-height: 1; }
+.meses-de-dar > div { margin-top: 12px; } .meses-de-dar > div > p { font-size: 15px; color: var(--apagado); margin-bottom: 6px; } .meses-de-dar > div > div { display: grid; grid-template-columns: repeat(auto-fill, minmax(72px, 1fr)); gap: 8px; } .meses-de-dar span { display: grid; place-items: center; min-height: 50px; border-radius: 14px; background: var(--nevoa); font-size: 17px; font-weight: 550; } .meses-de-dar input:checked + span { background: var(--rubro); color: var(--papel); font-weight: 700; }
+@container (max-width: 700px) { .dar li { grid-template-columns: minmax(0, 1fr); } .cartaz-texto .botao { width: 100%; } .o-dia dl { grid-template-columns: minmax(0, 1fr); } }
+@media (prefers-reduced-motion: reduce) { .casamento * { animation: none !important; transition: none !important; } }

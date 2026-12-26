@@ -3,13 +3,13 @@ import Foto from './Foto.astro';
 import { depois, pagos } from '../lib/exemplo.js';
 const passos = [
   { foto: 'avo-abraco', titulo: 'O convite é um site só de vocês', texto: 'Com foto, endereço, horário e confirmação de presença. Quem recebe abre no celular e responde sem criar conta.' },
-  { foto: 'amigos-mesa', titulo: 'Cada “eu vou” mexe na conta', texto: 'A lista tem ordem. Quando alguém confirma, vocês veem para quem o jantar já cabe e quem é a próxima pessoa.' },
+  { foto: 'amigos-mesa', titulo: 'Cada resposta chega na lista', texto: 'A lista tem ordem. Vocês veem para quem o jantar já cabe e quem é a próxima pessoa. Se alguém avisa que não vai, o lugar passa adiante.' },
   { foto: 'avo-riso', titulo: 'O presente tem mês marcado', texto: 'O tio que só pode em maio escolhe maio. O valor aparece como prometido e só entra na conta quando o dinheiro chega.' },
 ];
 ---
 <section class="convidados" id="convidados">
   <div class="cabeca"><h2>Quem vocês amam ajuda <em>sem se apertar.</em></h2>
-    <p><strong>Em breve.</strong> Estamos construindo esta parte. É assim que ela vai ficar.</p></div>
+    <p>Convite, lista e presentes conversam com a conta de vocês. <a class="elo" href="/casamento">Abrir um convite de exemplo</a></p></div>
   <div class="dupla">
     <div class="dupla-palco">
       <div class="fundos">{passos.map((p, n) => <div data-fundo={n} data-ativa={n === 0 ? '' : undefined}><Foto nome={p.foto} sizes="(max-width: 860px) 100vw, 60vw" /></div>)}</div>
@@ -30,7 +30,7 @@ const passos = [
           <p class="topo">Presente do tio Jorge</p><p class="grande">Dois lugares no jantar</p><p class="preco">R$ 320</p>
           <p class="pergunta">Em que mês fica melhor?</p>
           <div class="meses">{['mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov'].map((m) => <span class={m === 'mai' ? 'marcado' : ''}>{m}</span>)}</div>
-          <span class="botao">Prometer para maio</span><p class="miudo">Nada é cobrado agora. Avisamos em maio.</p>
+          <span class="botao">Prometer para maio</span><p class="miudo">Nada é cobrado agora. É uma combinação com o casal.</p>
         </div>
       </div>
       <ol class="passos">{passos.map((p, n) => <li data-passo={n} data-ativo={n === 0 ? '' : undefined}><h3>{p.titulo}</h3><p>{p.texto}</p></li>)}</ol>

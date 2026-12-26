@@ -1,5 +1,6 @@
 import { reais } from '../../lib/contas.js';
 import { dia, diaLongo, oQueCabe } from '../../lib/frases.js';
+import { contagem, nomeDoMes, somaDosPresentes } from '../../lib/festa.js';
 import Fila from './Fila.jsx';
 import { Trilha } from './pecas.jsx';
 
@@ -19,7 +20,7 @@ function Proximo({ s, abrir }) {
 }
 
 export default function Hoje({ d, s, abrir, ir }) {
-  const cabe = oQueCabe(s.festa), vence = s.abertas.slice(0, 3);
+  const cabe = oQueCabe(s.festa), vence = s.abertas.slice(0, 3), gente = contagem(d.convites), presentes = somaDosPresentes(d.presentes).abertas;
   return (
     <>
       <div className="abre">
@@ -43,6 +44,8 @@ export default function Hoje({ d, s, abrir, ir }) {
         <section><header className="titulo"><h2>O que vence</h2><button className="elo" onClick={() => ir('dinheiro')}>Ver tudo</button></header>
           {vence.length ? <ul className="contas">{vence.map((p) => <li key={p.id}><div><strong>{p.item}</strong><span>{p.vencimento < d.hoje ? `Venceu em ${dia(p.vencimento)}` : dia(p.vencimento)}</span></div><b>{reais(p.valor)}</b></li>)}</ul>
             : <p className="vazio">Nenhuma parcela em aberto.</p>}
+          <header className="titulo segundo"><h2>Convidados</h2><button className="elo" onClick={() => ir('convidados')}>{gente.total ? 'Ver a lista' : 'Começar a lista'}</button></header>
+          <p>{gente.total ? `${gente.vao} de ${gente.total} já disseram que vão. ${gente.faltam ? `${gente.faltam} ${gente.faltam === 1 ? 'ainda não respondeu' : 'ainda não responderam'}.` : 'Todo mundo respondeu.'}` : 'A ordem da lista decide quem ganha lugar primeiro.'}{presentes.length > 0 && ` Próximo presente: ${reais(presentes[0].valor)} em ${nomeDoMes(presentes[0].mes)}.`}</p>
           {d.evento.data && <p className="data">O dia é <strong>{diaLongo(d.evento.data)}</strong>.</p>}</section>
       </div>
     </>

@@ -1,0 +1,10 @@
+---
+import '../estilos/sistema.css';
+import '../estilos/casamento.css';
+import Base from '../layouts/Base.astro';
+import Casamento from '../ilhas/casamento/Casamento.jsx';
+---
+<Base inteiro="TITULO_DO_CASAL" descricao="DETALHES_DO_CASAL">
+  <Fragment slot="cabeca"><meta property="og:title" content="TITULO_DO_CASAL" /><meta property="og:description" content="DETALHES_DO_CASAL" /><meta property="og:image" content="IMAGEM_DO_CASAL" /><meta property="og:type" content="website" /></Fragment>
+  <Casamento client:only="react" />
+</Base>

@@ -109,8 +109,9 @@ export function situacao({ evento, hoje, aportes, itens }) {
   const [a, m, d] = partes(hoje), dias = new Date(Date.UTC(a, m - 3, 0)).getUTCDate();
   const desde = new Date(Date.UTC(a, m - 4, Math.min(d, dias))).toISOString().slice(0, 10);
   // O primeiro valor é o que vocês já tinham, não o ritmo do mês: contar os dois juntos prometeria dinheiro que não vem.
+  // Presente recebido também fica fora: é dinheiro guardado, mas não se repete todo mês.
   const primeiro = aportes.reduce((m, x) => (x.data < m ? x.data : m), '9999');
-  const ritmo = Math.floor(soma(aportes.filter((x) => x.data > primeiro && x.data > desde && x.data <= hoje), (x) => x.valor) / 3);
+  const ritmo = Math.floor(soma(aportes.filter((x) => !x.presente && x.data > primeiro && x.data > desde && x.data <= hoje), (x) => x.valor) / 3);
   return {
     guardado, pago, caixa: guardado - pago, falta, meses, ritmo, abertas, orcado: soma(daFesta, (i) => i.valor),
     porMes: meses == null || !falta ? 0 : meses ? Math.ceil(falta / meses) : falta,

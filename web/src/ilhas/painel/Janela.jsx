@@ -39,12 +39,12 @@ export function Formulario({ enviar, botao, children }) {
 }
 
 /** Botão que pede um segundo toque antes de apagar. */
-export function Apagar({ children, pergunta, agir }) {
+export function Apagar({ children, pergunta, confirma = 'Apagar', agir }) {
   const [certeza, setCerteza] = useState(false);
   const [erro, setErro] = useState('');
   return (
     <div className="apagar">
-      {certeza ? <><p>{pergunta}</p><button type="button" className="perigo" onClick={() => agir().catch((x) => { setErro(x.message); setCerteza(false); })}>Apagar</button><button type="button" className="quieto" onClick={() => setCerteza(false)}>Deixar como está</button></>
+      {certeza ? <><p>{pergunta}</p><button type="button" className="perigo" onClick={() => agir().catch((x) => { setErro(x.message); setCerteza(false); })}>{confirma}</button><button type="button" className="quieto" onClick={() => setCerteza(false)}>Deixar como está</button></>
         : <button type="button" className="quieto" onClick={() => setCerteza(true)}>{children}</button>}
       {erro && <p className="erro" role="alert">{erro}</p>}
     </div>
