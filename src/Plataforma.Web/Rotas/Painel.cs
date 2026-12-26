@@ -12,11 +12,13 @@ public static class Painel
 {
     /// <summary>
     /// Precisa vir antes de UseRouting. Páginas novas saem de web/dist. Um POST em /api/x usa a mesma rota de formulário x,
-    /// com as mesmas validações, e recebe {"para": "..."} no lugar do redirecionamento.
+    /// com as mesmas validações, e recebe 204 com o cabeçalho X-Para no lugar do redirecionamento.
     /// </summary>
     public static void UsarSiteNovo(this WebApplication app)
     {
         var pasta = Path.GetFullPath(app.Configuration["Site:Pasta"] ?? "../../web/dist", app.Environment.ContentRootPath);
+        if (!File.Exists(Path.Combine(pasta, "index.html")) && app.Environment.IsProduction())
+            throw new InvalidOperationException($"O site não foi compilado: falta index.html em {pasta}.");
         if (Directory.Exists(pasta))
         {
             var arquivos = new PhysicalFileProvider(pasta);
@@ -24,6 +26,16 @@ public static class Painel
             {
                 var p = http.Request.Path.Value!;
                 if (!HttpMethods.IsGet(http.Request.Method) && !HttpMethods.IsHead(http.Request.Method)) return proximo();
+                // Endereços da versão antiga levam ao painel novo.
+                var partes = p.Split('/', StringSplitOptions.RemoveEmptyEntries);
+                if (partes is ["eventos", ..] || partes is ["e", _, ..] && partes is not [_, _, "foto"])
+                {
+                    var evento = partes is ["e", var g, ..] && Guid.TryParse(g, out var id) ? $"?e={id}" : "";
+                    var entrou = evento != "" && http.Request.Query["aviso"] == "entrou" ? "&aviso=entrou" : "";
+                    http.Response.Redirect("/painel" + evento + entrou);
+                    return Task.CompletedTask;
+                }
+                if (partes is ["convite", _]) p = "/convite";
                 var pagina = p == "/" ? "/index.html" : p + ".html";
                 if (!Path.HasExtension(p) && arquivos.GetFileInfo(pagina).Exists)
                 {
@@ -72,8 +84,15 @@ public static class Painel
             var nome = await db.Users.Where(u => u.Id == id).Select(u => u.Nome).FirstOrDefaultAsync();
             var eventos = await db.Eventos.Where(e => e.Membros.Any(m => m.UsuarioId == id)).OrderBy(e => e.Data ?? DateOnly.MaxValue)
                 .Select(e => new { e.Id, e.Nome, e.Data }).ToListAsync();
-            return Results.Json(new { token, nome, eventos });
+            return Results.Json(new { token, id, nome, eventos });
         });
+
+        app.MapGet("/api/convite/{codigo}", async (string codigo, HttpContext http, AppDb db) =>
+        {
+            http.Response.Headers.CacheControl = "no-store";
+            var c = await db.Eventos.Where(e => e.CodigoConvite == codigo).Select(e => new { e.Nome, Quem = e.Membros.Select(m => m.Usuario!.Nome).FirstOrDefault() }).FirstOrDefaultAsync();
+            return c is null ? Results.NotFound() : Results.Json(c);
+        }).RequireAuthorization();
 
         app.MapGet("/api/e/{eventoId:guid}", async (HttpContext http, AcessoAoEvento acesso, AppDb db, Relogio relogio) =>
         {

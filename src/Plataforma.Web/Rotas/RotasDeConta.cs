@@ -53,7 +53,7 @@ public static class RotasDeConta
         {
             await login.SignOutAsync();
             return Results.LocalRedirect("/");
-        });
+        }).DisableRateLimiting();   // sair nunca pode falhar por excesso de tentativas
 
         g.MapPost("/esqueci", async (IFormCollection campos, UserManager<Usuario> usuarios, IEnviaEmail email,
             IOptions<Marca> marca, IConfiguration config, HttpRequest req, ILogger<Email> registro) =>

@@ -65,6 +65,34 @@ public class PainelNovo(Site site)
     }
 
     [Fact]
+    public async Task O_mesmo_envio_repetido_grava_uma_vez_so()
+    {
+        var (dona, e) = await site.Casal("Dona");
+        var (outro, dele) = await site.Casal("Outro");
+        var id = Guid.NewGuid().ToString();
+        Dictionary<string, string> Campos() => new() { ["id"] = id, ["quem"] = "Lia", ["valor"] = "10", ["data"] = "2026-01-01" };
+        Para(await Mandar(dona, e + "/aportes", Campos()));
+        Para(await Mandar(dona, e + "/aportes", Campos()));
+        Assert.Equal(1, (await Json(dona, "/api" + e)).GetProperty("aportes").GetArrayLength());
+        Assert.Equal(HttpStatusCode.Conflict, (await Mandar(outro, dele + "/aportes", Campos())).StatusCode);
+        Assert.Equal(0, (await Json(outro, "/api" + dele)).GetProperty("aportes").GetArrayLength());
+    }
+
+    [Fact]
+    public async Task Convite_pela_api_mostra_quem_chamou_e_vale_uma_vez()
+    {
+        var (dona, e) = await site.Casal("Dona");
+        var convite = "/convite/" + (await Json(dona, "/api" + e)).GetProperty("evento").GetProperty("convite").GetString();
+        Assert.Equal(HttpStatusCode.Unauthorized, (await site.Abrir().Http.GetAsync("/api" + convite)).StatusCode);
+        var par = site.Abrir();
+        Assert.Equal(convite, Para(await Mandar(par, "/conta/criar", new() { ["nome"] = "Par", ["email"] = $"{Guid.NewGuid():N}@exemplo.test", ["senha"] = "uma frase boa", ["voltar"] = convite })));
+        Assert.Equal("Dona", (await Json(par, "/api" + convite)).GetProperty("quem").GetString());
+        Assert.StartsWith(e, Para(await Mandar(par, convite, [])));
+        Assert.Equal(2, (await Json(par, "/api" + e)).GetProperty("evento").GetProperty("pessoas").GetArrayLength());
+        Assert.Equal(HttpStatusCode.NotFound, (await dona.Http.GetAsync("/api" + convite)).StatusCode);
+    }
+
+    [Fact]
     public async Task Envio_sem_codigo_de_seguranca_e_recusado()
     {
         var (n, e) = await site.Casal();

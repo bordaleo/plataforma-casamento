@@ -14,12 +14,15 @@ public static class RotasDeEvento
 {
     public static string NovoSegredo() => WebEncoders.Base64UrlEncode(RandomNumberGenerator.GetBytes(24));
 
+    /// <summary>O formulário manda um id próprio: se a conexão cair e a pessoa tocar de novo, nada entra duas vezes.</summary>
+    private static Guid IdDoEnvio(IFormCollection campos) => Guid.TryParse(campos["id"], out var id) && id != Guid.Empty ? id : Guid.CreateVersion7();
+
     private static void LerUnidades(Formulario f, ItemOrcamento i)
     {
         i.Unidades = f.InteiroOpcional("unidades", 1, 5000);
         i.MinimoDeUnidades = f.InteiroOpcional("minimo", 1, 5000) ?? 1;
         i.Nomes = [.. (f.TextoOpcional("nomes", 20_000) ?? "").Split('\n', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries)
-            .Select(n => n.Length > 80 ? n[..(char.IsHighSurrogate(n[79]) ? 79 : 80)] : n).Take(i.Unidades ?? 0)];
+            .Select(n => n.Length > 80 ? n[..(char.IsHighSurrogate(n[79]) ? 79 : 80)] : n).Take(5000)];   // quem passa do número de lugares fica na espera, e não some
     }
 
     public static void MapEvento(this WebApplication app)
@@ -100,11 +103,15 @@ public static class RotasDeEvento
         g.MapPost("/aportes", async (Guid eventoId, IFormCollection campos, AppDb db, Relogio relogio) =>
         {
             var f = new Formulario(campos);
-            var a = new Aporte { Quem = f.Texto("quem", 80), Valor = f.Valor("valor"), Data = f.Data("data"), Nota = f.TextoOpcional("nota", 200) };
+            var a = new Aporte { Id = IdDoEnvio(campos), Quem = f.Texto("quem", 80), Valor = f.Valor("valor"), Data = f.Data("data"), Nota = f.TextoOpcional("nota", 200) };
             if (!f.Ok) return Voltar($"/e/{eventoId}/aportes", "erro", f.Erro!);
             if (a.Data > relogio.Hoje) return Voltar($"/e/{eventoId}/aportes", "erro", "futuro"); // promessa não é dinheiro guardado
-            db.Add(a);
-            await db.SaveChangesAsync();
+            if (!await db.Aportes.AnyAsync(x => x.Id == a.Id))
+            {
+                db.Add(a);
+                try { await db.SaveChangesAsync(); }
+                catch (DbUpdateException) { return Results.Conflict(); }
+            }
             return Results.LocalRedirect($"/e/{eventoId}?novo={a.Id}");
         });
 
@@ -122,14 +129,18 @@ public static class RotasDeEvento
             var f = new Formulario(campos);
             var i = new ItemOrcamento
             {
-                Categoria = f.Texto("categoria", 60), Descricao = f.Texto("descricao", 120),
+                Id = IdDoEnvio(campos), Categoria = f.Texto("categoria", 60), Descricao = f.Texto("descricao", 120),
                 Fornecedor = f.TextoOpcional("fornecedor", 120), Previsto = f.Valor("previsto", aceitaZero: true),
                 Ordem = (await db.Itens.MaxAsync(x => (int?)x.Ordem) ?? 0) + 1,
             };
             LerUnidades(f, i);
             if (!f.Ok) return Voltar($"/e/{eventoId}/orcamento", "erro", f.Erro!);
-            db.Add(i);
-            await db.SaveChangesAsync();
+            if (!await db.Itens.AnyAsync(x => x.Id == i.Id))
+            {
+                db.Add(i);
+                try { await db.SaveChangesAsync(); }
+                catch (DbUpdateException) { return Results.Conflict(); }
+            }
             return Voltar($"/e/{eventoId}/orcamento/{i.Id}", "aviso", "salvo");
         });
 
