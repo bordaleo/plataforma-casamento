@@ -1,0 +1,18 @@
+---
+import '../estilos/base.css';
+import { marca } from '../lib/marca.js';
+const { titulo, descricao = 'Vejam a festa que o dinheiro de vocês já paga, mês a mês, e casem sem dívida.' } = Astro.props;
+---
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex" />
+    <title>{titulo ? `${titulo} | ${marca.nome}` : `${marca.nome}: ${marca.frase}`}</title>
+    <meta name="description" content={descricao} />
+    <link rel="icon" href="/icone.svg" type="image/svg+xml" />
+    <slot name="cabeca" />
+  </head>
+  <body><slot /></body>
+</html>

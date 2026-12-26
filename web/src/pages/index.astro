@@ -1,0 +1,31 @@
+---
+import '../estilos/site.css';
+import Base from '../layouts/Base.astro';
+import Menu from '../partes/Menu.astro';
+import Capa from '../partes/Capa.astro';
+import Manifesto from '../partes/Manifesto.astro';
+import SeFosseHoje from '../partes/SeFosseHoje.astro';
+import NossosNumeros from '../ilhas/NossosNumeros.jsx';
+import PodemosFechar from '../ilhas/PodemosFechar.jsx';
+import Convidados from '../partes/Convidados.astro';
+import EstaFoto from '../partes/EstaFoto.astro';
+import Sumario from '../partes/Sumario.astro';
+import Planos from '../partes/Planos.astro';
+import Fim from '../partes/Fim.astro';
+---
+<Base>
+  <Menu />
+  <main>
+    <Capa />
+    <Manifesto />
+    <SeFosseHoje />
+    <NossosNumeros client:visible />
+    <PodemosFechar client:visible />
+    <Convidados />
+    <EstaFoto />
+    <Sumario />
+    <Planos />
+  </main>
+  <Fim />
+</Base>
+<script>import '../scripts/movimento.js';</script>

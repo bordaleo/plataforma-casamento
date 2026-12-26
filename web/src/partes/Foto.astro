@@ -1,0 +1,8 @@
+---
+// Fotos em três larguras, geradas a partir de web/fotos/originais.
+import medidas from '../lib/fotos.json';
+const { nome, alt = '', sizes = '100vw', prioridade = false, class: classe, ...resto } = Astro.props;
+const [w, h] = medidas[nome];
+---
+<img src={`/fotos/${nome}-1280.webp`} srcset={[640, 1280, 2000].map((x) => `/fotos/${nome}-${x}.webp ${x}w`).join(', ')}
+  {sizes} width={w} height={h} {alt} class={classe} loading={prioridade ? 'eager' : 'lazy'} fetchpriority={prioridade ? 'high' : undefined} decoding="async" {...resto} />

@@ -1,0 +1,16 @@
+---
+import { marca } from '../lib/marca.js';
+---
+<section class="capa">
+  <p class="titulo-da-capa" aria-hidden="true">{[...marca.nome].map((l) => <span>{l}</span>)}</p>
+  <div class="casal">
+    <img src="/fotos/salto-recorte-1100.webp" srcset="/fotos/salto-recorte-720.webp 720w, /fotos/salto-recorte-1100.webp 1100w, /fotos/salto-recorte-1700.webp 1700w"
+      sizes="(max-width: 860px) 94vw, 80svh" width="2305" height="2562" fetchpriority="high" alt="Casal de mãos dadas, pulando e rindo: ela de vestido lilás com o buquê, ele de suspensório vermelho" />
+  </div>
+  <div class="chamada">
+    <h1>Casem sem dever <em>nada a ninguém.</em></h1>
+    <p>Coloquem o que já guardaram e vejam a festa que esse dinheiro paga hoje. A cada mês, ela cresce.</p>
+    <div class="acoes"><a class="botao" href="#nossos-numeros">Ver o que já cabe</a><a class="elo" href="/painel?exemplo">Abrir um exemplo</a></div>
+  </div>
+  <p class="nota-da-capa"><strong>R$ 7.400</strong> guardados já pagam o cartório, o DJ e 23 lugares no jantar.<br /><a class="elo" href="#se-fosse-hoje">Ver a conta</a></p>
+</section>

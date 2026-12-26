@@ -1,0 +1,15 @@
+---
+import Foto from './Foto.astro';
+const linhas = [
+  ['Orçamento na ordem de vocês', 'O que importa mais fica em cima e é pago primeiro.', 'mesa-velas'],
+  ['Contratos e parcelas', 'Tudo o que vence, no mês em que vence.', 'maos-dadas'],
+  ['Conta dos dois', 'Os dois entram, os dois veem os mesmos números.', 'rindo'],
+  ['Quanto guardar por mês', 'O valor certo até a data, refeito a cada depósito.', 'ladeira'],
+  ['Convites e presenças', 'Três estilos, com as fotos de vocês.', 'corrida'],
+  ['Presentes no mês que der', 'Com Pix ou cartão, sem carnê para o casal.', 'avo-noiva'],
+];
+---
+<section class="sumario">
+  <h2>O que vocês <em>abrem</em> aqui dentro</h2>
+  <ul>{linhas.map(([titulo, texto, foto]) => <li><h3>{titulo}</h3><p>{texto}</p><Foto nome={foto} sizes="280px" /></li>)}</ul>
+</section>

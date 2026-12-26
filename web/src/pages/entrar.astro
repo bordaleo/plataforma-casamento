@@ -1,0 +1,10 @@
+---
+import Layout from '../layouts/Entrada.astro';
+import Entrada from '../ilhas/Entrada.jsx';
+---
+<Layout titulo="Entrar" foto="corrida" alt="Noivos rindo de mãos dadas">
+  <h1>Que bom que <em>voltaram.</em></h1>
+  <Entrada client:load />
+  <p><a class="elo" href="/esqueci-a-senha">Esqueci a senha</a></p>
+  <p>Ainda não têm conta? <a class="elo" href="/criar-conta">Criar conta</a></p>
+</Layout>

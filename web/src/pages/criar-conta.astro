@@ -1,0 +1,9 @@
+---
+import Layout from '../layouts/Entrada.astro';
+import Entrada from '../ilhas/Entrada.jsx';
+---
+<Layout titulo="Criar conta" foto="confete-1" alt="Noivos se beijando sob pétalas, com os convidados em volta">
+  <h1>Comecem com <em>o que têm.</em></h1>
+  <Entrada client:load criar />
+  <p>Já têm conta? <a class="elo" href="/entrar">Entrar</a></p>
+</Layout>

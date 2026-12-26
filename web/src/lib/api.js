@@ -1,0 +1,32 @@
+let token;
+
+export async function pedir(caminho) {
+  const r = await fetch('/api' + caminho, { headers: { Accept: 'application/json' } });
+  if (!r.ok) throw Object.assign(new Error('pedido'), { status: r.status });
+  const dados = await r.json();
+  if (dados.token) token = dados.token;
+  return dados;
+}
+
+const erros = {
+  valor: 'Confiram o valor. Vale 1500 ou 1.500,50.', data: 'Confiram a data.', texto: 'Preencham os campos obrigatórios.',
+  futuro: 'Aqui só entra dinheiro que já chegou. Escolham uma data até hoje.', pago: 'Este contrato já tem parcela paga e não pode ser trocado nem apagado.',
+  parcelas: 'Usem de 1 a 60 parcelas.', quantidade: 'Confiram a quantidade.', login: 'E-mail ou senha não conferem.',
+  cadastro: 'Não deu para criar a conta com esses dados. Se você já tem conta, tente entrar.', link: 'Este link não vale mais.',
+};
+
+/** Envia um formulário. Devolve para onde o servidor mandou ir ou lança um erro já em português. */
+export async function enviar(caminho, campos = {}) {
+  if (!token) await pedir('/eu').catch(() => {});
+  const corpo = new URLSearchParams({ __RequestVerificationToken: token ?? '' });
+  for (const [k, v] of Object.entries(campos)) if (v != null) corpo.set(k, v);
+  let r;
+  try { r = await fetch('/api' + caminho, { method: 'POST', body: corpo }); }
+  catch { throw new Error('Sem conexão. Nada foi salvo; tentem de novo.'); }
+  if (r.status === 401) { location.href = '/entrar?voltar=/painel'; return new Promise(() => {}); }
+  if (r.status === 429) throw new Error('Muitas tentativas seguidas. Esperem um minuto.');
+  if (!r.ok) throw new Error('Não deu para salvar. Tentem de novo.');
+  const para = r.headers.get('X-Para') ?? '/', erro = new URL(para, location.origin).searchParams.get('erro');
+  if (erro) throw new Error(erros[erro] ?? 'Não deu para salvar. Confiram os campos.');
+  return para;
+}
