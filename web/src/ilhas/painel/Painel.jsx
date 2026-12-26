@@ -1,6 +1,7 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { enviar, pedir } from '../../lib/api.js';
-import { situacao } from '../../lib/contas.js';
+import { lerReais, reais, situacao } from '../../lib/contas.js';
+import { emReais } from '../../lib/frases.js';
 import { marca } from '../../lib/marca.js';
 import { painelDeExemplo } from '../../lib/painel-exemplo.js';
 import Dinheiro from './Dinheiro.jsx';
@@ -18,7 +19,7 @@ const telaDaUrl = () => (location.hash.slice(1) in telas ? location.hash.slice(1
 /** No exemplo, só guardar dinheiro e mudar a ordem funcionam, e nada é gravado. */
 function agirNoExemplo(d, caminho, c) {
   if (caminho === '/aportes') {
-    const v = Math.round(Number(c.valor.replace(/\./g, '').replace(',', '.')) * 100);
+    const v = lerReais(c.valor);
     if (!(v > 0 && v <= 1e11)) throw new Error('Confiram o valor. Vale 1500 ou 1.500,50.');
     return { ...d, aportes: [{ id: String(Date.now()), quem: c.quem, valor: v, data: c.data, nota: c.nota || null }, ...d.aportes] };
   }
@@ -27,8 +28,24 @@ function agirNoExemplo(d, caminho, c) {
   throw new Error('Este é só um exemplo. Criem uma conta para guardar as mudanças de vocês.');
 }
 
+const contaDoSite = () => { try { const c = JSON.parse(localStorage.conta); return Array.isArray(c.itens) && c.guardado >= 0 ? c : null; } catch { return null; } };
+
+/** Cria o casamento e, se a pessoa quiser, leva os números que ela montou no site. */
+async function comecar({ levar, id, ...campos }, conta, nome) {
+  const evento = await enviar('/eventos', { ...campos, tipo: 'Casamento' });
+  let recado = 'Pronto. A conta de vocês começou.';
+  if (levar && conta) try {
+    if (conta.guardado) await enviar(`${evento}/aportes`, { quem: nome, valor: emReais(conta.guardado), data: new Date().toLocaleDateString('sv-SE'), nota: 'O que já tínhamos' });
+    for (const i of conta.itens) await enviar(`${evento}/orcamento`, { categoria: 'Festa', descricao: i.nome, previsto: emReais(i.valor), unidades: i.unidades ?? '', minimo: 1 });
+  } catch { recado = 'A conta começou, mas parte dos números do site não veio. Confiram a lista.'; }
+  localStorage.removeItem('conta');
+  return recado;
+}
+
 function Primeiro({ nome, pronto }) {
-  return <main className="primeiro"><h1>{nome ? `Oi, ${nome}.` : 'Oi.'} <em>Quem vai casar?</em></h1><Formulario botao="Começar" enviar={async (c) => { await enviar('/eventos', { ...c, tipo: 'Casamento' }); await pronto(); }}>
+  const conta = useMemo(contaDoSite, []);
+  return <main className="primeiro"><h1>{nome ? `Oi, ${nome}.` : 'Oi.'} <em>Quem vai casar?</em></h1><Formulario botao="Começar" enviar={async (c) => pronto(await comecar(c, conta, nome))}>
+    {conta && <label className="marcar"><input type="checkbox" name="levar" defaultChecked /> Levar a conta que montei no site: {reais(conta.guardado)} e {conta.itens.length} itens</label>}
     <label>Nomes do casal<input name="nome" maxLength="120" placeholder="Marina e Davi" required /></label><label>Data<input name="data" type="date" /><small>Se ainda não sabem, deixem em branco.</small></label>
     <label>Quanto querem juntar<span className="com-cifra">R$<input name="meta" inputMode="decimal" placeholder="38.000" /></span><small>Um chute serve. Dá para mudar quando quiserem.</small></label></Formulario></main>;
 }
@@ -42,33 +59,52 @@ export default function Painel() {
   const [recado, setRecado] = useState('');
   const exemplo = useMemo(() => new URLSearchParams(location.search).has('exemplo'), []);
 
+  const aberta = useRef(null);
+  aberta.current = !exemplo && !janela && d ? d.evento.id : null;
+
   const carregar = useCallback(async (id) => {
     if (exemplo) return setD(painelDeExemplo());
     try {
       const quem = await pedir('/eu');
       if (!quem.nome) return location.replace('/entrar?voltar=/painel');
       setEu(quem);
-      const escolhido = id ?? quem.eventos.find((e) => e.id === localStorage.evento)?.id ?? quem.eventos[0]?.id;
+      const pedido = new URLSearchParams(location.search).get('e');
+      const escolhido = id ?? quem.eventos.find((e) => e.id === pedido)?.id ?? quem.eventos.find((e) => e.id === localStorage.evento)?.id ?? quem.eventos[0]?.id;
       if (escolhido) { localStorage.evento = escolhido; setD(await pedir(`/e/${escolhido}`)); }
       setFalhou(false);
     } catch { setFalhou(true); }
   }, [exemplo]);
-  useEffect(() => { carregar(); }, [carregar]);
+  useEffect(() => {
+    if (new URLSearchParams(location.search).get('aviso') === 'entrou') setRecado('Agora vocês dois cuidam desta conta.');
+    carregar().then(() => { if (!exemplo && location.search) history.replaceState(null, '', '/painel' + location.hash); });
+  }, [carregar]);
+  // A conta é de duas pessoas: ao voltar para a aba, busca o que a outra mudou. E uma página guardada pelo navegador não reaparece depois de sair.
+  useEffect(() => {
+    const voltou = () => { const id = aberta.current; if (document.visibilityState === 'visible' && id) pedir(`/e/${id}`).then((x) => aberta.current === id && setD(x), () => {}); };
+    const guardada = (e) => { if (e.persisted) location.reload(); };
+    document.addEventListener('visibilitychange', voltou); addEventListener('pageshow', guardada);
+    return () => { document.removeEventListener('visibilitychange', voltou); removeEventListener('pageshow', guardada); };
+  }, []);
   useEffect(() => { const f = () => { setTela(telaDaUrl()); scrollTo(0, 0); }; addEventListener('hashchange', f); return () => removeEventListener('hashchange', f); }, []);
   useEffect(() => { if (!recado) return; const t = setTimeout(() => setRecado(''), 4500); return () => clearTimeout(t); }, [recado]);
 
   if (falhou) return <main className="primeiro"><h1>Não deu para abrir.</h1><p>Pode ser a conexão. O que vocês guardaram continua salvo.</p><button className="botao" onClick={() => carregar()}>Tentar de novo</button></main>;
-  if (!d) return eu && !eu.eventos.length ? <Primeiro nome={eu.nome} pronto={carregar} /> : <p className="abrindo">Abrindo a conta de vocês</p>;
+  if (!d) return eu && !eu.eventos.length ? <Primeiro nome={eu.nome} pronto={async (r) => { await carregar(); setRecado(r); }} /> : <p className="abrindo">Abrindo a conta de vocês</p>;
 
   const s = situacao(d), Tela = telas[tela][1];
-  const agir = async (caminho, campos) => {
+  const agir = async (caminho, campos, manter = false) => {
     if (exemplo) setD(agirNoExemplo(d, caminho, campos));
-    else { await enviar(`/e/${d.evento.id}${caminho}`, campos); setD(await pedir(`/e/${d.evento.id}`)); }
-    setJanela(null);
-    setRecado(caminho === '/aportes' ? 'Guardado. A conta já mudou.' : caminho.endsWith('/excluir') ? 'Apagado.' : 'Salvo.');
+    else await enviar(`/e/${d.evento.id}${caminho}`, campos);
+    // Daqui para baixo já está gravado: falha ao atualizar a tela não pode parecer falha ao salvar.
+    if (!manter) setJanela(null);
+    setRecado(caminho === '/aportes' ? 'Anotado. A conta já mudou.' : caminho.endsWith('/excluir') ? 'Apagado.' : 'Salvo.');
+    if (!exemplo) try { setD(await pedir(`/e/${d.evento.id}`)); } catch { setRecado('Salvo, mas a tela não atualizou. Recarreguem a página.'); }
   };
   const semJanela = (p) => p.catch((x) => setRecado(x.message));
-  const sair = async () => { if (!exemplo) await enviar('/conta/sair').catch(() => {}); location.href = '/'; };
+  const sair = async () => {
+    try { if (!exemplo) await enviar('/conta/sair'); location.href = '/'; }
+    catch { setJanela(null); setRecado('Não deu para sair. Tentem de novo.'); }
+  };
 
   return (
     <div className="sistema">

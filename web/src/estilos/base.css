@@ -31,7 +31,8 @@ button { cursor: pointer; }
 a { color: inherit; }
 ul, ol { padding: 0; list-style: none; }
 h1, h2, h3 { font-weight: 800; font-stretch: 108%; line-height: .98; letter-spacing: -.035em; text-wrap: balance; }
-em { font-family: var(--serifa); font-weight: 500; font-style: italic; letter-spacing: -.02em; font-size: 1.06em; }
+/* Corte óptico menor que o automático: os traços finos da serifa não somem na tela. Dinheiro nunca vai em serifa. */
+em { font-family: var(--serifa); font-weight: 540; font-style: italic; letter-spacing: -.02em; font-size: 1.06em; font-optical-sizing: none; font-variation-settings: 'opsz' 26; }
 :focus-visible { outline: 3px solid var(--rubro); outline-offset: 3px; border-radius: 4px; }
 ::selection { background: var(--rubro); color: var(--papel); }
 .so-leitor { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }

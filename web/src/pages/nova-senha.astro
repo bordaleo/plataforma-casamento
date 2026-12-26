@@ -1,0 +1,8 @@
+---
+import Layout from '../layouts/Entrada.astro';
+import { NovaSenha } from '../ilhas/Conta.jsx';
+---
+<Layout titulo="Nova senha" foto="ladeira" alt="">
+  <h1>Escolha a <em>nova senha.</em></h1>
+  <NovaSenha client:load />
+</Layout>

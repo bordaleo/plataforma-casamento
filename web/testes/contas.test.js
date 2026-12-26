@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { fluxo, pagamentos, parcelar, podemosFechar, seFosseHoje, situacao, mesesRestantes } from '../src/lib/contas.js';
-import { casal, itens } from '../src/lib/exemplo.js';
+import { fluxo, lerReais, pagamentos, parcelar, podemosFechar, seFosseHoje, situacao, mesesRestantes } from '../src/lib/contas.js';
+import { casal, itens, parcelasDoCartorio, ritmo } from '../src/lib/exemplo.js';
+import { painelDeExemplo } from '../src/lib/painel-exemplo.js';
 
 test('o exemplo do site: 7.400 pagam cartório, DJ e 23 lugares; o próximo custa 140', () => {
   const f = seFosseHoje(casal.guardado, itens);
@@ -59,4 +60,24 @@ test('os contratos que já existem entram na conta de um contrato novo', () => {
   const base = { guardado: 100000, porMes: 0, meses: 5, total: 60000, entrada: 0, vezes: 1 };
   assert.equal(podemosFechar(base).furo, null);
   assert.equal(podemosFechar({ ...base, outras: [{ mes: 3, valor: 50000 }] }).furo.mes, 3);
+});
+
+test('lê valores com a mesma regra do C#', () => {
+  assert.deepEqual(['1500', '1.500,50', 'R$ 38.000', '0,5', '1.5', '1,555', '-3', '', '1.50.000'].map(lerReais), [150000, 150050, 3800000, 50, null, null, null, null, null]);
+});
+test('conta mês a mês por mês de calendário, como o C#', () => {
+  const s = (hoje, data) => situacao({ hoje, evento: { data, meta: 100 }, aportes: [], itens: [] });
+  assert.equal(s('2026-12-26', '2027-03-10').mesesDeCaixa, 3);
+  assert.equal(s('2026-12-26', '2027-03-10').meses, 2);
+  assert.equal(s('2027-01-10', '2027-01-25').mesesDeCaixa, 0);
+});
+test('no site, o exemplo do contrato mostra um furo e pelo menos duas saídas', () => {
+  const r = podemosFechar({ guardado: casal.guardado, porMes: ritmo, meses: 14, total: 1440000, entrada: 720000, vezes: 3, outras: parcelasDoCartorio });
+  assert.ok(r.furo); assert.ok(r.saidas.length >= 2);
+  assert.equal(casal.guardado, painelDeExemplo().aportes.reduce((t, a) => t + a.valor, 0));
+});
+test('o dinheiro que já existia não vira média mensal', () => {
+  const s = (aportes) => situacao({ hoje: '2026-12-26', evento: { data: null, meta: 0 }, aportes, itens: [] }).ritmo;
+  assert.equal(s([{ data: '2026-12-26', valor: 740000 }]), 0);
+  assert.equal(s([{ data: '2026-12-26', valor: 30000 }, { data: '2026-11-01', valor: 740000 }]), 10000);
 });

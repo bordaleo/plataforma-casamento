@@ -1,5 +1,9 @@
 // Casal fictício usado em todo o site. Os números são os mesmos em todas as cenas.
-export const nomes = ['Vó Dita', 'Seu Osmar', 'Tia Nice', 'Prima Tati', 'Madrinha Ivone'];
+export const nomes = ['Vó Dita', 'Seu Osmar', 'Tia Nice', 'Madrinha Ivone'];
+export const pagos = [...nomes.slice(0, 3)];
+export const depois = ['Prima Tati', 'Beto da banda', 'Júlia e Caio', 'Dona Cida'];
+export const ritmo = 150000;                                   // média guardada por mês
+export const parcelasDoCartorio = [{ mes: 1, valor: 75000 }, { mes: 2, valor: 75000 }];
 export const casal = { nomes: 'Marina e Davi', lugar: 'Tiradentes, MG', guardado: 740000, meta: 3800000 };
 export const itens = [
   { id: 'cartorio', nome: 'Cartório', valor: 150000, contratado: true },

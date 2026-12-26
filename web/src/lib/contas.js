@@ -4,6 +4,15 @@ const formato = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'B
 const semCentavos = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: 0 });
 export const reais = (c) => (c % 100 === 0 ? semCentavos : formato).format(c / 100);
 
+/** Lê o que a pessoa digitou, com a mesma regra do C#. Devolve centavos, ou null se não der para entender. */
+export function lerReais(texto) {
+  const limpo = String(texto ?? '').replace(/R\$|\s/g, '');
+  if (!/^(\d+|\d{1,3}(\.\d{3})+)(,\d{1,2})?$/.test(limpo)) return null;
+  const [inteiro, resto = ''] = limpo.replaceAll('.', '').split(',');
+  const c = Number(inteiro) * 100 + Number(resto.padEnd(2, '0'));
+  return Number.isSafeInteger(c) ? c : null;
+}
+
 /** A festa que o dinheiro guardado cobre: contratos primeiro, depois a ordem do casal, até o primeiro que não couber. */
 export function seFosseHoje(guardado, itens) {
   let resto = Math.max(0, guardado);
@@ -99,12 +108,17 @@ export function situacao({ evento, hoje, aportes, itens }) {
   const falta = Math.max(0, evento.meta - guardado), meses = evento.data ? mesesRestantes(hoje, evento.data) : null;
   const [a, m, d] = partes(hoje), dias = new Date(Date.UTC(a, m - 3, 0)).getUTCDate();
   const desde = new Date(Date.UTC(a, m - 4, Math.min(d, dias))).toISOString().slice(0, 10);
-  const ritmo = Math.floor(soma(aportes.filter((x) => x.data > desde && x.data <= hoje), (x) => x.valor) / 3);
+  // O primeiro valor é o que vocês já tinham, não o ritmo do mês: contar os dois juntos prometeria dinheiro que não vem.
+  const primeiro = aportes.reduce((m, x) => (x.data < m ? x.data : m), '9999');
+  const ritmo = Math.floor(soma(aportes.filter((x) => x.data > primeiro && x.data > desde && x.data <= hoje), (x) => x.valor) / 3);
   return {
     guardado, pago, caixa: guardado - pago, falta, meses, ritmo, abertas, orcado: soma(daFesta, (i) => i.valor),
     porMes: meses == null || !falta ? 0 : meses ? Math.ceil(falta / meses) : falta,
     percentual: evento.meta > 0 ? Math.min(100, Math.floor((guardado * 100) / evento.meta)) : 0,
     festa: seFosseHoje(guardado, daFesta),
+    comprometido: soma(abertas, (p) => p.valor),
+    // Meses de calendário até a festa: é assim que o dinheiro novo entra na conta mês a mês, igual ao C#.
+    mesesDeCaixa: evento.data ? mesesEntre(hoje, evento.data) : 12,
     outras: abertas.map((p) => ({ mes: mesesEntre(hoje, p.vencimento), valor: p.valor })),
   };
 }

@@ -1,28 +1,41 @@
 import { useEffect, useRef, useState } from 'react';
 
-/** Janela com formulário. `enviar` recebe os campos; se lançar erro, a mensagem aparece e nada se perde. */
+/** Janela que não perde o que foi escrito: tocar fora ou apertar Esc pergunta antes, e o foco volta para onde estava. */
 export function Janela({ titulo, larga, fechar, children }) {
-  const ref = useRef(null);
-  useEffect(() => { ref.current.showModal(); }, []);
+  const ref = useRef(null), foraDesde = useRef(false);
+  useEffect(() => {
+    const antes = document.activeElement;
+    ref.current.showModal();
+    ref.current.querySelector('[data-foco]')?.focus();
+    return () => antes?.focus?.();
+  }, []);
+  const pode = () => larga || !ref.current.querySelector('form[data-mexeu]') || confirm('Fechar sem salvar o que vocês escreveram?');
+  const tentar = () => pode() && ref.current.close();
   return (
-    <dialog ref={ref} className={larga ? 'janela larga' : 'janela'} onClose={fechar} onClick={(e) => e.target === ref.current && !larga && ref.current.close()} aria-label={titulo}>
+    <dialog ref={ref} className={larga ? 'janela larga' : 'janela'} onClose={fechar} onInput={(e) => e.target.form?.setAttribute('data-mexeu', '')} onCancel={(e) => { if (!pode()) e.preventDefault(); }}
+      onPointerDown={(e) => { foraDesde.current = e.target === ref.current; }} onClick={(e) => foraDesde.current && e.target === ref.current && tentar()} aria-label={titulo}>
       <div className="janela-dentro">
-        <header><h2>{titulo}</h2><button type="button" className="fechar-janela" onClick={() => ref.current.close()} aria-label="Fechar"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="m5 5 10 10M15 5 5 15" /></svg></button></header>
+        <header><h2>{titulo}</h2><button type="button" className="fechar-janela" onClick={tentar} aria-label="Fechar"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="m5 5 10 10M15 5 5 15" /></svg></button></header>
         {children}
       </div>
     </dialog>
   );
 }
 
+/** `enviar` recebe os campos; se lançar erro, a mensagem aparece e nada se perde. O id evita gravar duas vezes o mesmo envio. */
 export function Formulario({ enviar, botao, children }) {
   const [erro, setErro] = useState('');
   const [indo, setIndo] = useState(false);
+  const id = useRef(null);
   async function mandar(e) {
     e.preventDefault();
+    const form = e.currentTarget;
+    id.current ??= crypto.randomUUID?.();
     setErro(''); setIndo(true);
-    try { await enviar(Object.fromEntries(new FormData(e.currentTarget))); } catch (x) { setErro(x.message); setIndo(false); }
+    try { await enviar({ ...Object.fromEntries(new FormData(form)), id: id.current }); form.removeAttribute('data-mexeu'); id.current = null; } catch (x) { setErro(x.message); }
+    setIndo(false);
   }
-  return <form className="formulario" onSubmit={mandar}>{children}<p className="erro" role="alert">{erro}</p><button className="botao" disabled={indo}>{indo ? 'Salvando' : botao}</button></form>;
+  return <form className="formulario" method="post" onSubmit={mandar}>{children}<p className="erro" role="alert">{erro}</p><button className="botao" disabled={indo}>{indo ? 'Salvando' : botao}</button></form>;
 }
 
 /** Botão que pede um segundo toque antes de apagar. */

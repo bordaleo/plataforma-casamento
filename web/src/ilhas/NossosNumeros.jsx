@@ -1,10 +1,18 @@
 import { useEffect, useRef, useState } from 'react';
-import { reais, seFosseHoje } from '../lib/contas.js';
+import { lerReais, reais, seFosseHoje } from '../lib/contas.js';
 import { itens as exemplo, casal } from '../lib/exemplo.js';
 import Regua from './Regua.jsx';
 
 const POR_PESSOA = 16000;
 const juntar = (l) => (l.length < 2 ? l.join('') : `${l.slice(0, -1).join(', ')} e ${l.at(-1)}`);
+
+/** O texto fica como a pessoa digitou; só vira conta quando é um valor que dá para entender. */
+function Preco({ nome, valor, mudar }) {
+  const [texto, setTexto] = useState(null);
+  const pronto = (valor / 100).toLocaleString('pt-BR', { minimumFractionDigits: valor % 100 ? 2 : 0 });
+  return <label className="preco">R$ <input inputMode="decimal" maxLength="12" aria-label={`Preço: ${nome}`} value={texto ?? pronto} onBlur={() => setTexto(null)}
+    onChange={(e) => { setTexto(e.target.value); const v = e.target.value.trim() ? lerReais(e.target.value) : 0; if (v != null) mudar(Math.min(v, 999999900)); }} /></label>;
+}
 
 function Linha({ c, primeiro, subir, mudarValor }) {
   const ref = useRef(null);
@@ -18,9 +26,8 @@ function Linha({ c, primeiro, subir, mudarValor }) {
       <strong>{c.item.nome}</strong>
       <span className="situacao">{situacao}</span>
       {jantar ? <span className="preco">{reais(c.item.valor)}</span>
-        : <label className="preco">R$ <input inputMode="numeric" aria-label={`Preço: ${c.item.nome}`} value={(c.item.valor / 100).toLocaleString('pt-BR')}
-            onChange={(e) => mudarValor(Math.min(9999999, Number(e.target.value.replace(/\D/g, ''))) * 100)} /></label>}
-      <button type="button" disabled={primeiro} onClick={subir} aria-label={`Subir ${c.item.nome} na ordem`}><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 16V4M4.5 9.5 10 4l5.5 5.5" /></svg></button>
+        : <Preco nome={c.item.nome} valor={c.item.valor} mudar={mudarValor} />}
+      <button type="button" aria-disabled={primeiro} onClick={() => primeiro || subir()} aria-label={`Subir ${c.item.nome} na ordem`}><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 16V4M4.5 9.5 10 4l5.5 5.5" /></svg></button>
     </li>
   );
 }
@@ -39,6 +46,8 @@ export default function NossosNumeros() {
   const seguinte = !p ? `Coube tudo, e ainda sobram ${reais(festa.sobra)}.`
     : p.item.id === 'jantar' ? `Com mais ${reais(p.falta)}, mais uma pessoa ganha lugar.`
     : `Com mais ${reais(p.falta)}, entra: ${p.item.nome.toLowerCase().replace('dj', 'DJ')}.`;
+  // Vai junto para a conta nova: o painel oferece começar por estes números.
+  const guardar = () => { try { localStorage.conta = JSON.stringify({ guardado, itens: itens.map(({ nome, valor, unidades }) => ({ nome, valor, unidades })) }); } catch { /* navegador sem armazenamento */ } };
   const subir = (n) => setLista((l) => { const x = [...l]; [x[n - 1], x[n]] = [x[n], x[n - 1]]; return x; });
 
   return (
@@ -51,7 +60,8 @@ export default function NossosNumeros() {
           <p>{prontos.length ? <>Hoje já cabe: <strong>{juntar(prontos)}.</strong></> : <strong>Guardem o primeiro valor e a festa começa aqui.</strong>}</p>
           <p>{seguinte}</p>
         </div>
-        <a className="botao" href="/criar-conta">Guardar esta conta</a>
+        <a className="botao" href="/criar-conta" onClick={guardar}>Guardar esta conta</a>
+        <p className="miudo">É grátis. O dinheiro continua no banco de vocês; aqui vocês só anotam.</p>
       </div>
       <div className="fila">
         <p className="miudo">Os preços são exemplos, com jantar a R$ 160 por pessoa. Troquem pelos de vocês e subam o que importa mais.</p>

@@ -9,7 +9,7 @@ function Linha({ c, primeiro, abrir, subir }) {
     <li ref={ref} data-estado={c.estado}>
       <button type="button" className="abrir" onClick={abrir}><strong>{c.item.nome}</strong><span className="situacao">{situacaoDoItem(c)}{c.item.contratado ? ', contrato assinado' : ''}</span></button>
       <span className="preco">{reais(c.item.valor)}</span>
-      {subir && <button type="button" className="subir" disabled={primeiro} onClick={subir} aria-label={`Subir ${c.item.nome} na ordem`}><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 16V4M4.5 9.5 10 4l5.5 5.5" /></svg></button>}
+      {subir && <button type="button" className="subir" aria-disabled={primeiro} onClick={() => primeiro || subir()} aria-label={`Subir ${c.item.nome} na ordem`}><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 16V4M4.5 9.5 10 4l5.5 5.5" /></svg></button>}
     </li>
   );
 }

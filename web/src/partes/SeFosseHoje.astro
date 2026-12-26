@@ -4,13 +4,13 @@ import { reais } from '../lib/contas.js';
 import { itens, casal } from '../lib/exemplo.js';
 const soma = (id) => { let s = 0; for (const i of itens) { s += i.valor; if (i.id === id) return s; } };
 const cenas = [
-  { cor: 'porta', foto: 'porta', valor: soma('cartorio'), titulo: 'O sim', resto: 'está pago.', texto: 'O cartório tem contrato assinado, então é o primeiro da fila.', alt: 'Noivos de mãos dadas diante de uma porta azul antiga' },
-  { cor: 'noite', foto: 'pista-1', valor: soma('dj'), titulo: 'A pista', resto: 'está garantida.', texto: 'Marina e Davi puseram o DJ em segundo. Quem escolhe a ordem é o casal.', alt: 'Noivos dançando no meio dos amigos' },
-  { cor: 'hortensia', foto: 'mesa-longa', valor: soma('jantar'), titulo: 'O jantar', resto: 'ganha lugares.', texto: 'Cada R$ 160 guardados põem mais uma pessoa à mesa.', alt: 'Mesa comprida ao ar livre, cheia de convidados, no fim da tarde', lugares: true },
-  { cor: 'papel', foto: 'fotografa', valor: soma('foto'), titulo: 'As fotos', resto: 'entram na conta.', texto: 'A fotógrafa só aparece quando o jantar dos 90 está completo.', alt: 'Fotógrafa apontando a câmera' },
-  { cor: 'lilas', foto: 'noiva-braco', valor: soma('roupa'), titulo: 'O vestido', resto: 'é dela.', texto: 'E o terno também. Guardando R$ 2.186 por mês, Marina e Davi chegam aqui em nove meses.', alt: 'Noiva de costas, com o braço levantado, na pista' },
-  { cor: 'folha', foto: 'mesa-varal', valor: soma('salao'), titulo: 'O sítio', resto: 'está reservado.', texto: 'Era o último da lista. A festa inteira coube.', alt: 'Mesa posta embaixo de um varal de luzes ao anoitecer' },
-  { cor: 'rubro', foto: 'confete-2', valor: casal.meta, titulo: 'Sobraram', resto: reais(casal.meta - soma('salao')) + '.', texto: 'Ficam para imprevistos ou para a viagem. E ninguém começa a vida juntos pagando parcela.', alt: 'Noivos saindo da igreja sob chuva de pétalas' },
+  { cor: 'porta', foto: 'porta', valor: soma('cartorio'), titulo: 'O sim', resto: 'já cabe.', texto: 'O cartório tem contrato assinado, então é o primeiro da fila.', alt: 'Noivos de mãos dadas diante de uma porta azul antiga' },
+  { cor: 'noite', forma: 'cheia', foto: 'pista-1', valor: soma('dj'), titulo: 'A pista', resto: 'também.', texto: 'Marina e Davi puseram o DJ em segundo. Quem escolhe a ordem é o casal.', alt: 'Noivos dançando no meio dos amigos' },
+  { cor: 'hortensia', forma: 'virada', foto: 'mesa-longa', valor: soma('jantar'), titulo: 'O jantar', resto: 'ganha lugares.', texto: 'Cada R$ 160 guardados põem mais uma pessoa à mesa.', alt: 'Mesa comprida ao ar livre, cheia de convidados, no fim da tarde', lugares: true },
+  { cor: 'papel', foto: 'fotografa', valor: soma('foto'), titulo: 'As fotos', resto: 'entram na conta.', texto: 'A fotógrafa vem depois do jantar porque eles quiseram assim.', alt: 'Fotógrafa apontando a câmera' },
+  { cor: 'lilas', forma: 'virada', foto: 'noiva-braco', valor: soma('roupa'), titulo: 'O vestido', resto: 'é dela.', texto: 'E o terno também. Guardando R$ 2.186 por mês, Marina e Davi chegam aqui em nove meses.', alt: 'Noiva de costas, com o braço levantado, na pista' },
+  { cor: 'folha', forma: 'cheia', foto: 'mesa-varal', valor: soma('salao'), titulo: 'O sítio', resto: 'cabe por último.', texto: 'É o fim da lista: a festa inteira cabe em R$ 32.100.', alt: 'Mesa posta embaixo de um varal de luzes ao anoitecer' },
+  { cor: 'rubro', forma: 'cheia', foto: 'confete-2', valor: casal.meta, titulo: 'Sobram ' + reais(casal.meta - soma('salao')), resto: 'para a viagem.', texto: 'Ou para um imprevisto. E vocês começam a vida juntos sem parcela para pagar.', alt: 'Noivos saindo da igreja sob chuva de pétalas' },
 ];
 ---
 <section class="festa" id="se-fosse-hoje" data-total={cenas.length}>
@@ -18,7 +18,7 @@ const cenas = [
     <h2 class="so-leitor">Se fosse hoje: a festa que o dinheiro guardado paga</h2>
     <ol class="cenas">
       {cenas.map((c, n) => (
-        <li class="cena" data-cor={c.cor} data-valor={c.valor} data-ativa={n === 0 ? '' : undefined}>
+        <li class="cena" data-cor={c.cor} data-forma={c.forma ?? 'lado'} data-valor={c.valor} data-ativa={n === 0 ? '' : undefined}>
           <div class="quadro"><Foto nome={c.foto} alt={c.alt} sizes="(max-width: 860px) 100vw, 60vw" /></div>
           <div class="dizer">
             <p class="valor-parado">{reais(c.valor)}</p>
@@ -30,9 +30,10 @@ const cenas = [
       ))}
     </ol>
     <div class="contador" aria-hidden="true">
-      <p class="legenda">Se fosse hoje, com <span class="exemplo">exemplo de Marina e Davi</span></p>
+      <p class="legenda">Quando Marina e Davi tiverem</p>
       <p class="numero">R$ <span data-numero>1.500</span></p>
-      <div class="trilha"><b></b></div>
+      <div class="trilha"><b></b><i></i></div>
+      <p class="exemplo"><span>Hoje eles têm R$ 7.400.</span> Casal de exemplo.</p>
     </div>
   </div>
 </section>

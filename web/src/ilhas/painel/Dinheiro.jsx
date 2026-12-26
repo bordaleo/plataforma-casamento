@@ -4,14 +4,14 @@ import { Barras, nomeDoMes } from '../PodemosFechar.jsx';
 
 export default function Dinheiro({ d, s, abrir, pagar }) {
   const inicio = new Date(d.hoje + 'T12:00:00');
-  const linhas = fluxo(s.caixa, s.ritmo, s.meses ?? 12, s.outras), furo = linhas.find((l) => l.saldo < 0);
+  const linhas = fluxo(s.caixa, s.ritmo, s.mesesDeCaixa, s.outras), furo = linhas.find((l) => l.saldo < 0);
   const pagas = d.itens.flatMap((i) => i.parcelas.filter((p) => p.pagoEm).map((p) => ({ ...p, item: i.nome })));
   return (
     <>
-      <header className="cabeca-da-tela"><h1>{furo ? <>Em {nomeDoMes(inicio, furo.mes, 'long')} <em>faltam {reais(-furo.saldo)}</em></> : <>Livre hoje: <em>{reais(s.caixa)}</em></>}</h1>
-        <p>{furo ? 'Se continuarem guardando como nos últimos três meses. Dá tempo de mudar a parcela ou o ritmo.' : `Guardaram ${reais(s.guardado)} e já pagaram ${reais(s.pago)}.`}</p>
-        <button className="botao" onClick={() => abrir({ tipo: 'aporte' })}>Guardar dinheiro</button></header>
-      <section className="meses-do-caixa" data-falta={furo ? '' : undefined}><h2>Quanto sobra em cada mês</h2><Barras linhas={linhas} inicio={inicio} furo={furo} /><p>Contando {reais(s.ritmo)} por mês e as parcelas já assinadas.</p></section>
+      <header className="cabeca-da-tela"><h1>{furo ? <>Em {nomeDoMes(inicio, furo.mes, 'long')} faltam {reais(-furo.saldo)}</> : <>{reais(s.caixa)} <em>na mão.</em></>}</h1>
+        <p>{furo ? 'Se continuarem guardando como nos últimos três meses. Dá tempo de mudar a parcela ou o ritmo.' : `${s.comprometido ? `Desse valor, ${reais(s.comprometido)} já têm dono em contratos. ${s.caixa >= s.comprometido ? `Livres de verdade: ${reais(s.caixa - s.comprometido)}.` : 'O resto ainda precisa ser guardado.'}` : 'Nenhum contrato em aberto: tudo isso está livre.'} Até hoje guardaram ${reais(s.guardado)} e pagaram ${reais(s.pago)}.`}</p>
+        <button className="botao" onClick={() => abrir({ tipo: 'aporte' })}>Anotar dinheiro</button></header>
+      <section className="meses-do-caixa" data-falta={furo ? '' : undefined}><h2>Quanto sobra em cada mês</h2><Barras linhas={linhas} inicio={inicio} furo={furo} /><p>{s.ritmo ? `Contando ${reais(s.ritmo)} por mês e as parcelas já assinadas.` : 'Por enquanto só com o que vocês já têm e as parcelas assinadas. Quando anotarem mais, a média do mês entra aqui.'}</p></section>
       <div className="colunas iguais">
         <section><header className="titulo"><h2>Entrou</h2></header>
           {d.aportes.length ? <ul className="contas">{d.aportes.map((a) => <li key={a.id}><button className="abrir" onClick={() => abrir({ tipo: 'ver-aporte', id: a.id })}><strong>{a.quem}</strong><span>{dia(a.data)}{a.nota && `, ${a.nota}`}</span></button><b>{reais(a.valor)}</b></li>)}</ul> : <p className="vazio">O primeiro valor já mostra a festa que cabe.</p>}</section>

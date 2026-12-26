@@ -11,6 +11,13 @@ const todos = (s, de = document) => [...de.querySelectorAll(s)];
 // O menu ganha a marca e o botão depois que a capa sai da tela.
 new IntersectionObserver(([e]) => um('.menu').toggleAttribute('data-rolou', !e.isIntersecting), { rootMargin: '-45% 0px 0px' }).observe(um('.capa'));
 
+// No sumário, a foto grande acompanha a linha no meio da tela.
+const vitrine = new IntersectionObserver((es) => es.filter((e) => e.isIntersecting).forEach((e) => {
+  const n = e.target.dataset.linha;
+  todos('[data-linha], [data-vitrine]').forEach((x) => x.toggleAttribute('data-ativa', (x.dataset.linha ?? x.dataset.vitrine) === n));
+}), { rootMargin: '-49% 0px -49% 0px' });
+todos('[data-linha]').forEach((l) => vitrine.observe(l));
+
 // Tudo nasce visível no HTML. Só há cena presa e texto apagado quando o movimento está liberado.
 const mm = gsap.matchMedia();
 mm.add('(prefers-reduced-motion: no-preference)', () => {
@@ -54,6 +61,7 @@ function festa() {
     if (n !== atual) {
       cenas.forEach((c, i) => { c.toggleAttribute('data-vista', i <= n); c.toggleAttribute('data-ativa', i === n); });
       palco.dataset.cor = cenas[n].dataset.cor;
+      palco.dataset.forma = cenas[n].dataset.forma;
       atual = n;
     }
   };
@@ -62,11 +70,14 @@ function festa() {
 }
 
 function celular() {
+  let atual = 0;
   const mostrar = (n) => {
+    if (n === atual) return;
+    atual = n;
     todos('[data-passo]').forEach((p, i) => p.toggleAttribute('data-ativo', i === n));
-    todos('[data-tela]').forEach((t, i) => t.toggleAttribute('data-ativa', i === n));
+    todos('[data-tela], [data-fundo]').forEach((t) => t.toggleAttribute('data-ativa', Number(t.dataset.tela ?? t.dataset.fundo) === n));
   };
-  todos('[data-passo]').forEach((p, n) => ScrollTrigger.create({ trigger: p, start: 'top 62%', end: 'bottom 62%', onToggle: (s) => s.isActive && mostrar(n) }));
+  ScrollTrigger.create({ trigger: '.dupla', start: 'top top', end: 'bottom bottom', onUpdate: (s) => mostrar(Math.min(2, Math.floor(s.progress * 3))) });
 }
 
 function fim() {

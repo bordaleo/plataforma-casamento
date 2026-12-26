@@ -1,10 +1,10 @@
-let token;
+let token, dono;
 
 export async function pedir(caminho) {
   const r = await fetch('/api' + caminho, { headers: { Accept: 'application/json' } });
   if (!r.ok) throw Object.assign(new Error('pedido'), { status: r.status });
   const dados = await r.json();
-  if (dados.token) token = dados.token;
+  if (dados.token) { token = dados.token; dono = dados.id; }
   return dados;
 }
 
@@ -12,18 +12,24 @@ const erros = {
   valor: 'Confiram o valor. Vale 1500 ou 1.500,50.', data: 'Confiram a data.', texto: 'Preencham os campos obrigatórios.',
   futuro: 'Aqui só entra dinheiro que já chegou. Escolham uma data até hoje.', pago: 'Este contrato já tem parcela paga e não pode ser trocado nem apagado.',
   parcelas: 'Usem de 1 a 60 parcelas.', quantidade: 'Confiram a quantidade.', login: 'E-mail ou senha não conferem.',
-  cadastro: 'Não deu para criar a conta com esses dados. Se você já tem conta, tente entrar.', link: 'Este link não vale mais.',
+  cadastro: 'Não deu para criar a conta com esses dados. Se você já tem conta, tente entrar.', link: 'Este link não vale mais.', foto: 'Usem uma foto JPG, PNG ou WebP de até 10 MB.',
 };
 
 /** Envia um formulário. Devolve para onde o servidor mandou ir ou lança um erro já em português. */
-export async function enviar(caminho, campos = {}) {
+export async function enviar(caminho, campos = {}, repetindo = false) {
   if (!token) await pedir('/eu').catch(() => {});
-  const corpo = new URLSearchParams({ __RequestVerificationToken: token ?? '' });
+  const corpo = Object.values(campos).some((v) => v instanceof File) ? new FormData() : new URLSearchParams();
+  corpo.set('__RequestVerificationToken', token ?? '');
   for (const [k, v] of Object.entries(campos)) if (v != null) corpo.set(k, v);
   let r;
   try { r = await fetch('/api' + caminho, { method: 'POST', body: corpo }); }
-  catch { throw new Error('Sem conexão. Nada foi salvo; tentem de novo.'); }
-  if (r.status === 401) { location.href = '/entrar?voltar=/painel'; return new Promise(() => {}); }
+  catch { throw new Error('A conexão falhou. Podem tocar de novo: nada entra duas vezes.'); }
+  if (r.status === 401) throw new Error('A sessão terminou. Entrem de novo em outra aba e voltem aqui: o que está escrito continua.');
+  if (r.status === 400 && !repetindo) {   // o código de segurança venceu: busca outro, se a conta ainda for a mesma
+    const antes = dono;
+    await pedir('/eu').catch(() => {});
+    if (dono === antes) return enviar(caminho, campos, true);
+  }
   if (r.status === 429) throw new Error('Muitas tentativas seguidas. Esperem um minuto.');
   if (!r.ok) throw new Error('Não deu para salvar. Tentem de novo.');
   const para = r.headers.get('X-Para') ?? '/', erro = new URL(para, location.origin).searchParams.get('erro');
