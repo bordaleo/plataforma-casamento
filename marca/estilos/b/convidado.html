@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Marina e Davi se casam</title>
+  <link rel="icon" href="icone.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="tema.css">
+  <link rel="stylesheet" href="estilo.css">
+</head>
+<body class="pagina-convidado">
+  <svg class="definicoes" aria-hidden="true">
+    <symbol id="dois-lugares" viewBox="0 0 24 24"><path class="cheio" d="M4 6.5V17.5"/><path class="cheio" d="M20 6.5V17.5"/><path class="vazio" d="M6.5 4H17.5"/><path class="vazio" d="M6.5 20H17.5"/><path class="vazio" d="M7.5 16.5L16.5 7.5"/></symbol>
+  </svg>
+
+  <header class="convite">
+    <div class="moldura">
+      <h1><span>Marina</span> <span>e Davi</span> <span>se casam</span></h1>
+      <div>
+        <p class="data">
+          <span class="dia">26</span>
+          <span class="resto"><span>de fevereiro</span> <span>de 2028, 16h</span></span>
+        </p>
+        <p class="lugar">Sítio Boa Hora, Tiradentes, MG</p>
+      </div>
+    </div>
+  </header>
+
+  <div>
+    <main class="resposta">
+      <form method="dialog">
+        <div class="dois-lugares">
+          <svg class="mesa" viewBox="0 0 24 24" aria-hidden="true"><use href="#dois-lugares"/></svg>
+          <h2>Oi, tia Célia. Tem dois lugares para vocês.</h2>
+        </div>
+        <div class="pessoas">
+        <div class="pessoa" role="radiogroup" aria-labelledby="nome-celia">
+          <span class="nome" id="nome-celia">Célia</span>
+          <div class="opcoes">
+            <label class="opcao opcao-vou"><input type="radio" name="celia" value="vou" required><span>Vou</span></label>
+            <label class="opcao"><input type="radio" name="celia" value="nao"><span>Não vou</span></label>
+          </div>
+        </div>
+        <div class="pessoa" role="radiogroup" aria-labelledby="nome-osvaldo">
+          <span class="nome" id="nome-osvaldo">Osvaldo</span>
+          <div class="opcoes">
+            <label class="opcao opcao-vou"><input type="radio" name="osvaldo" value="vou" required><span>Vou</span></label>
+            <label class="opcao"><input type="radio" name="osvaldo" value="nao"><span>Não vou</span></label>
+          </div>
+        </div>
+        </div>
+
+        <section class="presente" aria-labelledby="titulo-presente">
+          <h2 id="titulo-presente">Quer ajudar a festa a acontecer?</h2>
+          <p>Seu presente ajuda nesta conta: jantar da festa.</p>
+          <div class="campo">
+            <label for="valor">Valor do presente (opcional)</label>
+            <div class="entrada">
+              <span aria-hidden="true">R$</span>
+              <input id="valor" name="valor" type="text" inputmode="decimal" autocomplete="off" maxlength="12" pattern="[0-9.]+(,[0-9][0-9])?" aria-describedby="ajuda-valor">
+            </div>
+            <p class="erro" aria-live="polite">Não entendemos este valor. Use só números, com vírgula antes dos centavos.</p>
+          </div>
+          <div class="campo" role="radiogroup" aria-labelledby="rotulo-mes" aria-describedby="ajuda-valor">
+            <span class="rotulo" id="rotulo-mes">Quando fica melhor para você?</span>
+            <div class="opcoes">
+            <label class="opcao"><input type="radio" name="mes" value="janeiro"><span>Janeiro</span></label>
+            <label class="opcao"><input type="radio" name="mes" value="marco"><span>Março</span></label>
+            <label class="opcao"><input type="radio" name="mes" value="maio"><span>Maio</span></label>
+            </div>
+            <p class="nota" id="ajuda-valor">Sem juros e sem cobrança. Se mudar de ideia, tudo bem.</p>
+          </div>
+        </section>
+
+        <div class="envio"><button class="botao botao-principal" type="submit">Responder</button></div>
+      </form>
+    </main>
+    <footer class="rodape">
+      <span>Feito com Nome provisório</span>
+      <span>Demonstração</span>
+    </footer>
+  </div>
+</body>
+</html>

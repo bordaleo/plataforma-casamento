@@ -1,0 +1,129 @@
+/* Caderneta: decisões visuais. Nenhum valor de cor, letra ou medida mora fora daqui. */
+@font-face {
+  font-family: "Besley";
+  src: url("../../letras/besley.woff2") format("woff2");
+  font-weight: 400 900;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Commissioner";
+  src: url("../../letras/commissioner.woff2") format("woff2");
+  font-weight: 100 900;
+  font-display: swap;
+}
+
+:root {
+  /* Papel e tinta */
+  --papel: #e9f5f3;
+  --papel-toque: #d8eae7;
+  --linha: #a9c8c2;
+  --risco-vazio: #6d918a;
+  --tinta: #10352c;
+  --tinta-toque: #24584a;
+  --lapis: #45625b;
+
+  /* Capa do caderno */
+  --capa: #10352c;
+  --capa-toque: #24584a;
+  --capa-texto: #e9f5f3;
+  --capa-suave: #b5d0c9;
+  --capa-fio: #5f8a7e;
+
+  /* Um só acento: o carimbo */
+  --carimbo: #b83215;
+
+  /* Letras */
+  --letra-titulo: "Besley", Georgia, serif;
+  --letra-texto: "Commissioner", system-ui, sans-serif;
+  --peso-texto: 400;
+  --peso-medio: 600;
+  --peso-titulo: 700;
+
+  /* Tamanhos (cqi = largura da coluna em que o título está) */
+  --t-monumento: clamp(3rem, 22cqi, 7.5rem);
+  --t-convite: clamp(3rem, 20cqi, 8.5rem);
+  --t-dia: clamp(4rem, 24cqi, 8rem);
+  --t-grande: clamp(1.75rem, 1.5rem + 1vw, 2.5rem);
+  --t-frase: clamp(1.25rem, 1.1rem + 0.6vw, 1.625rem);
+  --t-item: clamp(1.125rem, 1.05rem + 0.35vw, 1.375rem);
+  --t-valor: clamp(1.0625rem, 0.95rem + 0.5vw, 1.375rem);
+  --t-texto: 1.0625rem;
+  --t-nota: 0.9375rem;
+  --t-aba: 0.8125rem;
+  --alt-monumento: 0.98;
+  --alt-titulo: 1.2;
+  --alt-texto: 1.5;
+  --aperto-monumento: -0.025em;
+  --aperto-titulo: -0.01em;
+  --linha-max: 34rem;
+
+  /* Espaços */
+  --e1: 0.25rem;
+  --e2: 0.5rem;
+  --e3: 0.75rem;
+  --e4: 1rem;
+  --e5: 1.5rem;
+  --e6: 2rem;
+  --e7: 3rem;
+  --e8: 4.5rem;
+  --margem: 1rem;
+
+  /* Medidas */
+  --toque: 2.75rem;
+  --botao-alt: 3.25rem;
+  --pauta: 4rem;
+  --menu-alt: 3.75rem;
+  --folha-max: 100rem;
+  --form-max: 40rem;
+  --botao-min: 12rem;
+  --opcao-min: 6.5rem;
+  --mesa: 1.375rem;
+  --mesa-vao: 0.25rem;
+  --mesa-colunas: 6;
+  --simbolo: 2rem;
+  --regua: 0.75rem;
+
+  /* Fios e cantos */
+  --fio: 1px solid var(--linha);
+  --fio-tinta: 1px solid var(--tinta);
+  --fio-duplo: 3px double var(--linha);
+  --fio-duplo-tinta: 4px double var(--tinta);
+  --fio-capa: 1px solid var(--capa-fio);
+  --fio-duplo-capa: 4px double var(--capa-fio);
+  --fio-campo: 1.5px solid var(--tinta);
+  --fio-desligado: 1.5px dashed var(--risco-vazio);
+  --fio-carimbo: 2px solid var(--carimbo);
+  --risco: 2.6;
+  --risco-fino: 1;
+  --canto: 3px;
+  --foco: 3px solid var(--tinta);
+  --foco-capa: 3px solid var(--capa-texto);
+  --foco-vao: 2px;
+
+  /* Movimento */
+  --giro-carimbo: -4deg;
+  --curva: cubic-bezier(0.2, 0, 0, 1);
+  --aperto-botao: 1px;
+  --rapido: 120ms;
+  --batida: 220ms;
+}
+
+@media (min-width: 40rem) {
+  :root {
+    --margem: 2rem;
+    --mesa: 1.75rem;
+    --mesa-vao: 0.5rem;
+    --mesa-colunas: 9;
+  }
+}
+@media (min-width: 64rem) {
+  :root { --t-aba: 1rem; }
+}
+@media (min-width: 80rem) {
+  :root {
+    --margem: 3rem;
+    --mesa: 2.25rem;
+    --mesa-vao: 0.625rem;
+    --pauta: 4.75rem;
+  }
+}

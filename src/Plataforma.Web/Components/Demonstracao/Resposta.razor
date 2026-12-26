@@ -1,0 +1,56 @@
+@page "/demonstracao/convidado/resposta"
+@layout LayoutConvidado
+<PageTitle>Resposta enviada (demonstração)</PageTitle>
+<header class="convidado-capa">
+    <h1>@(vao.Count > 0 ? "Seu lugar está guardado" : "Obrigado por avisar")</h1>
+    <p>@Presenca()</p>
+</header>
+@if (valor > 0)
+{
+    <section>
+        <h2>Seu presente: @Dinheiro.Reais(valor)</h2>
+        <p>Em @mes, você receberia um lembrete com o Pix pronto. Pagar, trocar o mês ou desistir seria um toque só.</p>
+        <p class="simulado">Pagamento simulado. Nenhum dinheiro foi movimentado.</p>
+    </section>
+}
+<section>
+    <h2>O que muda para Marina e Davi</h2>
+    <ul class="lista">
+        <li>@(vao.Count == 0 ? "Dois lugares liberados antes do prazo do jantar." : $"{vao.Count} de 2 {(vao.Count == 1 ? "confirmado" : "confirmados")} para o jantar.")</li>
+        @if (valor > 0) { <li>@Dinheiro.Reais(valor) previstos para @mes, separados do dinheiro que já entrou.</li> }
+        <li>Se você desistir do presente, eles não ficam sabendo.</li>
+    </ul>
+</section>
+@if (valor > 0)
+{
+    <section>
+        <h2>E depois da festa, chega isto para você</h2>
+        <figure class="lembranca">
+            <Lugares Total="20" Cobertos="20" />
+            <blockquote>Célia, sabe o jantar em que a vó Lourdes repetiu o prato? <strong>Esse jantar foi você.</strong></blockquote>
+            <figcaption>Marina e Davi. Aqui entra uma foto escolhida por eles.</figcaption>
+        </figure>
+    </section>
+}
+<p><a class="botao secundario" href="/demonstracao/convidado">Responder de novo</a></p>
+@code {
+    [CascadingParameter] private HttpContext Http { get; set; } = default!;
+    private List<string> vao = [];
+    private decimal valor;
+    private string mes = "";
+
+    protected override void OnInitialized()
+    {
+        var q = Http.Request.Query;
+        vao = [.. DemonstracaoDoConvidado.Pessoas.Where(p => q[p.Key] == "vou").Select(p => p.Value)];
+        Dinheiro.Ler(q["valor"], out valor);
+        mes = DemonstracaoDoConvidado.Meses.GetValueOrDefault(q["quando"].ToString(), "Janeiro").ToLowerInvariant();
+    }
+
+    private string Presenca() => vao.Count switch
+    {
+        0 => "Vocês vão fazer falta. Outra pessoa querida pode ocupar o lugar.",
+        1 => $"{vao[0]}, até 26 de fevereiro.",
+        _ => $"{string.Join(" e ", vao)}, até 26 de fevereiro.",
+    };
+}

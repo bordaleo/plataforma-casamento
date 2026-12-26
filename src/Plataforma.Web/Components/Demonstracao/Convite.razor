@@ -1,0 +1,36 @@
+@page "/demonstracao/convidado"
+@layout LayoutConvidado
+<PageTitle>Marina e Davi se casam (demonstração)</PageTitle>
+<header class="convidado-capa">
+    <h1>Marina e Davi se casam</h1>
+    <p>26 de fevereiro de 2028, às 16h<br />Sítio Boa Hora, Tiradentes, MG</p>
+</header>
+<Aviso />
+<form class="formulario convidado-form" method="post" action="/demonstracao/convidado">
+    <AntiforgeryToken />
+    <section>
+        <h2>Oi, tia Célia. Tem dois lugares para vocês.</h2>
+        @foreach (var (codigo, nome) in DemonstracaoDoConvidado.Pessoas)
+        {
+            <fieldset class="escolha">
+                <legend>@nome</legend>
+                <label><input type="radio" name="@codigo" value="vou" required /> <span>Vou</span></label>
+                <label><input type="radio" name="@codigo" value="nao" /> <span>Não vou</span></label>
+            </fieldset>
+        }
+    </section>
+    <section>
+        <h2>Quer ajudar a festa a acontecer?</h2>
+        <p>Só se quiser, e com quanto quiser. Seu presente ajuda nesta conta: <strong>jantar da festa</strong>.</p>
+        <label class="campo">Valor <input name="valor" inputmode="decimal" autocomplete="off" placeholder="50" /><small>Pode deixar em branco.</small></label>
+        <fieldset class="escolha">
+            <legend>Quando fica melhor para você?</legend>
+            @foreach (var (codigo, mes) in DemonstracaoDoConvidado.Meses)
+            {
+                <label><input type="radio" name="quando" value="@codigo" checked="@(codigo == "jan")" /> <span>@mes</span></label>
+            }
+        </fieldset>
+        <p class="miudo">Sem juros e sem cobrança. Se mudar de ideia, tudo bem.</p>
+    </section>
+    <button class="botao">Responder</button>
+</form>

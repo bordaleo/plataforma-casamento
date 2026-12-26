@@ -1,0 +1,107 @@
+/* Estilo A: Cartaz de rua. So variaveis. Troque aqui, nao em estilo.css.
+
+   Gramatica das cores (vale nas duas telas):
+   azul    = o fundo do cartaz, onde a pergunta e feita
+   amarelo = dinheiro guardado ou lugar confirmado
+   tomate  = o que vem agora (prazo, proximo lugar) e a capa do convite
+   contorno sem cor = ainda em aberto */
+
+@font-face {
+  font-family: "Archivo";
+  src: url("../../letras/archivo.woff2") format("woff2");
+  font-weight: 100 900;
+  font-stretch: 62% 125%;
+  font-style: normal;
+  font-display: swap;
+}
+
+:root {
+  /* Cores por funcao */
+  --cor-papel: #ffffff;
+  --cor-texto: #0b0b0b;
+  --cor-texto-apoio: #5c5c5c;
+  --cor-cartaz: #0a3bd6;
+  --cor-guardado: #ffc20a;
+  --cor-agora: #db2b12;
+  --cor-inativo: #e6e6e6;
+  --cor-inativo-texto: #5c5c5c;
+
+  /* Letras */
+  --letra: "Archivo", "Arial", sans-serif;
+  --peso-texto: 450;
+  --peso-forte: 700;
+  --peso-cartaz: 900;
+  --largura-cartaz: 125%;   /* cheio */
+  --largura-texto: 100%;
+  --largura-menu: 75%;
+  --largura-aberto: 62%;    /* ainda nao cheio */
+
+  /* Tamanhos de texto */
+  --t-menu: 0.8125rem;
+  --t-apoio: 0.9375rem;
+  --t-corpo: 1.0625rem;
+  --t-destaque: 1.25rem;
+  --t-frase: clamp(1.3125rem, 1rem + 1.1vw, 1.875rem);
+  --t-lugar: 2.25rem;
+
+  /* Titulos ajustados a largura da coluna: 100cqi dividido pela
+     largura medida da frase, em em, na Archivo 900/125 (com folga). */
+  --t-se-fosse: calc(100cqi / 6.6);
+  --t-hoje: calc(100cqi / 3.72);
+  --t-linha-marina: calc(100cqi / 5.55);
+  --t-linha-davi: calc(100cqi / 4.47);
+  --t-linha-casam: calc(100cqi / 7.08);
+  --t-chamada: min(calc(100cqi / 7.8), 4.75rem);
+  --t-valor-grande: min(calc(100cqi / 7.75), 6.5rem);
+
+  /* Itens da programacao */
+  --t-item: 9.2cqi;
+  --t-item-largo: min(5.6cqi, 3.25rem);
+  --t-item-mesa: min(15.4cqi, 9rem);
+
+  /* Entrelinhas */
+  --l-corpo: 1.5;
+  --l-frase: 1.25;
+  --l-cartaz: 0.96;
+  --l-tipao: 0.78;          /* linha so de maiusculas sem acento */
+
+  /* Espacos */
+  --e-1: 0.25rem;
+  --e-2: 0.5rem;
+  --e-3: 0.875rem;
+  --e-4: 1.25rem;
+  --e-5: 2rem;
+  --e-6: 3rem;
+  --margem: 1rem;
+  --pagina-max: 110rem;
+  --linha-max: 38rem;
+
+  /* Formas */
+  --canto: 0;
+  --borda: 3px;
+  --foco: 4px;
+  --toque: 3.5rem;
+  --menu-altura: 3.75rem;
+  --regua: 2.75rem;
+  --simbolo: 2.5rem;
+
+  /* Parte da mesa ja paga (23 de 90). Alinha o texto do proximo lugar. */
+  --mesa-paga: 25.556%;
+
+  /* Movimento */
+  --tempo-toque: 140ms;
+  --tempo-encher: 480ms;
+  --curva: cubic-bezier(.2, 0, 0, 1);
+}
+
+@media (min-width: 40rem) {
+  :root { --margem: 2rem; }
+}
+
+@media (min-width: 60rem) {
+  :root {
+    --margem: clamp(1.75rem, 2.8vw, 3rem);
+    --menu-altura: 4.5rem;
+    --t-menu: 1rem;
+  }
+}

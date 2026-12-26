@@ -148,4 +148,21 @@ public class UsoDoSistema(Site site)
         Assert.Contains("entrou na festa: Bolo; Vó Lourdes, Tio Zeca e mais 8 em Jantar.", await Guardar("1.180"));
         Assert.Contains("a festa inteira já cabe", (await n.Ver(evento)).Html);
     }
+
+    [Fact]
+    public async Task Demonstracao_do_convidado_avisa_que_e_simulada()
+    {
+        const string pagina = "/demonstracao/convidado";
+        var n = site.Abrir();
+        Assert.Contains("Nenhum pagamento acontece", (await n.Ver(pagina)).Html);
+        var r = await n.Enviar(pagina, pagina, new() { ["celia"] = "vou", ["osvaldo"] = "nao", ["valor"] = "35", ["quando"] = "mar" });
+        var html = (await n.Ver(r.Destino!)).Html;
+        Assert.Contains("Pagamento simulado", html);
+        Assert.Contains("R$ 35,00 previstos para março", html);
+        Assert.Contains("1 de 2 confirmado", html);
+        Assert.Contains("erro=valor", (await n.Enviar(pagina, pagina, new() { ["celia"] = "vou", ["osvaldo"] = "vou", ["valor"] = "-1" })).Destino);
+        Assert.Contains("erro=texto", (await n.Enviar(pagina, pagina, new() { ["valor"] = "" })).Destino);
+        // Sem conexão constante com o servidor: a página do convidado não carrega o Blazor.
+        Assert.DoesNotContain("blazor", (await n.Ver(pagina)).Html);
+    }
 }

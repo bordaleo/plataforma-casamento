@@ -104,6 +104,7 @@ app.MapStaticAssets();
 app.MapGet("/saude", async (AppDb db) => await db.Database.CanConnectAsync() ? Results.Text("ok") : Results.StatusCode(503));
 app.MapConta();
 app.MapEvento();
+app.MapDemonstracao();
 app.MapRazorComponents<App>()
     .AddInteractiveWebAssemblyRenderMode()
     .AddAdditionalAssemblies(typeof(Plataforma.Navegador.PodemosFechar).Assembly);

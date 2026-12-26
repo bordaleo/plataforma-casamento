@@ -1,0 +1,23 @@
+# NÃO PUBLICADO. Antes: plano pago (as horas grátis da conta já são do Amorlize) e chaves próprias.
+services:
+  - type: web
+    name: plataforma-casamento
+    runtime: docker
+    region: virginia
+    plan: 0.5c-512mb
+    autoDeployTrigger: "off"
+    healthCheckPath: /saude
+    preDeployCommand: dotnet Plataforma.Web.dll --migrar
+    envVars:
+      - key: ConnectionStrings__Banco   # formato Npgsql; banco com nome casamento_...
+        sync: false
+      - key: EnderecoPublico
+        sync: false
+      - key: AtrasDeProxy
+        value: "true"
+      - key: Email__Provedor
+        value: brevo
+      - key: Email__Remetente
+        sync: false
+      - key: Brevo__ApiKey
+        sync: false

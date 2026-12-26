@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Marina e Davi se casam</title>
+  <link rel="icon" href="icone.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="tema.css">
+  <link rel="stylesheet" href="estilo.css">
+</head>
+<body>
+  <a class="pular" href="#resposta">Ir para a resposta</a>
+
+  <div class="convite">
+    <header class="capa fundo-agora">
+      <div class="capa-nomes">
+        <h1 class="cartaz-titulo"><span class="linha-marina">Marina </span><span class="linha-davi">e Davi </span><span class="linha-casam">se casam</span></h1>
+      </div>
+      <div class="capa-quando fundo-guardado">
+        <p>26 de fevereiro de 2028, 16h</p>
+        <p>Sítio Boa Hora, Tiradentes, MG</p>
+      </div>
+    </header>
+
+    <main id="resposta">
+      <!-- method="dialog" fora de um dialog valida os campos e nao envia nada: e uma demonstracao -->
+      <form method="dialog">
+        <section class="parte fundo-papel" aria-labelledby="titulo-lugares">
+          <div class="pilha">
+            <h2 id="titulo-lugares" class="chamada">Oi, tia Célia.</h2>
+            <p class="frase">Tem dois lugares para vocês.</p>
+            <div class="lugares-lista">
+            <div class="lugar" role="radiogroup" aria-labelledby="nome-celia">
+              <h3 class="lugar-nome" id="nome-celia">Célia</h3>
+              <div class="opcoes">
+                <label class="opcao"><input type="radio" name="celia" value="vou" required><span>Vou</span></label>
+                <label class="opcao"><input type="radio" name="celia" value="nao-vou"><span>Não vou</span></label>
+              </div>
+            </div>
+            <div class="lugar" role="radiogroup" aria-labelledby="nome-osvaldo">
+              <h3 class="lugar-nome" id="nome-osvaldo">Osvaldo</h3>
+              <div class="opcoes">
+                <label class="opcao"><input type="radio" name="osvaldo" value="vou" required><span>Vou</span></label>
+                <label class="opcao"><input type="radio" name="osvaldo" value="nao-vou"><span>Não vou</span></label>
+              </div>
+            </div>
+            </div>
+          </div>
+        </section>
+
+        <section class="parte fundo-cartaz" aria-labelledby="titulo-presente">
+          <div class="pilha">
+            <h2 id="titulo-presente" class="chamada">Quer ajudar a festa a acontecer?</h2>
+            <p>Seu presente ajuda nesta conta: <strong>jantar da festa.</strong></p>
+            <div class="grupo">
+              <label class="rotulo" for="valor">Valor do presente (se quiser)</label>
+              <div class="campo"><span aria-hidden="true">R$</span><input id="valor" name="valor" type="text" inputmode="decimal" autocomplete="off" maxlength="12" pattern="[0-9.]+(,[0-9]{1,2})?" title="Só números e vírgula" aria-describedby="erro-valor"></div>
+              <p class="erro" id="erro-valor">Não deu para ler o valor. Use só números e vírgula.</p>
+            </div>
+            <fieldset class="grupo">
+              <legend class="rotulo">Quando fica melhor para você?</legend>
+              <div class="opcoes">
+              <label class="opcao"><input type="radio" name="mes" value="janeiro"><span>Janeiro</span></label>
+              <label class="opcao"><input type="radio" name="mes" value="marco"><span>Março</span></label>
+              <label class="opcao"><input type="radio" name="mes" value="maio"><span>Maio</span></label>
+              </div>
+            </fieldset>
+            <p>Sem juros e sem cobrança. Se mudar de ideia, tudo bem.</p>
+          </div>
+        </section>
+
+        <div class="enviar fundo-papel">
+          <button class="botao botao-principal" type="submit">Responder</button>
+        </div>
+      </form>
+
+      <footer class="rodape fundo-papel">
+        <p><img src="icone.svg" alt="" width="28" height="28">Feito com Nome provisório</p>
+        <p>Demonstração</p>
+      </footer>
+    </main>
+  </div>
+</body>
+</html>
