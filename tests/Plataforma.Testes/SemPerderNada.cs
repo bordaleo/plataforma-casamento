@@ -43,6 +43,33 @@ public partial class ConvidadosEPresentes
         Assert.False((await DoEvento(n, e)).GetProperty("publicado").GetBoolean());
     }
 
+    /// <summary>A conta montada no site chega depois de o casal já ter anotado onde guarda.</summary>
+    [Fact]
+    public async Task O_valor_por_mes_do_site_so_completa_o_que_falta()
+    {
+        var (n, e) = await site.Casal();
+        async Task<string> Ver() { var v = (await Json(n, "/api" + e)).GetProperty("evento"); return $"{v.GetProperty("porMes")} {v.GetProperty("ondeGuarda")} {v.GetProperty("rende")} {v.GetProperty("porcentoDoCdi")}"; }
+        async Task DoSite() => Para(await Mandar(n, e + "/guardar", new() { ["porMes"] = "500", ["onde"] = "", ["rende"] = "NaoInformado", ["soSeFaltar"] = "sim" }));
+        Para(await Mandar(n, e + "/guardar", new() { ["porMes"] = "0", ["onde"] = "Nubank", ["rende"] = "Cdi", ["porcento"] = "110" }));
+        await DoSite();
+        Assert.Equal("50000 Nubank Cdi 110.00", await Ver());   // faltava só o valor
+        Para(await Mandar(n, e + "/guardar", new() { ["porMes"] = "900", ["onde"] = "Nubank", ["rende"] = "Cdi", ["porcento"] = "110" }));
+        await DoSite();
+        Assert.Equal("90000 Nubank Cdi 110.00", await Ver());
+    }
+
+    [Fact]
+    public async Task Chave_Pix_nao_entra_no_nome_no_local_nem_no_traje()
+    {
+        var (n, e) = await site.Casal();
+        foreach (var (rota, campo) in new[] { ("/site", "local"), ("/site", "enderecoDoLocal"), ("/site", "traje"), ("/ajustes", "nome") })
+        {
+            Assert.Contains("erro=pixnotexto", Para(await Mandar(n, e + rota, new() { [campo] = "Pix 31988887777" })));
+            Assert.DoesNotContain("erro=", Para(await Mandar(n, e + rota, new() { [campo] = "Sítio Boa Hora, Rua das Flores, 1200" })));
+        }
+        Assert.Contains("erro=pixnotexto", (await n.Enviar("/eventos", new() { ["nome"] = "Lia, Pix 31988887777", ["tipo"] = "Casamento", ["data"] = "", ["meta"] = "" })).Destino);
+    }
+
     [Fact]
     public async Task Endereco_so_sugerido_nao_troca_o_que_ja_esta_gravado()
     {

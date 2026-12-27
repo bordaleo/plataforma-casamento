@@ -75,6 +75,7 @@ public static class RotasDeEvento
                 Id = id, Nome = f.Texto("nome", 120), Tipo = f.Opcao<TipoEvento>("tipo"),
                 Data = f.DataOpcional("data"), Meta = f.Valor("meta", aceitaZero: true), CodigoConvite = NovoSegredo(),
             };
+            RotasDaFesta.SemChave(f, null, evento.Nome);
             if (!f.Ok) return Voltar("/eventos/novo", "erro", f.Erro!);
             // O mesmo envio repetido depois de uma queda de conexão abre o casamento que já nasceu, com o que a pessoa corrigiu nesse meio-tempo.
             if (await db.Eventos.FirstOrDefaultAsync(e => e.Id == id && e.Membros.Any(m => m.UsuarioId == quem)) is { } nascido)
@@ -120,7 +121,11 @@ public static class RotasDeEvento
             if (!await acesso.EsperarAVez()) return Results.NotFound();
             var (f, e) = (new Formulario(campos), acesso.Evento!);
             // Só muda o campo que veio: uma janela aberta há tempo não desfaz o que a outra pessoa salvou.
-            if (campos.ContainsKey("nome")) e.Nome = f.Texto("nome", 120);
+            if (campos.ContainsKey("nome"))
+            {
+                var antes = e.Nome;
+                RotasDaFesta.SemChave(f, antes, e.Nome = f.Texto("nome", 120));
+            }
             if (campos.ContainsKey("meta")) e.Meta = f.Valor("meta", aceitaZero: true);
             if (campos.ContainsKey("data"))
             {
@@ -211,9 +216,14 @@ public static class RotasDeEvento
             if (!f.Ok) return Voltar($"/e/{eventoId}", "erro", f.Erro!);
             var porcento = rende == Rende.Cdi ? f.Valor("porcento") : 100;
             if (!f.Ok || porcento > 300) return Voltar($"/e/{eventoId}", "erro", "porcento");
+            await using var t = await db.Database.BeginTransactionAsync();
+            if (!await acesso.EsperarAVez()) return Results.NotFound();
             var e = acesso.Evento!;
-            (e.PorMes, e.OndeGuarda, e.Rende, e.PorcentoDoCdi) = (porMes, onde, rende, porcento);
+            // A conta montada no site só traz o valor por mês, e só quando o casal ainda não pôs um aqui.
+            if (campos["soSeFaltar"] == "sim") e.PorMes = e.PorMes > 0 ? e.PorMes : porMes;
+            else (e.PorMes, e.OndeGuarda, e.Rende, e.PorcentoDoCdi) = (porMes, onde, rende, porcento);
             await db.SaveChangesAsync();
+            await t.CommitAsync();
             return Voltar($"/e/{eventoId}", "aviso", "salvo");
         });
 

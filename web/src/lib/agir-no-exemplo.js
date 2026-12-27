@@ -52,11 +52,13 @@ const rotas = [
   [/^\/guardar$/, (d, c) => {
     const porcento = c.rende === 'Cdi' ? (lerReais(c.porcento) ?? 0) / 100 : 100;
     if (!(porcento > 0 && porcento <= 300)) falha('porcento');
+    if (c.soSeFaltar === 'sim') return { ...d, evento: { ...d.evento, porMes: d.evento.porMes > 0 ? d.evento.porMes : dinheiro(c.porMes, true) } };
     return { ...d, evento: { ...d.evento, porMes: dinheiro(c.porMes, true), ondeGuarda: opcional(c.onde), rende: c.rende, porcentoDoCdi: porcento } };
   }],
   [/^\/ajustes$/, (d, c) => {
     // Só muda o campo que veio, como no servidor.
     const e = { ...d.evento, ...('nome' in c && { nome: texto(c.nome) }), ...('data' in c && { data: c.data || null }), ...('meta' in c && { meta: dinheiro(c.meta, true) }) };
+    if (e.nome !== d.evento.nome && pixNoTexto(e.nome)) falha('pixnotexto');
     if (e.publicado && !e.data) falha('semdata');
     return { ...d, evento: { ...e, confirmarAte: e.data && e.confirmarAte > e.data ? e.data : e.confirmarAte } };
   }],
@@ -72,7 +74,7 @@ const rotas = [
     const comEndereco = 'endereco' in c && !(c.sugerido === 'sim' && d.evento.endereco), e = { ...d.evento, ...Object.fromEntries(['recado', 'hora', 'confirmarAte', 'local', 'enderecoDoLocal', 'traje', 'comoPresentear'].filter((k) => k in c).map((k) => [k, opcional(c[k])])) };
     if (comEndereco) e.endereco = c.endereco.trim().toLowerCase();
     if ('publicado' in c) e.publicado = c.publicado === 'sim';
-    if (['comoPresentear', 'recado'].some((k) => e[k] && e[k] !== d.evento[k] && pixNoTexto(e[k]))) falha('pixnotexto');
+    if (['comoPresentear', 'recado', 'local', 'enderecoDoLocal', 'traje'].some((k) => e[k] && e[k] !== d.evento[k] && pixNoTexto(e[k]))) falha('pixnotexto');
     if ((comEndereco || e.publicado) && !/^[a-z0-9][a-z0-9-]{1,38}[a-z0-9]$/.test(e.endereco ?? '')) falha('endereco');
     if (e.publicado && !e.data) falha('semdata');
     if (e.data && e.confirmarAte > e.data) falha('prazodepois');

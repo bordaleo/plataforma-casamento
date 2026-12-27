@@ -65,7 +65,8 @@ test('exemplo: o site recusa o que o servidor recusa', () => {
   assert.equal(codigo({ confirmarAte: '2099-01-01' }), 'prazodepois');
   assert.equal(codigo({ publicado: 'sim' }, { ...d, evento: { ...d.evento, publicado: false, data: null } }), 'semdata');
   assert.equal(codigo({ comoPresentear: 'Pix: marina@exemplo.com' }), 'pixnotexto');
-  assert.equal(codigo({ recado: 'Presentes por Pix: 31 98888-7777' }), 'pixnotexto');
+  for (const campo of ['recado', 'local', 'enderecoDoLocal', 'traje']) assert.equal(codigo({ [campo]: 'Presentes por Pix: 31 98888-7777' }), 'pixnotexto', campo);
+  assert.throws(() => agir(d, '/ajustes', { nome: 'Lia, Pix 31988887777' }), { codigo: 'pixnotexto' });
   // O texto antigo do casal continua valendo enquanto ninguém mexe nele.
   const antigo = { ...d, evento: { ...d.evento, comoPresentear: 'Pix: marina@exemplo.com' } };
   assert.equal(codigo({ comoPresentear: 'Pix: marina@exemplo.com', local: 'Sítio' }, antigo), undefined);

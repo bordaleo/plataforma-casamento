@@ -147,8 +147,7 @@ export default function Painel() {
   };
 
   const trazer = async () => {
-    // O valor por mês que o casal já pôs aqui vale mais que o do site.
-    const foi = await levar({ ...doSite, porMes: d.evento.porMes > 0 ? 0 : doSite.porMes }, d.evento.id, eu.nome);
+    const foi = await levar(doSite, d.evento.id, eu.nome);
     setDoSite(contaDoSite());
     await buscar(d.evento.id).catch(() => {});
     setRecado({ texto: foi ? 'Pronto. Os números do site chegaram.' : 'Ainda faltou uma parte. Tentem de novo daqui a pouco.' });

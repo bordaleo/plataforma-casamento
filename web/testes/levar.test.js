@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { agirNoExemplo } from '../src/lib/agir-no-exemplo.js';
+import { painelDeExemplo } from '../src/lib/painel-exemplo.js';
 import { enviosDaConta, levarConta } from '../src/lib/levar.js';
 
 const evento = '0199b1c2-0000-7000-8000-0000000000aa';
@@ -36,7 +38,11 @@ test('conta do site: a resposta que se perdeu não grava duas vezes', async () =
 test('conta do site: o que já chegou não é trocado, e cada item leva o seu lugar', async () => {
   const envios = enviosDaConta(conta, { evento, quem: 'Marina', hoje: '2026-12-27' }), de = (x) => envios.filter((e) => e.caminho === x).map((e) => e.campos);
   assert.deepEqual(de('/orcamento').map((c) => [c.descricao, c.lugar, c.soSeFaltar]), [['Jantar', 1, 'sim'], ['DJ', 2, 'sim'], ['Foto', 3, 'sim']]);
-  assert.equal(de('/aportes')[0].soSeFaltar, 'sim');
+  assert.equal(de('/aportes')[0].soSeFaltar, 'sim'); assert.equal(de('/guardar')[0].soSeFaltar, 'sim');
+});
+test('exemplo: o valor por mês do site só completa, e onde o casal guarda fica', () => {
+  const d = painelDeExemplo(), com = (porMes) => ({ ...d, evento: { ...d.evento, porMes, ondeGuarda: 'Nubank', rende: 'Cdi', porcentoDoCdi: 110 } }), c = { porMes: '500', onde: '', rende: 'NaoInformado', soSeFaltar: 'sim' };
+  for (const [antes, fica] of [[90000, 90000], [0, 50000]]) assert.deepEqual(agirNoExemplo(com(antes), '/guardar', c).evento, com(fica).evento);
 });
 test('conta do site: sem saber o dia do servidor nada é enviado, e nada se perde', async () => {
   const s = servidor();

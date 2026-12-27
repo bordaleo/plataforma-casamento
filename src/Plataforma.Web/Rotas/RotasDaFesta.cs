@@ -132,6 +132,7 @@ public static partial class RotasDaFesta
             var antigo = e.Publicado ? e.Endereco : null;
             // Só muda o campo que veio: uma tela aberta há tempo não desfaz o que a outra pessoa salvou.
             bool Veio(string nome) => campos.ContainsKey(nome);
+            string? Visto(string nome, int maximo, string? antes) { var novo = f.TextoOpcional(nome, maximo); SemChave(f, antes, novo); return novo; }
             // O endereço que a tela sugeriu, e ninguém digitou, não troca o que já está gravado: a outra pessoa pode ter escolhido um nesse meio-tempo.
             var comEndereco = Veio("endereco") && !(campos["sugerido"] == "sim" && e.Endereco is { Length: > 0 });
             if (comEndereco) e.Endereco = Formulario.Limpo(campos, "endereco").ToLowerInvariant();
@@ -141,21 +142,14 @@ public static partial class RotasDaFesta
                 e.Hora = TimeOnly.TryParseExact(hora, "HH:mm", CultureInfo.InvariantCulture, DateTimeStyles.None, out var h) ? h : null;
                 if (hora != "" && e.Hora is null) f.Falhou("hora");
             }
-            if (Veio("local")) e.Local = f.TextoOpcional("local", 120);
-            if (Veio("enderecoDoLocal")) e.EnderecoDoLocal = f.TextoOpcional("enderecoDoLocal", 200);
-            if (Veio("traje")) e.Traje = f.TextoOpcional("traje", 80);
-            if (Veio("recado"))
-            {
-                var antes = e.Recado;
-                SemChave(f, antes, e.Recado = f.TextoOpcional("recado", 1000));
-            }
+            // Tudo isto aparece para os convidados: chave Pix aqui escaparia da senha e do prazo de troca.
+            if (Veio("local")) e.Local = Visto("local", 120, e.Local);
+            if (Veio("enderecoDoLocal")) e.EnderecoDoLocal = Visto("enderecoDoLocal", 200, e.EnderecoDoLocal);
+            if (Veio("traje")) e.Traje = Visto("traje", 80, e.Traje);
+            if (Veio("recado")) e.Recado = Visto("recado", 1000, e.Recado);
+            if (Veio("comoPresentear")) e.ComoPresentear = Visto("comoPresentear", 300, e.ComoPresentear);
             if (Veio("confirmarAte")) e.ConfirmarAte = f.DataOpcional("confirmarAte");
             if (Veio("publicado")) e.Publicado = campos["publicado"] == "sim";
-            if (Veio("comoPresentear"))
-            {
-                var antes = e.ComoPresentear;
-                SemChave(f, antes, e.ComoPresentear = f.TextoOpcional("comoPresentear", 300));
-            }
             if ((comEndereco || e.Publicado) && !EnderecoAceito().IsMatch(e.Endereco ?? "")) return Erro(eventoId, "endereco");
             if (!f.Ok) return Erro(eventoId, f.Erro!);
             if (e.Publicado && e.Data is null) return Erro(eventoId, "semdata");

@@ -6,7 +6,7 @@ export function enviosDaConta(conta, { evento, quem, hoje }) {
   const parte = (n) => evento.slice(0, -2) + n.toString(16).padStart(2, '0');
   return [
     ...(conta.guardado > 0 ? [['/aportes', { id: parte(255), quem, valor: emReais(conta.guardado), data: hoje, nota: 'O que já tínhamos', tipo: 'Inicial', soSeFaltar: 'sim' }]] : []),
-    ...(conta.porMes > 0 ? [['/guardar', { porMes: emReais(conta.porMes), onde: '', rende: 'NaoInformado' }]] : []),
+    ...(conta.porMes > 0 ? [['/guardar', { porMes: emReais(conta.porMes), onde: '', rende: 'NaoInformado', soSeFaltar: 'sim' }]] : []),
     ...conta.itens.map((i, n) => ['/orcamento', { id: parte(n), categoria: 'Festa', descricao: i.nome, previsto: emReais(i.valor), unidades: i.unidades ?? '', minimo: 1, soSeFaltar: 'sim', lugar: n + 1 }]),
   ].map(([caminho, campos]) => ({ chave: campos.id ?? caminho, caminho, campos }));
 }

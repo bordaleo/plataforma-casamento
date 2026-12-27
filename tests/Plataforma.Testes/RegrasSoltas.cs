@@ -14,6 +14,8 @@ public class RegrasSoltas
     [InlineData("Pix 31 3333 4444")] [InlineData("Chave Pix da Lia e do Davi: 3133334444")] [InlineData("3133334444 é o nosso Pix")] [InlineData("zap 31 3222-1100")]
     [InlineData("conta nº 123456")] [InlineData("conta n.º 123456")] [InlineData("https://loja.com/lista e Pix 31988887777")] [InlineData("http://31988887777")]
     [InlineData("31–98888–7777")] [InlineData("31_98888_7777")] [InlineData("conta 123456 no nome da Lia")]
+    [InlineData("CNPJ 11 222 333/0001-81")] [InlineData("11 222 333 0001 81")] [InlineData("conta 12.345-6")] [InlineData("Pix 31 98 888 7777")] [InlineData("31 9 88 88 77 77 é o nosso zap")]
+    [InlineData("Código Pix: 31988887777")] [InlineData("Código 31988887777, que é a chave Pix")] [InlineData("código 52998224725")] [InlineData("Pedido no 12. Pix 31988887777")]
     public void Reconhece_chave_e_conta_no_texto(string texto) => Assert.True(Pix.EstaNoTexto(texto));
 
     [Theory]
@@ -22,6 +24,8 @@ public class RegrasSoltas
     [InlineData("Lista número 000.111.222-33")] [InlineData("A lua de mel é por conta de vocês, 2 pessoas em 2027")] [InlineData("Combinem com a madrinha")]
     [InlineData("A agência 360 Viagens cuida da lua de mel")] [InlineData("Pedido 21 3456-7890 na loja")] [InlineData("https://loja.com/lista/11912345678")]
     [InlineData("Vejam http://loja.com.br/p?id=31988887777 e escolham")] [InlineData("Código 1234567890, dúvida no zap")]
+    [InlineData("www.loja.com.br/lista/31988887777")] [InlineData("Lista em loja.com.br/l/31988887777")] [InlineData("Código da lista de casamento: 11987654321")] [InlineData("Pedido nº 11987654321")]
+    [InlineData("Conta: 2.500 convidados")] [InlineData("Pix até 10/09/2027, às 16:30")]
     [InlineData("Agência 2027 de turismo")] [InlineData("Conta: 2500 convidados")] [InlineData("Por conta 1500 pessoas vieram")] [InlineData("Fone de ouvido, pedido 21 3456-7890")]
     public void Texto_comum_nao_e_confundido_com_chave(string texto) => Assert.False(Pix.EstaNoTexto(texto));
 

@@ -18,20 +18,23 @@ public static partial class Pix
 
     // Celular com DDD e telefone fixo com parênteses valem sozinhos. O fixo solto parece número de pedido: só vale perto de "Pix", "chave", "telefone" ou "zap".
     [GeneratedRegex(@"(?<![0-9])(?:(?:\+?55[ ./-]{0,3}|0)?(?:\(0?[1-9][0-9]\)|[1-9][0-9])[ ./-]{0,3}9[ .-]?[0-9]{4}[ ./-]{0,3}[0-9]{4}|\(0?[1-9][0-9]\)[ ./-]{0,3}[2-5][0-9]{3}[ ./-]{0,3}[0-9]{4})(?![0-9])")] private static partial Regex Telefone();
-    [GeneratedRegex(@"\b(?:pix|chave|tel(?:efone)?|fone(?! de ouvido)|cel(?:ular)?|zap|whats(?:app)?)\b[^0-9]{0,30}(?:\+?55[ ./-]{0,3}|0)?[1-9][0-9][ ./-]{0,3}[2-5][0-9]{3}[ ./-]{0,3}[0-9]{4}(?![0-9])|(?<![0-9])[1-9][0-9][ ./-]{0,3}[2-5][0-9]{3}[ ./-]{0,3}[0-9]{4}(?![0-9])[^0-9.,;!?\n]{0,30}\b(?:pix|chave|tel(?:efone)?|fone(?! de ouvido)|cel(?:ular)?|zap|whats(?:app)?)\b", RegexOptions.IgnoreCase)] private static partial Regex FixoComContexto();
+    [GeneratedRegex(@"\b(?:pix|chave|tel(?:efone)?|fone(?! de ouvido)|cel(?:ular)?|zap|whats(?:app)?)\b[^0-9]{0,30}(?:\+?55[ ./-]{0,3}|0)?[1-9][0-9][ ./-]{0,3}(?:[2-5][0-9]{3}[ ./-]{0,3}[0-9]{4}|9(?:[ ./-]{0,3}[0-9]){8})(?![0-9])|(?<![0-9])[1-9][0-9][ ./-]{0,3}(?:[2-5][0-9]{3}[ ./-]{0,3}[0-9]{4}|9(?:[ ./-]{0,3}[0-9]){8})(?![0-9])[^0-9.,;!?\n]{0,30}\b(?:pix|chave|tel(?:efone)?|fone(?! de ouvido)|cel(?:ular)?|zap|whats(?:app)?)\b", RegexOptions.IgnoreCase)] private static partial Regex FixoComContexto();
     [GeneratedRegex(@"(?<![0-9])[0-9]{3}[ ./-]{0,3}[0-9]{3}[ ./-]{0,3}[0-9]{3}[ ./-]{0,3}[0-9]{2}(?![0-9])")] private static partial Regex CpfNoTexto();
-    [GeneratedRegex(@"(?<![0-9A-Z])[0-9A-Z]{2}\.?[0-9A-Z]{3}\.?[0-9A-Z]{3}/?[0-9A-Z]{4}-?[0-9]{2}(?![0-9])", RegexOptions.IgnoreCase)] private static partial Regex CnpjNoTexto();
+    [GeneratedRegex(@"(?<![0-9A-Z])(?:[0-9A-Z]{2}\.?[0-9A-Z]{3}\.?[0-9A-Z]{3}/?[0-9A-Z]{4}-?[0-9]{2}|[0-9]{2}[ ./-]{0,3}[0-9]{3}[ ./-]{0,3}[0-9]{3}[ ./-]{0,3}[0-9]{4}[ ./-]{0,3}[0-9]{2})(?![0-9])", RegexOptions.IgnoreCase)] private static partial Regex CnpjNoTexto();
     // Agência tem quatro números: "agência 360 Viagens" é outra coisa. Quatro números seguidos de uma palavra também: "conta 2500 convidados". O "nº" chega aqui como "no", por causa do Normalize.
-    [GeneratedRegex(@"[0-9a-z_.+%'-]@[^@\s]+\.[a-z]{2,}|[0-9a-f]{8}-?[0-9a-f]{4}-?[0-9a-f]{4}-?[0-9a-f]{4}-?[0-9a-f]{12}|br\.gov\.bcb\.pix|\bc/c[ :]*[0-9]{3,}|\bag(?:[êe]ncia|\.)?(?:[ :]*n(?:[úu]mero|[.o°]{0,3}))?[ :.]*(?:[0-9]{5,}|[0-9]{4}(?![0-9]| +[a-zà-ÿ]))|\bconta(?: corrente| poupan[çc]a)?(?:[ :]*n(?:[úu]mero|[.o°]{0,3}))?[ :]*(?:[0-9]{5,}|[0-9]{4}(?![0-9]| +[a-zà-ÿ]))", RegexOptions.IgnoreCase)] private static partial Regex OutraChave();
+    [GeneratedRegex(@"[0-9a-z_.+%'-]@[^@\s]+\.[a-z]{2,}|[0-9a-f]{8}-?[0-9a-f]{4}-?[0-9a-f]{4}-?[0-9a-f]{4}-?[0-9a-f]{12}|br\.gov\.bcb\.pix|\bc/c[ :]*[0-9]{3,}|\bag(?:[êe]ncia|\.)?(?:[ :]*n(?:[úu]mero|[.o°]{0,3}))?[ :.]*(?:[0-9]{5,}|[0-9]{1,3}(?:\.[0-9]{3})+-[0-9]|[0-9]{4}(?![0-9]| +[a-zà-ÿ]))|\bconta(?: corrente| poupan[çc]a)?(?:[ :]*n(?:[úu]mero|[.o°]{0,3}))?[ :]*(?:[0-9]{5,}|[0-9]{1,3}(?:\.[0-9]{3})+-[0-9]|[0-9]{4}(?![0-9]| +[a-zà-ÿ]))", RegexOptions.IgnoreCase)] private static partial Regex OutraChave();
     [GeneratedRegex(@"[_\u2010-\u2015\u2212]")] private static partial Regex Tracos();   // o celular troca o hífen por um traço longo
+    // O código da lista ou do pedido, na loja, pode ter o tamanho de um telefone.
+    [GeneratedRegex(@"\b(?:c[óo]digo|pedido|protocolo)\b(?:(?!\b(?:pix|chave|tel|telefone|fone|cel|celular|zap|whats|whatsapp|conta|banco)\b)[^0-9.;!?\n]){0,40}[0-9]+(?![0-9])(?![^0-9.,;!?\n]{0,30}\b(?:tel|telefone|fone|cel|celular|zap|whats|whatsapp|conta|banco)\b|[^0-9.;!?\n]{0,30}\b(?:pix|chave)\b)", RegexOptions.IgnoreCase)] private static partial Regex CodigoDaLoja();
     // O número dentro do endereço de uma página é da página: não é telefone.
-    [GeneratedRegex(@"https?://(?:[a-z0-9-]+\.)+[a-z]{2,}(?:[/?#:][^\s]*)?", RegexOptions.IgnoreCase)] private static partial Regex EnderecoDePagina();
+    [GeneratedRegex(@"https?://(?:[a-z0-9-]+\.)+[a-z]{2,}(?:[/?#:][^\s]*)?|(?<![@a-z0-9.-])(?:[a-z0-9-]+\.)+[a-z]{2,}/[^\s]*", RegexOptions.IgnoreCase)] private static partial Regex EnderecoDePagina();
 
     /// <summary>Se um texto livre traz uma chave Pix, um telefone ou uma conta de banco. A mesma regra, com as mesmas expressões, está em site.js.</summary>
     public static bool EstaNoTexto(string texto)
     {
         texto = Tracos().Replace(EnderecoDePagina().Replace(texto.Normalize(NormalizationForm.FormKC), " "), "-");
-        return OutraChave().IsMatch(texto) || Telefone().IsMatch(texto) || FixoComContexto().IsMatch(texto)
+        var semCodigo = CodigoDaLoja().Replace(texto, " ");
+        return OutraChave().IsMatch(texto) || Telefone().IsMatch(semCodigo) || FixoComContexto().IsMatch(semCodigo)
             || CpfNoTexto().Matches(texto).Any(m => Chave(TipoDeChave.Cpf, m.Value) is not null)
             || CnpjNoTexto().Matches(texto).Any(m => Chave(TipoDeChave.Cnpj, m.Value) is not null);
     }

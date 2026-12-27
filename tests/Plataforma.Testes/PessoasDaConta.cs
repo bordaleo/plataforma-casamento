@@ -149,6 +149,53 @@ public class PessoasDaConta(Site site)
         foreach (var c in new[] { "pix", "traje", "nome" }) Assert.Equal(antes.GetProperty(c).ToString(), depois.GetProperty(c).ToString());
     }
 
+    /// <summary>Todos os pedidos do par passam pela porta e esperam a vez juntos; aí ele é tirado. Nenhum pode valer.</summary>
+    [Fact]
+    public async Task Quem_foi_tirado_nao_termina_nada_no_salao_nos_convites_nem_nos_fornecedores()
+    {
+        var (dona, par, e, id) = await Dois();
+        var dele = await Eu(par);
+        async Task<JsonElement> Tudo() => await Json(dona, "/api" + e);
+        Para(await Mandar(dona, e + "/salao", new() { ["pecas"] = Mesa }));
+        Para(await Mandar(dona, e + "/convites", new() { ["lista"] = "Caio" }));
+        Para(await Mandar(dona, e + "/fornecedores", new() { ["novoItem"] = "Foto", ["tipo"] = "outro", ["nome"] = "Ana", ["preco"] = "", ["porFora"] = "" }));
+        var tudo = await Tudo();
+        var (mesa, convite, ficha) = (S(tudo.GetProperty("salao")[0], "id"), tudo.GetProperty("convites")[0], S(tudo.GetProperty("fornecedores")[0], "id"));
+        var pessoa = S(convite.GetProperty("pessoas")[0], "id");
+        Dictionary<string, Dictionary<string, string>> pedidos = new()
+        {
+            ["/salao"] = new() { ["pecas"] = Mesa }, [$"/salao/{mesa}"] = new() { ["lugares"] = "3" }, [$"/salao/{mesa}/excluir"] = [],
+            ["/lugares"] = new() { [$"l_{pessoa}"] = $"{mesa}:0", ["emPe"] = "sim" },
+            [$"/convites/{S(convite, "id")}"] = new() { ["nome"] = "Golpe" }, [$"/convites/{S(convite, "id")}/excluir"] = [],
+            [$"/fornecedores/{ficha}/escolher"] = [], [$"/fornecedores/{ficha}/respostas"] = new() { ["respostas"] = "[{\"p\":\"a\",\"r\":\"b\"}]" },
+            ["/guardar"] = new() { ["porMes"] = "1", ["rende"] = "NaoInformado" },
+        };
+        var respostas = await site.NoBanco(async db =>
+        {
+            await using var t = await db.Database.BeginTransactionAsync();
+            await db.Database.ExecuteSqlAsync($"select 1 from \"Eventos\" where \"Id\" = {id} for no key update");
+            var indo = pedidos.Select(p => Mandar(par, e + p.Key, p.Value)).ToArray();
+            for (var i = 0; i < 200 && await db.Database.SqlQuery<int>($"select count(*)::int as \"Value\" from pg_stat_activity where datname = current_database() and wait_event_type = 'Lock'").SingleAsync() < indo.Length; i++) await Task.Delay(50);
+            await db.Membros.Where(m => m.EventoId == id && m.UsuarioId == dele).ExecuteDeleteAsync();
+            await t.CommitAsync();
+            return await Task.WhenAll(indo);
+        });
+        Assert.All(pedidos.Keys.Zip(respostas), x => Assert.True(x.Second.StatusCode == HttpStatusCode.NotFound, $"{x.First}: {x.Second.StatusCode}"));
+        var depois = await Tudo();
+        foreach (var parte in new[] { "salao", "convites", "fornecedores", "itens" }) Assert.Equal(tudo.GetProperty(parte).ToString(), depois.GetProperty(parte).ToString());
+        Assert.Equal(0, depois.GetProperty("evento").GetProperty("porMes").GetInt64());
+    }
+    private const string Mesa = "[{\"tipo\":\"Redonda\",\"nome\":\"Mesa 1\",\"lugares\":8,\"x\":0,\"y\":0,\"giro\":0}]";
+
+    [Fact]
+    public async Task As_trocas_de_Pix_contam_em_todos_os_casamentos_da_pessoa()
+    {
+        var (dona, e) = await site.Casal("Dona");
+        var outro = (await dona.Enviar("/eventos", new() { ["nome"] = "Outra festa", ["tipo"] = "Casamento", ["data"] = "2090-05-10", ["meta"] = "" })).Destino!;
+        for (var i = 0; i < 6; i++) Assert.Contains("aviso=salvo", Para(await Mandar(dona, (i % 2 == 0 ? e : outro) + "/pix", Chave($"lia{i}@exemplo.test"))));
+        foreach (var x in new[] { e, outro }) Assert.Contains("erro=muitastrocas", Para(await Mandar(dona, x + "/pix", Chave("lia6@exemplo.test"))));
+    }
+
     [Fact]
     public async Task Com_dois_que_chegaram_juntos_cada_um_tira_quem_veio_depois_e_nunca_o_outro()
     {
