@@ -1,48 +1,44 @@
 import { reais } from '../../lib/contas.js';
 import { agora } from '../../lib/agora.js';
-import { diaLongo, mesDe, oQueCabe } from '../../lib/frases.js';
-import { Disco, Pt } from '../Marca.jsx';
+import { caminhoAte, contagemDoDia } from '../../lib/caminho.js';
+import { contagem, doisNomes } from '../../lib/festa.js';
+import { quemProcurar } from '../../lib/fornecedores.js';
+import { diaDaSemana, oQueCabe } from '../../lib/frases.js';
+import { Pt } from '../Marca.jsx';
+import { Folhinha, Icone, Trilha } from './pecas.jsx';
 
 /** O que rende por mês, sem escrever "R$ 0" quando são centavos. */
 export const rendimento = (c) => (c < 100 ? 'menos de R$ 1' : `uns ${porAlto(c)}`);
 export const porAlto = (c) => reais(c >= 100000 ? Math.floor(c / 1000) * 1000 : Math.floor(c / 100) * 100);
+const maiuscula = (t) => t[0].toUpperCase() + t.slice(1);
 
-/** O que dá para pagar no dia, sem prometer o que não foi contado: parcela sem dinheiro e item sem preço aparecem aqui. */
-function NoDia({ d, s, abrir, ir }) {
-  const falta = reais(Math.ceil(s.faltaNoDia / 10000) * 10000);
-  if (s.furo) return <button className="elo" onClick={() => ir('pagar')}>mas em {mesDe(d.hoje, s.furo.mes)} faltam {reais(-s.furo.saldo)}</button>;
-  if (!s.orcado) return 'se continuarem assim';
-  if (s.faltaNoDia) return <button className="elo" onClick={() => abrir({ tipo: 'plano' })}>faltariam {falta} para {s.semPreco ? 'o que já tem preço' : 'a festa'}</button>;
-  if (s.semPreco) return <button className="elo" onClick={() => ir('festa')}>dá para o que já tem preço. Falta o valor de {s.semPreco === 1 ? '1 item' : `${s.semPreco} itens`}</button>;
-  return 'dá para a festa inteira';
-}
-const quantoFalta = (s) => (s.mesesDeCaixa ? (s.mesesDeCaixa === 1 ? 'Falta 1 mês' : `Faltam ${s.mesesDeCaixa} meses`) : s.dias === 1 ? 'É amanhã' : `Faltam ${s.dias} dias`);
-
-/** O dinheiro, três linhas e uma coisa para fazer. O resto mora nas outras telas. */
-export default function Inicio({ d, s, abrir, ir, pagar }) {
-  const e = d.evento, a = agora(d, s), cabe = oQueCabe(s.festa), foto = e.foto;
-  const fazer = () => (a.faz.pagar ? pagar(a.faz.pagar, true) : a.faz.ir ? ir(a.faz.ir) : abrir(a.faz.abrir));
+/** O casal, quanto falta para o dia e uma coisa para fazer. Embaixo, uma porta para cada parte do sistema. */
+export default function Inicio({ d, s, abrir, ir, pagar, fazer }) {
+  const e = d.evento, a = agora(d, s), conta = contagemDoDia(d.hoje, e.data, s.mesesDeCaixa), nomes = doisNomes(e.nome), caminho = caminhoAte(d, s), gente = contagem(d.convites);
+  const seguir = (f) => (f.pagar ? pagar(f.pagar, true) : f.ir ? ir(f.ir) : abrir(f.abrir));
+  const cabe = oQueCabe(s.festa), procurar = quemProcurar(d, s.mesesDeCaixa), avaliando = d.fornecedores.filter((f) => f.situacao !== 'Descartado').length;
+  const portas = [
+    { id: 'dinheiro', nome: 'Dinheiro', titulo: `${reais(s.guardado)} guardados`, texto: e.meta ? <Trilha parte={Math.max(0, Math.min(1, s.guardado / e.meta))} /> : null, fim: e.meta ? (s.falta ? `A meta é ${reais(e.meta)}` : 'A meta inteira') : 'Vejam aonde esse dinheiro chega', faz: 'Guardar dinheiro', vai: () => abrir({ tipo: 'aporte' }) },
+    { id: 'festa', nome: 'Festa', foto: 'mesa-longa', titulo: cabe ? `Já dá para ${cabe}` : d.itens.length ? 'O primeiro item está chegando' : 'O que não pode faltar?', faz: 'Ver a festa', vai: () => ir('festa') },
+    { id: 'fornecedores', nome: 'Fornecedores', foto: 'fotografa', titulo: avaliando ? `${avaliando} ${avaliando === 1 ? 'opção' : 'opções'} na mesa` : 'Comparem antes de fechar', fim: procurar[0] && `Falta escolher: ${procurar.slice(0, 2).map((x) => x.item.nome).join(', ')}`, faz: 'Ver e preparar reuniões', vai: () => ir('fornecedores') },
+    { id: 'convidados', nome: 'Convidados', foto: 'amigos-mesa', titulo: gente.vao ? `${gente.vao} ${gente.vao === 1 ? 'pessoa vai' : 'pessoas vão'}` : gente.total ? `${gente.total} ${gente.total === 1 ? 'pessoa' : 'pessoas'} na lista` : 'Quem não pode faltar?', fim: gente.faltam > 0 && `${gente.faltam} ainda não ${gente.faltam === 1 ? 'respondeu' : 'responderam'}`, faz: gente.total ? 'Ver a lista' : 'Começar a lista', vai: () => ir('convidados') },
+  ];
   return (
     <>
-      <div className="inicio">
-        <div className="aliancas" data-foto={foto ? '' : undefined}>
-          <Disco parte={e.meta ? s.guardado / e.meta : 1}><p>Vocês já juntaram</p><strong>{reais(s.guardado)}</strong><p>{e.meta ? s.falta ? `de ${reais(e.meta)}` : 'a meta inteira' : ''}</p></Disco>
-          {foto && <img src={foto} alt="" />}
+      <section className="grande-dia no-vinho" data-foto={e.foto ? '' : undefined} data-curto={conta && !conta.antes ? '' : undefined}>
+        <div className="grande-dia-foto">{e.foto ? <img src={e.foto} alt="" /> : null}
+          <label className="escolher"><Icone nome="foto" />{e.foto ? 'Trocar a foto' : 'Pôr a foto de vocês'}<input type="file" accept="image/jpeg,image/png,image/webp" onChange={(x) => { const foto = x.target.files[0]; x.target.value = ''; if (foto) fazer('/foto', { foto }); }} /></label></div>
+        <div className="grande-dia-texto">
+          <p className="grande-dia-nomes">{nomes.length === 2 ? <>{nomes[0]} <i>e</i> {nomes[1]}</> : nomes[0]}</p>
+          <h1>{conta ? <>{conta.antes && <small>{conta.antes} </small>}<strong>{conta.grande}</strong>{conta.antes && <small> para o grande dia</small>}</> : <strong>Quando vai ser?</strong>}</h1>
+          {e.data && <p>{maiuscula(diaDaSemana(e.data))}{e.local && `, em ${e.local}`}.{conta.sabados > 1 && ` São ${conta.sabados} sábados até lá.`}</p>}
+          <div className="botoes">{!e.data && <button className="botao ouro" onClick={() => abrir({ tipo: 'ajustes' })}>Escolher a data</button>}{e.data && <button className="quieto" onClick={() => abrir({ tipo: 'ajustes' })}>Mudar data ou nomes</button>}<a className="quieto" href={d.exemplo ? '/casamento' : `/casamento?como=${e.id}`} target="_blank" rel="noreferrer">Ver o nosso convite</a></div>
         </div>
-        <div className="inicio-lado">
-          <h1>{s.meses == null ? 'Sem data ainda' : s.meses ? quantoFalta(s) : e.data === d.hoje ? 'É hoje' : 'O dia já passou'}<Pt /></h1>
-          {e.data && <p className="miudo">{diaLongo(e.data)}</p>}
-          <dl className="tres">
-            <div><dt>Neste mês</dt><dd>{reais(s.doMes)}{e.porMes > 0 && <small>{s.doMes >= e.porMes ? `cumpriram os ${reais(e.porMes)}` : `de ${reais(e.porMes)} combinados`}</small>}</dd></div>
-            <div><dt>Rendendo</dt><dd>{s.rendePorMes == null ? <button className="elo" onClick={() => abrir({ tipo: 'plano' })}>{e.rende === 'NaoInformado' ? 'Contar onde está' : 'Sem a taxa de hoje'}</button> : s.rendePorMes ? <>{s.rendePorMes < 100 ? 'Centavos' : porAlto(s.rendePorMes)}<small>por mês, estimativa já sem imposto</small></> : e.rende !== 'NaoRende' ? <>Ainda nada<small>começa quando houver dinheiro na conta</small></> : <>Nada<small><button className="elo" onClick={() => abrir({ tipo: 'plano' })}>o dinheiro está parado</button></small></>}</dd></div>
-            {s.meses > 0 && (s.noDia > s.guardado || s.furo) && <div><dt>No dia da festa</dt><dd>{porAlto(s.noDia)}<small><NoDia d={d} s={s} abrir={abrir} ir={ir} /></small></dd></div>}
-          </dl>
-          <div className="botoes"><button className="botao" onClick={() => abrir({ tipo: 'aporte' })}>Guardar dinheiro</button><button className="quieto" onClick={() => abrir({ tipo: 'saldo' })}>Conferir o saldo</button></div>
-        </div>
-      </div>
-      {a ? <section className="agora no-vinho"><div><h2>{a.titulo}{!/[?]$/.test(a.titulo) && <Pt />}</h2><p>{a.texto}</p></div><button className="botao ouro" onClick={fazer}>{a.botao}</button></section>
-        : <section className="agora no-vinho"><div><h2>Tudo em dia<Pt /></h2><p>Nada para resolver hoje. Vão namorar.</p></div></section>}
-      {cabe && <p className="ja-paga">O que juntaram já cobre {cabe}. <button className="elo" onClick={() => ir('festa')}>Ver a festa</button></p>}
+      </section>
+      <section className="agora no-ouro">{a ? <><div><h2>{a.titulo}{!/[?]$/.test(a.titulo) && <Pt />}</h2><p>{a.texto}</p></div><button className="botao" onClick={() => seguir(a.faz)}>{a.botao}</button></> : <div><h2>Tudo em dia<Pt /></h2><p>Nada para resolver hoje. Vão namorar.</p></div>}</section>
+      <ul className="portas">{portas.map((p) => <li key={p.id} data-porta={p.id} className="no-vinho">{p.foto && <img src={`/fotos/${p.foto}-1280.webp`} alt="" loading="lazy" />}
+        <a href={`#${p.id}`}><span>{p.nome}</span><h2>{p.titulo}</h2></a>{p.texto}{p.fim && <p>{p.fim}</p>}<button className="botao" onClick={p.vai}>{p.faz}</button></li>)}</ul>
+      {caminho.length > 1 && <section className="caminho"><h2>O caminho até lá<Pt /></h2><ol>{caminho.map((c, n) => <li key={n} data-festa={c.festa ? '' : undefined}><button onClick={() => seguir(c.faz)}><Folhinha data={c.dia} /><strong>{c.titulo}</strong>{c.texto && <span>{c.texto}</span>}</button></li>)}</ol></section>}
     </>
   );
 }

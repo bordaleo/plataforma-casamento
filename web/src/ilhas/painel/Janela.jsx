@@ -9,7 +9,7 @@ export function Janela({ titulo, larga, fechar, children }) {
     ref.current.querySelector('[data-foco]')?.focus();
     return () => antes?.focus?.();
   }, []);
-  const mexeu = () => !larga && !!ref.current.querySelector('form[data-mexeu]');
+  const mexeu = () => !!ref.current.querySelector('form[data-mexeu]');
   const pode = () => (liberada.current = !mexeu() || confirm('Fechar sem salvar o que vocês escreveram?'));
   const tentar = () => pode() && ref.current.close();
   // O navegador só deixa impedir o segundo Esc seguido se a tecla for tratada antes; no gesto de voltar do celular, a janela reabre.

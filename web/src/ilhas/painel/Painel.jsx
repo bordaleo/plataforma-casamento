@@ -8,6 +8,7 @@ import { Logo, Pt } from '../Marca.jsx';
 import Convidados from './Convidados.jsx';
 import { Guardado, Pagar } from './Dinheiro.jsx';
 import { Fechar, Festa } from './Festa.jsx';
+import Fornecedores from './Fornecedores.jsx';
 import Inicio from './Inicio.jsx';
 import { Formulario } from './Janela.jsx';
 import Janelas from './Janelas.jsx';
@@ -19,7 +20,7 @@ import Presentes from './Presentes.jsx';
 const menu = [
   { nome: 'Início', icone: <path d="M3 9.5 10 4l7 5.5V17H3z" />, telas: [['inicio', 'Início', Inicio]] },
   { nome: 'Dinheiro', icone: <><circle cx="10" cy="10" r="7" /><path d="M10 6v8M12.2 7.600c-.5-.7-1.300-1-2.200-1-1.300 0-2.200.6-2.200 1.600 0 2.300 4.500 1.200 4.500 3.500 0 1-1 1.700-2.300 1.700-1 0-1.900-.4-2.400-1.100" /></>, telas: [['dinheiro', 'Guardado', Guardado], ['pagar', 'A pagar', Pagar]] },
-  { nome: 'Festa', icone: <path d="M9 5h8M9 10h8M9 15h8M3.500 5h.1M3.500 10h.1M3.500 15h.1" />, telas: [['festa', 'A lista', Festa], ['fechar', 'Podemos fechar?', Fechar]] },
+  { nome: 'Festa', icone: <path d="M9 5h8M9 10h8M9 15h8M3.500 5h.1M3.500 10h.1M3.500 15h.1" />, telas: [['festa', 'A lista', Festa], ['fornecedores', 'Fornecedores', Fornecedores], ['fechar', 'Podemos fechar?', Fechar]] },
   { nome: 'Convidados', icone: <path d="M7.5 9.5a2.8 2.8 0 1 0 0-5.6 2.8 2.8 0 0 0 0 5.6M2.5 16.5c.4-3 2.3-4.5 5-4.5s4.6 1.5 5 4.5M13 4.3a2.6 2.6 0 0 1 0 5M14.800 12.400c1.600.6 2.500 2 2.700 4.100" />, telas: [['convidados', 'Lista', Convidados], ['mesas', 'Mesas', Mesas], ['presentes', 'Presentes', Presentes]] },
   { nome: 'Convite', icone: <path d="M3 5h14v10H3zM3 6l7 5 7-5" />, telas: [['site', 'Convite', NossoSite]] },
 ];
@@ -106,9 +107,9 @@ export default function Painel() {
   if (!d) return eu && !eu.eventos.length ? <Primeiro nome={eu.nome} pronto={async (r) => { await carregar(); setRecado({ texto: r }); }} /> : <p className="abrindo">Abrindo a conta de vocês</p>;
 
   const s = situacao(d), { Tela, grupo } = telas[tela];
-  /** `opcoes`: true mantém a janela aberta; { recado, desfazer } troca o aviso, e recado vazio não avisa nada. */
+  /** `opcoes`: true ou { manter } deixa a janela aberta; { recado, desfazer } troca o aviso, e recado vazio não avisa nada. */
   const agir = async (caminho, campos, opcoes = {}) => {
-    const daqui = janela, manter = opcoes === true;
+    const daqui = janela, manter = opcoes === true || !!opcoes.manter;
     if (d.evento.id === evento.current) vez.current++;   // uma busca que já estava no ar traria a conta de antes desta mudança
     if (exemplo) setD(atual.current = agirNoExemplo(atual.current, caminho, campos));
     else try { await enviar(`/e/${d.evento.id}${caminho}`, campos); }
@@ -134,13 +135,13 @@ export default function Painel() {
         <div className="topo-fim">{eu?.eventos.length > 1 && <select aria-label="Casamento aberto" value={d.evento.id} onChange={(e) => carregar(e.target.value)}>{eu.eventos.map((e) => <option key={e.id} value={e.id}>{e.nome}</option>)}</select>}
           <button className="quieto" onClick={() => setJanela({ tipo: 'ajustes' })}>Ajustes</button></div>
       </header>
-      <main className="conteudo">
-        {exemplo && <p className="faixa">Um casal inventado. Podem mexer em tudo: nada é gravado. <a className="elo" href="/criar-conta">Criar a nossa conta</a></p>}
+      <main className="conteudo" data-tela={tela}>
+        {exemplo && <p className="faixa do-exemplo">Um casal inventado. Podem mexer em tudo: nada é gravado. <a className="elo" href="/criar-conta">Criar a nossa conta</a></p>}
         {grupo.telas.length > 1 && <nav className="abas" aria-label={grupo.nome}>{grupo.telas.map(([id, nome]) => <a key={id} href={`#${id}`} aria-current={tela === id ? 'page' : undefined}>{nome}</a>)}</nav>}
-        <Amparo key={`${d.evento.id} ${tela}`}><Tela d={d} s={s} abrir={setJanela} ir={(t) => { location.hash = t; }} agir={agir} fazer={(caminho, campos, opcoes) => agir(caminho, campos, opcoes).then(() => true, (x) => { setRecado({ texto: x.message }); return false; })} subir={(id) => semJanela(agir(`/orcamento/${id}/mover`, { para: 'cima' }))} pagar={(id, sim) => semJanela(agir(`/parcelas/${id}`, { pago: sim ? 'sim' : 'nao', voltar: '/painel' }))} /></Amparo>
+        <Amparo key={`${d.evento.id} ${tela}`}><Tela d={d} s={s} abrir={setJanela} ir={(t) => { location.hash = t; }} agir={agir} fazer={(caminho, campos, opcoes) => agir(caminho, campos, opcoes).then(() => true, (x) => { setRecado({ texto: x.message }); return false; })} subir={(id) => { const n = d.itens.findIndex((i) => i.id === id); semJanela(agir(`/orcamento/${id}/mover`, { para: 'cima' }, { recado: `“${d.itens[n].nome}” agora é o ${n}º.` })); }} pagar={(id, sim) => semJanela(agir(`/parcelas/${id}`, { pago: sim ? 'sim' : 'nao', voltar: '/painel' }))} /></Amparo>
       </main>
       <p className="recado" role="status" data-visivel={recado ? '' : undefined}>{recado?.texto}{recado?.desfazer && <> <button type="button" className="elo" onClick={recado.desfazer}>Desfazer</button></>}</p>
-      <Janelas qual={janela} d={d} s={s} eu={eu?.nome} ir={(t) => { setJanela(null); location.hash = t; }} fechar={() => setJanela(null)} agir={agir} sair={sair} />
+      <Janelas qual={janela} abrir={setJanela} d={d} s={s} eu={eu?.nome} ir={(t) => { setJanela(null); location.hash = t; }} fechar={() => setJanela(null)} agir={agir} sair={sair} avisar={(texto) => setRecado({ texto })} />
     </div>
   );
 }

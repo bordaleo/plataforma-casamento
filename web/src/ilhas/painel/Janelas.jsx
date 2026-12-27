@@ -2,6 +2,8 @@ import { useState } from 'react';
 import { lerReais, reais, taxaDoMes } from '../../lib/contas.js';
 import { contagem, ehComida, paraWhatsApp } from '../../lib/festa.js';
 import { dia, emReais, foraDoContrato } from '../../lib/frases.js';
+import { proposta } from './Festa.jsx';
+import { Escolher, FichaDoFornecedor, itemDe, Opcoes, Reuniao } from './Fornecedores.jsx';
 import { rendimento } from './Inicio.jsx';
 import { linkDoConvite, NovosConvites, recadoDoConvite } from './Convidados.jsx';
 import { Apagar, Formulario, Janela } from './Janela.jsx';
@@ -12,23 +14,23 @@ const Dinheiro = ({ nome, titulo, valor, ...r }) => <label>{titulo}<span classNa
 const fechado = (item) => item?.contratado != null;
 const Quantas = ({ valor }) => <label>Para quantas pessoas é o contrato?<input name="pessoas" type="number" inputMode="numeric" min="1" max="5000" defaultValue={valor || ''} required /><small>É o número que está no papel, e não o da lista.</small></label>;
 
-function Item({ d, s, item, agir, ir, jantar }) {
+function Item({ d, s, item, nome, agir, ir, jantar }) {
   const fora = item && s.foraDoContrato.find((i) => i.id === item.id);
   const [tipo, setTipo] = useState(jantar || item?.porPessoa != null ? 'lista' : item?.unidades ? 'poucos' : 'fechado');
   const aosPoucos = tipo === 'poucos', pelaLista = tipo === 'lista', pessoas = contagem(d.convites);
   const quantas = fechado(item) && item.porPessoa > 0 ? item.contratadas : null, hojeNaLista = pessoas.total - pessoas.nao;
   const travado = item?.parcelas.some((p) => p.pagoEm), assinado = fechado(item);
-  const base = item ? `/orcamento/${item.id}` : '/orcamento';
+  const base = item ? `/orcamento/${item.id}` : '/orcamento', propostas = item ? d.fornecedores.filter((f) => f.itemId === item.id).length : 0, lugar = d.itens.indexOf(item) + 1;
   const [ano, mes, dd] = d.hoje.split('-').map(Number), ultimo = new Date(Date.UTC(ano, mes + 1, 0)).getUTCDate();
   const mesQueVem = new Date(Date.UTC(ano, mes, Math.min(dd, ultimo))).toISOString().slice(0, 10);
   return (
     <>
       <Formulario botao={item ? 'Salvar' : 'Pôr na festa'} enviar={(c) => agir(base, { ...c, ...(!aosPoucos && { unidades: '', nomes: item?.porPessoa == null ? item?.nomes.join('\n') ?? '' : '' }) })}>
-        <label>O que é<input name="descricao" maxLength="120" defaultValue={item?.nome ?? (jantar ? 'Jantar' : undefined)} placeholder="Jantar, fotógrafa, vestido" required /></label>
+        <label>O que é<input name="descricao" maxLength="120" defaultValue={item?.nome ?? nome ?? (jantar ? 'Jantar' : undefined)} placeholder="Jantar, fotógrafa, vestido" required /></label>
         {assinado ? <><p className="aviso">O contrato é de {reais(item.contratado)}. É esse valor que vale na conta, e ele não muda sozinho com a lista.{fora && ` ${foraDoContrato(fora)}`}</p>
-          <input type="hidden" name="previsto" value={emReais(item.previsto)} />{pelaLista && (item.porPessoa ? <input type="hidden" name="porPessoa" value={emReais(item.porPessoa)} /> : <Dinheiro nome="porPessoa" titulo="Quanto por pessoa" required />)}</> : <>
+          <input type="hidden" name="previsto" value={emReais(item.previsto)} />{pelaLista && (item.porPessoa ? <><input type="hidden" name="porPessoa" value={emReais(item.porPessoa)} /><input type="hidden" name="fixo" value={emReais(item.fixo ?? 0)} /></> : <Dinheiro nome="porPessoa" titulo="Quanto por pessoa" required />)}</> : <>
         <label>Como é o preço<select value={tipo} onChange={(e) => setTipo(e.target.value)}><option value="fechado">Um valor só</option><option value="lista">Por convidado da lista</option><option value="poucos">Por lugares ou horas</option></select></label>
-        {pelaLista ? <><Dinheiro nome="porPessoa" titulo="Quanto por pessoa" valor={item?.porPessoa ?? (item?.unidades ? Math.round(item.previsto / item.unidades) : null)} placeholder="160" required /><p className="miudo">Hoje a lista tem {pessoas.total - pessoas.nao} {pessoas.total - pessoas.nao === 1 ? 'pessoa' : 'pessoas'} que podem ir. O total acompanha a lista e as respostas.</p></>
+        {pelaLista ? <><Dinheiro nome="porPessoa" titulo="Quanto por pessoa" valor={item?.porPessoa ?? (item?.unidades ? Math.round(item.previsto / item.unidades) : null)} placeholder="160" required /><Dinheiro nome="fixo" titulo="Mais alguma taxa fixa" valor={item?.fixo} placeholder="0" /><p className="miudo">Hoje a lista tem {pessoas.total - pessoas.nao} {pessoas.total - pessoas.nao === 1 ? 'pessoa' : 'pessoas'} que podem ir. O total acompanha a lista e as respostas.</p></>
           : <Dinheiro key="previsto" nome="previsto" titulo="Quanto deve custar" valor={item?.previsto} placeholder="Um chute serve" />}</>}
         <input type="hidden" name="categoria" value={item?.categoria ?? 'Festa'} /><input type="hidden" name="minimo" value={item?.minimo ?? 1} />
         {aosPoucos && <><label>Quantos lugares ou horas<input name="unidades" type="number" min="1" max="5000" defaultValue={item?.unidades ?? ''} required /></label>
@@ -36,6 +38,7 @@ function Item({ d, s, item, agir, ir, jantar }) {
         <label>Fornecedor<input name="fornecedor" maxLength="120" defaultValue={item?.fornecedor ?? ''} /></label>
         <label>Contato<input name="contato" maxLength="120" defaultValue={item?.contato ?? ''} /></label>
       </Formulario>
+      {item && d.itens.length > 1 && <section className="contrato-do-item"><h3>{lugar}º na ordem de vocês</h3><Formulario key={lugar} botao="Mudar de lugar" enviar={(x) => agir(`${base}/mover`, x, { manter: true, recado: `“${item.nome}” mudou de lugar.` })}><label>Novo lugar na festa<input name="para" type="number" min="1" max={d.itens.length} defaultValue={lugar} required /></label></Formulario></section>}
       {item && <section className="contrato-do-item">
         <h3>{item.contratado != null ? `Contrato de ${reais(item.contratado)}` : 'Já assinaram?'}</h3>
         {item.contratado != null && <ul className="contas">{item.parcelas.map((p) => <li key={p.id}><div><strong>{dia(p.vencimento)}</strong><span>{p.pagoEm ? `Paga em ${dia(p.pagoEm)}` : 'Em aberto'}</span></div><b>{reais(p.valor)}</b></li>)}</ul>}
@@ -47,7 +50,7 @@ function Item({ d, s, item, agir, ir, jantar }) {
             <label>Parcelas<input name="parcelas" type="number" min="1" max="60" defaultValue="1" required /></label>
             <label>Primeiro pagamento<input name="primeira" type="date" defaultValue={mesQueVem} required /></label>
           </Formulario></details>}
-        {!travado && <Apagar pergunta="O item e as parcelas em aberto somem. Não dá para desfazer." agir={() => agir(`${base}/excluir`)}>Tirar da festa</Apagar>}
+        {!travado && <Apagar pergunta={`O item e as parcelas em aberto somem${propostas ? `, com ${propostas === 1 ? 'o fornecedor anotado nele e as respostas' : `os ${propostas} fornecedores anotados nele e as respostas`}` : ''}. Não dá para desfazer.`} agir={() => agir(`${base}/excluir`)}>Tirar da festa</Apagar>}
       </section>}
     </>
   );
@@ -133,7 +136,7 @@ function Saldo({ d, s, agir }) {
       <Dinheiro nome="saldo" titulo="Quanto aparece no banco agora?" data-foco="" required onChange={(e) => { setTexto(e.target.value); setMarcadas(null); }} />
       {mudou > 0 && <fieldset className="escolhas" key={plausivel ? 'rendeu' : 'mais'}><legend>São {reais(mudou)} a mais. De onde vieram?</legend><label className="marcar"><input type="radio" name="foi" value="Rendimento" defaultChecked={plausivel} required /> Rendeu</label><label className="marcar"><input type="radio" name="foi" value="Guardado" /> Guardamos e não anotamos</label></fieldset>}
       {mudou < 0 && <>{cabem.length > 0 && <fieldset className="escolhas"><legend>São {reais(-mudou)} a menos. Pagaram alguma destas?</legend>{(todas ? cabem : cabem.slice(0, 6)).map((p) => <label className="marcar" key={p.id}><input type="checkbox" checked={pagas.includes(p)} onChange={(e) => { const m = new Set(pagas.map((x) => x.id)); if (e.target.checked) m.add(p.id); else m.delete(p.id); setMarcadas(m); }} /> {p.item}, {reais(p.valor)}, {dia(p.vencimento)}</label>)}{cabem.length > 6 && !todas && <button type="button" className="elo" onClick={() => setTodas(true)}>Ver as outras {cabem.length - 6}</button>}</fieldset>}
-        <p role="status">{resta > 0 ? 'As parcelas marcadas somam mais do que a diferença.' : resta < 0 ? `${pagas.length ? 'O resto' : 'A diferença'}, ${reais(-resta)}, fica anotado como dinheiro que saiu da conta.` : 'A conta fecha certinho.'}</p><input type="hidden" name="foi" value={resta > 0 ? 'Rendimento' : 'Retirada'} /></>}
+        <p role="status">{resta > 0 ? 'As parcelas marcadas somam mais do que a diferença.' : resta < 0 ? `${pagas.length ? 'O resto' : 'A diferença'}, de ${reais(-resta)}, vai para a conta como dinheiro que saiu.` : 'A conta fecha certinho.'}</p><input type="hidden" name="foi" value={resta > 0 ? 'Rendimento' : 'Retirada'} /></>}
     </Formulario></>;
 }
 
@@ -151,7 +154,7 @@ function Plano({ d, s, agir }) {
   </Formulario>;
 }
 
-export default function Janelas({ qual, d, s, eu, ir, fechar, agir, sair }) {
+export default function Janelas({ qual, abrir, d, s, eu, ir, fechar, agir, sair, avisar }) {
   if (!qual) return null;
   const item = qual.id && d.itens.find((i) => i.id === qual.id), aporte = qual.id && d.aportes.find((a) => a.id === qual.id);
   // Conferir o saldo de uma conta vazia é contar o que já tinham, e não rendimento.
@@ -168,10 +171,15 @@ export default function Janelas({ qual, d, s, eu, ir, fechar, agir, sair }) {
     <label className="marcar"><input type="checkbox" name="nomes" value="sim" defaultChecked={d.evento.mostrarNomes} /> Mostrar aos convidados quem já sentou</label><p className="miudo">Aparece só o primeiro nome, e só de quem confirmou.</p></Formulario></Janela>;
   if (qual.tipo === 'saldo') return <Janela titulo="Conferir o saldo" fechar={fechar}><Saldo d={d} s={s} agir={agir} /></Janela>;
   if (qual.tipo === 'plano') return <Janela titulo="O combinado de vocês" fechar={fechar}><Plano d={d} s={s} agir={agir} /></Janela>;
-  if (qual.tipo === 'ver-aporte' && aporte) return <Janela titulo={reais(aporte.valor)} fechar={fechar}><p>{{ Rendimento: 'Rendeu', Retirada: 'Saiu da conta', Inicial: 'Vocês já tinham' }[aporte.tipo] ?? `${aporte.quem} ${/ e |^Os dois$/.test(aporte.quem) ? 'guardaram' : 'guardou'}`} em {dia(aporte.data)}.{aporte.nota && ` ${aporte.nota}.`}</p><Apagar pergunta="O valor sai da conta. Não dá para desfazer." agir={() => agir(`/aportes/${aporte.id}/excluir`)}>Apagar este valor</Apagar></Janela>;
-  if (qual.tipo === 'item') return <Janela key={qual.id} titulo={item?.nome ?? 'Pôr na festa'} fechar={fechar}><Item d={d} s={s} item={item} agir={agir} ir={ir} /></Janela>;
+  if (qual.tipo === 'ver-aporte' && aporte) return <Janela titulo={reais(aporte.valor)} fechar={fechar}><p>{{ Rendimento: 'Rendeu', Retirada: 'Saiu da conta', Inicial: 'Vocês já tinham' }[aporte.tipo] ?? `${aporte.quem} ${/ e |^Os dois$/.test(aporte.quem) ? 'guardaram' : 'guardou'}`} em {dia(aporte.data)}.{aporte.nota && ` ${aporte.nota}.`}</p>{aporte.presente ? <p>Veio da lista de presentes. Para corrigir, vão em Presentes.</p> : aporte.tipo !== 'Retirada' && <Formulario botao="Corrigir" enviar={(c) => agir('/aportes', { ...c, id: aporte.id, tipo: aporte.tipo ?? 'Guardado' }, { recado: 'Corrigido.' })}><Dinheiro nome="valor" titulo="Quanto" valor={aporte.valor} required /><label>Quem guardou<input name="quem" maxLength="80" defaultValue={aporte.quem} required /></label><label>Quando<input name="data" type="date" max={d.hoje} defaultValue={aporte.data} required /></label><label>De onde veio<input name="nota" maxLength="200" defaultValue={aporte.nota ?? ''} placeholder="Opcional" /></label></Formulario>}<Apagar pergunta="O valor sai da conta. Não dá para desfazer." agir={() => agir(`/aportes/${aporte.id}/excluir`)}>Apagar este valor</Apagar></Janela>;
+  if (qual.tipo === 'item') return <Janela key={qual.id} titulo={item?.nome ?? 'Pôr na festa'} fechar={fechar}><Item d={d} s={s} item={item} nome={qual.nome} agir={agir} ir={ir} /></Janela>;
   if (qual.tipo === 'jantar') return <Janela titulo="O jantar pela lista" fechar={fechar}><Jantar d={d} s={s} agir={agir} ir={ir} /></Janela>;
   if (qual.tipo === 'convites') return <Janela titulo="Quem mais vem?" fechar={fechar}><NovosConvites agir={agir} /></Janela>;
+  if (qual.tipo === 'opcoes' && item) return <Janela key={`opcoes ${qual.id}`} titulo={item.nome} larga={!!qual.comparar} fechar={fechar}><Opcoes d={d} item={item} comparar={qual.comparar} abrir={abrir} /></Janela>;
+  const f = ['fornecedor', 'reuniao', 'escolher'].includes(qual.tipo) && d.fornecedores.find((x) => x.id === qual.id);
+  if (qual.tipo === 'fornecedor') return <Janela key={`ficha ${qual.id}`} titulo={f ? f.nome : 'Um fornecedor'} fechar={fechar}><FichaDoFornecedor d={d} f={f || undefined} itemId={qual.item} agir={agir} abrir={abrir} /></Janela>;
+  if (qual.tipo === 'reuniao' && f) return <Janela key={`reuniao ${qual.id}`} titulo={`Reunião com ${f.nome}`} larga fechar={fechar}><Reuniao d={d} f={f} agir={agir} abrir={abrir} avisar={avisar} /></Janela>;
+  if (qual.tipo === 'escolher' && f) return <Janela key={`escolher ${qual.id}`} titulo={`${f.nome} para “${itemDe(d, f).nome}”`} fechar={fechar}><Escolher d={d} f={f} agir={agir} testar={(v) => { proposta.valor = v; ir('fechar'); }} /></Janela>;
   const convite = qual.tipo === 'convite' && d.convites.find((c) => c.id === qual.id), presente = qual.tipo === 'presente' && d.presentes.find((p) => p.id === qual.id);
   if (convite) return <Janela titulo={convite.nome} fechar={fechar}><Convite d={d} c={convite} agir={agir} /></Janela>;
   if (qual.tipo === 'presente') return <Janela titulo={presente ? presente.nome : 'Um presente'} fechar={fechar}><Presente d={d} p={presente || undefined} ideia={qual.ideia} agir={agir} /></Janela>;
