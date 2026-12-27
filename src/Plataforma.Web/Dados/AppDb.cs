@@ -141,7 +141,7 @@ public class AppDb(DbContextOptions<AppDb> opcoes) : IdentityUserContext<Usuario
         {
             DoEvento(e);
             e.Property(x => x.Chave).HasMaxLength(1000);
-            e.Property(x => x.Nome).HasMaxLength(80);
+            e.Property(x => x.Nome).HasMaxLength(1000);
         });
         m.Entity<Promessa>(e =>
         {

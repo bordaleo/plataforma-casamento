@@ -115,9 +115,9 @@ public static partial class RotasDosPresentes
             var bytes = memoria.ToArray();
             if (Imagem.Tipo(bytes) is null) return Erro(eventoId, "foto");
             string foto;
-            try { foto = await fotos.Guardar(id, bytes, ct); }
+            try { foto = await fotos.Guardar(eventoId, bytes, id, ct); }
             catch (HttpRequestException) { return Erro(eventoId, "foto"); }
-            p.Foto = foto.StartsWith("/e/") ? $"/e/{eventoId}/presentes/{id}/foto{foto[foto.IndexOf('?')..]}" : foto;
+            p.Foto = foto;
             await db.SaveChangesAsync(ct);
             return Salvo(eventoId);
         }).WithMetadata(new RequestSizeLimitAttribute(Imagem.Maximo + 1024 * 1024));
@@ -125,8 +125,8 @@ public static partial class RotasDosPresentes
         static async Task<IResult> Entregar(Guid id, HttpContext http, AppDb db, IFotos fotos, CancellationToken ct)
         {
             // A busca passa pelo filtro do evento: a foto do presente de outro casal não existe aqui.
-            if (!await db.Presentes.AnyAsync(p => p.Id == id && p.Foto!.StartsWith("/e/"), ct) || fotos is not FotosEmPasta pasta
-                || await pasta.Ler(id, ct) is not { } bytes || Imagem.Tipo(bytes) is not { } tipo) return Results.NotFound();
+            if (await db.Presentes.Where(p => p.Id == id && p.Foto!.StartsWith("/e/")).Select(p => (Guid?)p.EventoId).FirstOrDefaultAsync(ct) is not { } dono || fotos is not FotosEmPasta pasta
+                || await pasta.Ler(dono, id, ct) is not { } bytes || Imagem.Tipo(bytes) is not { } tipo) return Results.NotFound();
             http.Response.Headers.CacheControl = "private, max-age=3600";
             return Results.Bytes(bytes, tipo);
         }
@@ -138,7 +138,8 @@ public static partial class RotasDosPresentes
         g.MapPost("/pix", async (Guid eventoId, IFormCollection campos, HttpContext http, AcessoAoEvento acesso, AppDb db, PixDoCasal pix, UserManager<Usuario> usuarios) =>
         {
             var (e, acao) = (acesso.Evento!, campos["acao"].ToString());
-            var eu = e.Membros.First(m => m.UsuarioId == http.User.Id()).Usuario!;
+            var membro = e.Membros.First(m => m.UsuarioId == http.User.Id());
+            var eu = membro.Usuario!;
             if (acao is not ("guardar" or "confirmar" or "tirar" or "cancelar")) return Erro(eventoId, "texto");
             if (acao != "cancelar")
             {
@@ -150,21 +151,23 @@ public static partial class RotasDosPresentes
             await using var t = await db.Database.BeginTransactionAsync();
             await TravarEvento(db, eventoId);
             var (vale, espera) = await pix.Ler();
+            // Confirmar ou cancelar vale para a troca que a pessoa está vendo, não para outra que chegou depois.
+            if (acao is "confirmar" or "cancelar" && espera?.Conta.Id.ToString() != campos["conta"]) return Erro(eventoId, "trocamudou");
             string aviso;
             if (acao == "guardar")
             {
                 var (tipo, nome) = (f.Opcao<TipoDeChave>("tipo"), f.Texto("nome", 80));
                 if (!f.Ok) return Erro(eventoId, f.Erro!);
                 if (Pix.Chave(tipo, campos["chave"].ToString()) is not { } chave) return Erro(eventoId, "chavepix");
-                if (vale is not null && espera is null && vale.Chave == chave && vale.Conta.Nome == nome) return Salvo(eventoId);
+                if (vale is not null && espera is null && vale.Chave == chave && vale.Nome == nome) return Salvo(eventoId);
                 await pix.Guardar(tipo, chave, nome, eu.Id);
-                aviso = (await pix.Ler()).Espera is null ? "A chave Pix dos presentes de vocês foi cadastrada e já vale."
+                aviso = (await pix.Ler()).Espera is null ? vale is null ? "A chave Pix dos presentes de vocês foi cadastrada e já vale." : "A chave Pix dos presentes de vocês foi trocada, e a nova já vale."
                     : "Alguém pediu para trocar a chave Pix dos presentes de vocês. A nova passa a valer em 24 horas, ou antes, se a outra pessoa do casal confirmar.";
             }
             else if (acao == "confirmar")
             {
-                if (espera is null) return Salvo(eventoId);
-                if (espera.Conta.PostaPor == eu.Id) return Erro(eventoId, "outrapessoa");
+                if (espera!.Conta.PostaPor == eu.Id) return Erro(eventoId, "outrapessoa");
+                if (!pix.PodeConfirmar(membro)) return Erro(eventoId, "novato");
                 await pix.Confirmar(espera.Conta);
                 aviso = "A nova chave Pix dos presentes foi confirmada e já vale.";
             }

@@ -4,11 +4,12 @@ using System.Text.Json;
 
 namespace Plataforma.Web.Servicos;
 
-/// <summary>Guarda a foto do evento. Uma por evento: a nova substitui a anterior.</summary>
+/// <summary>Guarda a foto do evento ou de um presente dele. Uma de cada: a nova substitui a anterior.</summary>
 public interface IFotos
 {
     /// <returns>O endereço da foto, para usar na página.</returns>
-    Task<string> Guardar(Guid eventoId, byte[] foto, CancellationToken ct = default);
+    /// <remarks>O lugar leva sempre o evento: o id do presente vem do navegador e poderia ser o de outro casal.</remarks>
+    Task<string> Guardar(Guid eventoId, byte[] foto, Guid? presenteId = null, CancellationToken ct = default);
 }
 
 public static class Imagem
@@ -28,19 +29,19 @@ public static class Imagem
 /// <summary>Modo simulado: guarda neste computador. Só quem participa do evento consegue abrir.</summary>
 public class FotosEmPasta(IConfiguration config, IHostEnvironment ambiente) : IFotos
 {
-    private string Caminho(Guid eventoId) =>
-        Path.Combine(Path.GetFullPath(config["Fotos:Pasta"] ?? "../../.local/fotos", ambiente.ContentRootPath), eventoId.ToString("N"));
+    private string Caminho(Guid eventoId, Guid? presenteId) =>
+        Path.Combine(Path.GetFullPath(config["Fotos:Pasta"] ?? "../../.local/fotos", ambiente.ContentRootPath), presenteId is { } p ? $"{eventoId:N}-{p:N}" : eventoId.ToString("N"));
 
-    public async Task<string> Guardar(Guid eventoId, byte[] foto, CancellationToken ct = default)
+    public async Task<string> Guardar(Guid eventoId, byte[] foto, Guid? presenteId = null, CancellationToken ct = default)
     {
-        var caminho = Caminho(eventoId);
+        var caminho = Caminho(eventoId, presenteId);
         Directory.CreateDirectory(Path.GetDirectoryName(caminho)!);
         await File.WriteAllBytesAsync(caminho, foto, ct);
-        return $"/e/{eventoId}/foto?v={Convert.ToHexStringLower(SHA256.HashData(foto))[..12]}";
+        return $"/e/{eventoId}{(presenteId is { } p ? $"/presentes/{p}" : "")}/foto?v={Convert.ToHexStringLower(SHA256.HashData(foto))[..12]}";
     }
 
-    public async Task<byte[]?> Ler(Guid eventoId, CancellationToken ct) =>
-        File.Exists(Caminho(eventoId)) ? await File.ReadAllBytesAsync(Caminho(eventoId), ct) : null;
+    public async Task<byte[]?> Ler(Guid eventoId, Guid? presenteId, CancellationToken ct) =>
+        File.Exists(Caminho(eventoId, presenteId)) ? await File.ReadAllBytesAsync(Caminho(eventoId, presenteId), ct) : null;
 }
 
 /// <summary>Cloudinary. Só entra em uso com Fotos:Provedor = "cloudinary" e chaves próprias deste projeto.</summary>
@@ -48,12 +49,12 @@ public class FotosCloudinary(HttpClient http, IConfiguration config, TimeProvide
 {
     public const string Pasta = "casamento";   // separada de qualquer outro projeto
 
-    public async Task<string> Guardar(Guid eventoId, byte[] foto, CancellationToken ct = default)
+    public async Task<string> Guardar(Guid eventoId, byte[] foto, Guid? presenteId = null, CancellationToken ct = default)
     {
         var campos = new SortedDictionary<string, string>(StringComparer.Ordinal)
         {
             ["type"] = "authenticated",   // só abre com endereço assinado
-            ["public_id"] = $"{Pasta}/{eventoId:N}",
+            ["public_id"] = presenteId is { } p ? $"{Pasta}/{eventoId:N}-{p:N}" : $"{Pasta}/{eventoId:N}",
             ["timestamp"] = tempo.GetUtcNow().ToUnixTimeSeconds().ToString(),
             ["transformation"] = "c_limit,w_1600,h_1600,q_auto",   // grava já reduzida
         };

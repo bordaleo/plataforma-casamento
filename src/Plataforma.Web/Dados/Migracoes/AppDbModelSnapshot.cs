@@ -167,8 +167,8 @@ namespace Plataforma.Web.Dados.Migracoes
 
                     b.Property<string>("Nome")
                         .IsRequired()
-                        .HasMaxLength(80)
-                        .HasColumnType("character varying(80)");
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)");
 
                     b.Property<string>("PostaPor")
                         .IsRequired()
@@ -459,6 +459,9 @@ namespace Plataforma.Web.Dados.Migracoes
                     b.Property<string>("UsuarioId")
                         .HasColumnType("text");
 
+                    b.Property<DateTime>("EntrouEm")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<string>("Papel")
                         .IsRequired()
                         .HasMaxLength(20)
@@ -629,6 +632,9 @@ namespace Plataforma.Web.Dados.Migracoes
 
                     b.Property<DateOnly>("Mes")
                         .HasColumnType("date");
+
+                    b.Property<DateTime?>("NaoAchadaEm")
+                        .HasColumnType("timestamp with time zone");
 
                     b.Property<int>("Partes")
                         .HasColumnType("integer");

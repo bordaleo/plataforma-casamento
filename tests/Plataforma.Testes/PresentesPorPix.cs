@@ -15,7 +15,8 @@ public partial class ConvidadosEPresentes
         var presente = S(d.GetProperty("presentes")[0], "id");
         Assert.Contains("aviso=salvo", Para(await Mandar(dona, e + "/pix", new() { ["acao"] = "guardar", ["tipo"] = "Email", ["chave"] = "Lia@Exemplo.test", ["nome"] = "Lia Conceição", ["senha"] = "uma frase boa" })));
         var tio = site.Abrir();
-        Assert.Contains("aviso=prometido", Para(await Mandar(tio, $"{pagina}/presentes/{presente}", new() { ["partes"] = "2", ["mes"] = "2089-05" })));
+        Assert.Contains("erro=precomudou", Para(await Mandar(tio, $"{pagina}/presentes/{presente}", new() { ["partes"] = "2", ["mes"] = "2089-05", ["valor"] = "1" })));
+        Assert.Contains("aviso=prometido", Para(await Mandar(tio, $"{pagina}/presentes/{presente}", new() { ["partes"] = "2", ["mes"] = "2089-05", ["valor"] = "10000" })));
         var convite = (await Json(tio, "/api" + pagina)).GetProperty("convite");
         Assert.Equal("Lia Conceição", S(convite.GetProperty("pix"), "nome"));
         var x = convite.GetProperty("promessas")[0];
@@ -39,6 +40,8 @@ public partial class ConvidadosEPresentes
         Assert.Contains("erro=recebido", Para(await Mandar(tio, caminho + "/desistir", [])));
         Para(await Mandar(dona, $"{e}/promessas/{S(x, "id")}", new() { ["recebido"] = "procurar" }));
         Assert.False((await Json(tio, "/api" + pagina)).GetProperty("convite").GetProperty("promessas")[0].GetProperty("avisada").GetBoolean());
+        Assert.True((await Json(tio, "/api" + pagina)).GetProperty("convite").GetProperty("promessas")[0].GetProperty("naoAchada").GetBoolean());
+        Assert.Contains("erro=recebido", Para(await Mandar(tio, caminho + "/desistir", [])));   // o Pix pode ter sido pago: a pista não some
         Para(await Mandar(dona, $"{e}/promessas/{S(x, "id")}", new() { ["recebido"] = "sim" }));
         Para(await Mandar(tio, caminho + "/paguei", new() { ["paguei"] = "nao" }));
         x = (await Json(tio, "/api" + pagina)).GetProperty("convite").GetProperty("promessas")[0];
@@ -64,12 +67,16 @@ public partial class ConvidadosEPresentes
         Assert.Contains("b@exemplo.test", await Vale());
 
         var evento = Guid.Parse(e.Split('/')[2]);
-        Task<int> Envelhecer(int horas) => site.NoBanco(db => db.Database.ExecuteSqlAsync($"update \"ContasPix\" set \"ValeEm\" = \"ValeEm\" - make_interval(hours => {horas}) where \"EventoId\" = {evento}"));
+        Task<int> Envelhecer(int horas) => site.NoBanco(db => db.Database.ExecuteSqlAsync($"update \"ContasPix\" set \"ValeEm\" = \"ValeEm\" - make_interval(hours => {horas}), \"CriadaEm\" = \"CriadaEm\" - make_interval(hours => {horas}) where \"EventoId\" = {evento}"));
+        async Task<Dictionary<string, string>> Troca(string acao, string senha = "uma frase boa") { var c = Chave("", acao, senha); c["conta"] = S((await Json(dona, "/api" + e)).GetProperty("evento").GetProperty("pixNovo"), "id"); return c; }
         await Envelhecer(2);
         Para(await Mandar(dona, e + "/pix", Chave("c@exemplo.test")));
         Assert.Contains("b@exemplo.test", await Vale());
-        Assert.Contains("erro=outrapessoa", Para(await Mandar(dona, e + "/pix", Chave("", "confirmar"))));
-        Para(await Mandar(dona, e + "/pix", Chave("", "cancelar", "")));
+        Assert.Contains("erro=outrapessoa", Para(await Mandar(dona, e + "/pix", await Troca("confirmar"))));
+        var velha = await Troca("cancelar", "");
+        Para(await Mandar(dona, e + "/pix", Chave("c2@exemplo.test")));   // a troca mudou com a janela aberta
+        Assert.Contains("erro=trocamudou", Para(await Mandar(dona, e + "/pix", velha)));
+        Para(await Mandar(dona, e + "/pix", await Troca("cancelar", "")));
         Assert.Equal(JsonValueKind.Null, (await Json(dona, "/api" + e)).GetProperty("evento").GetProperty("pixNovo").ValueKind);
 
         // Tirar e pôr de novo não pula a espera.
@@ -82,13 +89,19 @@ public partial class ConvidadosEPresentes
         await par.CriarConta("Rui");
         var link = S((await Json(dona, "/api" + e)).GetProperty("evento"), "convite");
         Para(await Mandar(par, "/convite/" + link, []));
-        Para(await Mandar(par, e + "/pix", Chave("", "confirmar")));
+        Assert.Contains("erro=novato", Para(await Mandar(par, e + "/pix", await Troca("confirmar"))));   // quem entrou agora não pula a espera
+        await site.NoBanco(db => db.Database.ExecuteSqlAsync($"update \"Membros\" set \"EntrouEm\" = \"EntrouEm\" - interval '25 hours' where \"EventoId\" = {evento}"));
+        Para(await Mandar(par, e + "/pix", await Troca("confirmar")));
         Assert.Contains("d@exemplo.test", await Vale());
+        // Confirmar não reabre a hora de corrigir.
+        Para(await Mandar(dona, e + "/pix", Chave("golpe@exemplo.test")));
+        Assert.Contains("d@exemplo.test", await Vale());
+        Para(await Mandar(dona, e + "/pix", await Troca("cancelar", "")));
         await Envelhecer(2);
         Para(await Mandar(dona, e + "/pix", Chave("f@exemplo.test")));
         await Envelhecer(25);   // passado um dia, vale sozinha
         Assert.Contains("f@exemplo.test", await Vale());
-        Assert.DoesNotContain("exemplo.test", string.Join(' ', await site.NoBanco(db => db.ContasPix.IgnoreQueryFilters().Where(c => c.EventoId == evento).Select(c => c.Chave).ToListAsync())));
+        Assert.DoesNotContain("exemplo.test", string.Join(' ', await site.NoBanco(db => db.ContasPix.IgnoreQueryFilters().Where(c => c.EventoId == evento).Select(c => c.Chave + c.Nome).ToListAsync())));
 
         var (intrusa, _) = await site.Casal("Intrusa");
         Assert.Equal(HttpStatusCode.NotFound, (await Mandar(intrusa, e + "/pix", Chave("x@exemplo.test"))).StatusCode);
@@ -117,6 +130,18 @@ public partial class ConvidadosEPresentes
         var foto = S((await Json(site.Abrir(), "/api" + pagina)).GetProperty("presentes")[2], "foto");
         Assert.Equal(png, await site.Abrir().Http.GetByteArrayAsync(foto));
         Assert.Equal(png, await dona.Http.GetByteArrayAsync($"{e}/presentes/{b}/foto"));
+        // Um presente com o id de outro casamento não alcança a foto da capa dele.
+        var (alvo, casa) = await site.Casal("Alvo");
+        async Task PorFoto(Navegador quem, string rota, byte[] foto)
+        {
+            using var c = new MultipartFormDataContent { { new StringContent(await quem.Token()), "__RequestVerificationToken" }, { new ByteArrayContent(foto), "foto", "foto.png" } };
+            Assert.Contains("aviso=salvo", Para(await quem.Http.PostAsync("/api" + rota, c)));
+        }
+        await PorFoto(alvo, casa + "/foto", png);
+        var igual = casa.Split('/')[2];
+        Para(await Mandar(dona, e + "/presentes", new() { ["id"] = igual, ["nome"] = "Golpe", ["valor"] = "10", ["partes"] = "1" }));
+        await PorFoto(dona, $"{e}/presentes/{igual}/foto", [.. png, 9]);
+        Assert.Equal(png, await alvo.Http.GetByteArrayAsync(casa + "/foto"));
         var (_, _, outra, _) = await Festa();
         Assert.Equal(HttpStatusCode.NotFound, (await site.Abrir().Http.GetAsync($"/c/{outra.Split('/')[2]}/presentes/{b}/foto")).StatusCode);
         // Editar sem mexer na foto não a perde.

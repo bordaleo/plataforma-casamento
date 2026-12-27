@@ -70,6 +70,8 @@ public class Membro
     public required string UsuarioId { get; set; }
     public Usuario? Usuario { get; set; }
     public Papel Papel { get; set; }
+    /// <summary>Quem acabou de entrar ainda não confirma troca de Pix.</summary>
+    public DateTime EntrouEm { get; set; } = DateTime.UtcNow;
 }
 
 public class Aporte : IDoEvento
@@ -215,6 +217,8 @@ public class Promessa : IDoEvento
     public string? Recado { get; set; }
     /// <summary>O convidado disse que mandou o Pix. Só o casal, olhando o banco, diz que chegou.</summary>
     public DateTime? AvisadaEm { get; set; }
+    /// <summary>O casal procurou no banco e não achou. O convite diz isso, para ninguém pagar duas vezes.</summary>
+    public DateTime? NaoAchadaEm { get; set; }
     public DateOnly? RecebidaEm { get; set; }
     public Guid? AporteId { get; set; }
 
@@ -230,7 +234,7 @@ public class ContaPix : IDoEvento
     public Plataforma.Nucleo.TipoDeChave Tipo { get; set; }
     /// <summary>Embaralhada por PixDoCasal.</summary>
     public required string Chave { get; set; }
-    /// <summary>O nome que o banco mostra para quem paga.</summary>
+    /// <summary>O nome que o banco mostra para quem paga. Também embaralhado.</summary>
     public required string Nome { get; set; }
     public required string PostaPor { get; set; }
     public DateTime CriadaEm { get; set; }

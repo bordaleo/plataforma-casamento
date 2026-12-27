@@ -6,6 +6,17 @@ public record Email(string Para, string Assunto, string Texto);
 
 public interface IEnviaEmail { Task Enviar(Email email, CancellationToken ct = default); }
 
+public static class AvisosPorEmail
+{
+    /// <summary>Avisos de segurança: a falha com uma pessoa não impede o aviso à outra nem desfaz o que já foi gravado.</summary>
+    public static async Task EnviarATodos(this IEnviaEmail email, IEnumerable<string?> para, string assunto, string texto, ILogger registro)
+    {
+        foreach (var quem in para.OfType<string>())
+            try { await email.Enviar(new(quem, assunto, texto)); }
+            catch (Exception x) when (x is HttpRequestException or TaskCanceledException) { registro.LogError(x, "Falha ao enviar: {Assunto}", assunto); }
+    }
+}
+
 /// <summary>Modo simulado: guarda o e-mail em arquivo, sem enviar nada a ninguém.</summary>
 public class EmailEmArquivo(IConfiguration config, IHostEnvironment ambiente) : IEnviaEmail
 {

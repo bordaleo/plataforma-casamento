@@ -2,6 +2,7 @@ using System.Security.Cryptography;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.WebUtilities;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
 using Plataforma.Nucleo;
 using Plataforma.Web.Dados;
 using Plataforma.Web.Dominio;
@@ -54,7 +55,7 @@ public static class RotasDeEvento
             return Results.LocalRedirect($"/e/{evento.Id}");
         }).RequireAuthorization();
 
-        app.MapPost("/convite/{codigo}", async (string codigo, IFormCollection _, HttpContext http, AppDb db) =>
+        app.MapPost("/convite/{codigo}", async (string codigo, IFormCollection _, HttpContext http, AppDb db, IEnviaEmail email, IOptions<Marca> marca, ILogger<Evento> registro) =>
         {
             var usuarioId = http.User.Id()!;
             await using var t = await db.Database.BeginTransactionAsync();
@@ -69,6 +70,10 @@ public static class RotasDeEvento
             db.Membros.Add(new() { EventoId = evento.Id, UsuarioId = usuarioId, Papel = Papel.Casal });
             await db.SaveChangesAsync();
             await t.CommitAsync();
+            // Quem entra cuida do dinheiro e do Pix: as outras pessoas precisam saber, para estranhar a tempo.
+            var quem = await db.Users.Where(u => u.Id == usuarioId).Select(u => u.Nome).FirstAsync();
+            var outros = await db.Membros.Where(m => m.EventoId == evento.Id && m.UsuarioId != usuarioId).Select(m => m.Usuario!.Email).ToListAsync();
+            await email.EnviarATodos(outros, "Alguém entrou na conta de vocês", $"Oi.\n\n{quem} entrou agora na conta do casamento pelo link de convite e pode ver e mudar tudo.\n\nSe não era para entrar, abram o {marca.Value.Nome}, tirem a chave Pix em Presentes e troquem a senha.", registro);
             return Voltar($"/e/{evento.Id}", "aviso", "entrou");
         }).RequireAuthorization().RequireRateLimiting("conta");
 
@@ -94,7 +99,7 @@ public static class RotasDeEvento
             await arquivo.CopyToAsync(memoria, ct);
             var bytes = memoria.ToArray();
             if (Imagem.Tipo(bytes) is null) return Voltar($"/e/{eventoId}/ajustes", "erro", "foto");
-            try { acesso.Evento!.Foto = await fotos.Guardar(eventoId, bytes, ct); }
+            try { acesso.Evento!.Foto = await fotos.Guardar(eventoId, bytes, ct: ct); }
             catch (HttpRequestException) { return Voltar($"/e/{eventoId}/ajustes", "erro", "foto"); }
             await db.SaveChangesAsync(ct);
             return Voltar($"/e/{eventoId}/ajustes", "aviso", "salvo");
@@ -102,7 +107,7 @@ public static class RotasDeEvento
 
         g.MapGet("/foto", async (Guid eventoId, HttpContext http, IFotos fotos, CancellationToken ct) =>
         {
-            if (fotos is not FotosEmPasta pasta || await pasta.Ler(eventoId, ct) is not { } bytes || Imagem.Tipo(bytes) is not { } tipo) return Results.NotFound();
+            if (fotos is not FotosEmPasta pasta || await pasta.Ler(eventoId, null, ct) is not { } bytes || Imagem.Tipo(bytes) is not { } tipo) return Results.NotFound();
             http.Response.Headers.CacheControl = "private, max-age=3600";
             return Results.Bytes(bytes, tipo);
         });

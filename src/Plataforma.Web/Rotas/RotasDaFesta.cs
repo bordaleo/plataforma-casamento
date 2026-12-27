@@ -165,6 +165,7 @@ public static partial class RotasDaFesta
             }
             else if (campos["recebido"] == "procurar" && p.RecebidaEm is null)
             {
+                if (p.AvisadaEm is not null) p.NaoAchadaEm = DateTime.UtcNow;
                 p.AvisadaEm = null;   // o casal olhou no banco e não achou: volta a esperar
             }
             try { await db.SaveChangesAsync(); }

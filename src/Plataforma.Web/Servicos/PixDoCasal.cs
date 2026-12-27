@@ -8,7 +8,7 @@ using Plataforma.Web.Dominio;
 
 namespace Plataforma.Web.Servicos;
 
-public record ChaveAberta(ContaPix Conta, string Chave);
+public record ChaveAberta(ContaPix Conta, string Chave, string Nome);
 
 /// <summary>
 /// Guarda para onde vão os presentes. Quem trocasse a chave às escondidas levaria todos eles, então: a chave fica embaralhada
@@ -31,20 +31,23 @@ public class PixDoCasal(AppDb db, IDataProtectionProvider protecao, TimeProvider
     private ChaveAberta? Abrir(ContaPix? c)
     {
         if (c is null) return null;
-        try { return new(c, cofre.Unprotect(c.Chave)); }
+        try { return new(c, cofre.Unprotect(c.Chave), cofre.Unprotect(c.Nome)); }
         catch (CryptographicException e) { registro.LogError(e, "A chave Pix {Id} não abriu.", c.Id); return null; }
     }
 
     public async Task Guardar(TipoDeChave tipo, string chave, string nome, string usuarioId)
     {
         var agora = Agora;
-        var ultima = await db.ContasPix.Where(c => c.ValeEm <= agora).MaxAsync(c => (DateTime?)c.ValeEm);
-        // A primeira vale na hora, e há uma hora para corrigir um erro de digitação. Depois disso, trocar espera.
-        var vale = ultima is null || agora - ultima < ParaCorrigir ? agora : agora + Espera;
+        // A primeira vale na hora, e quem a pôs tem uma hora, que não se renova, para corrigir a digitação. Fora isso, trocar espera.
+        var primeira = await db.ContasPix.OrderBy(c => c.CriadaEm).FirstOrDefaultAsync();
+        var vale = primeira is null || primeira.PostaPor == usuarioId && agora - primeira.CriadaEm < ParaCorrigir ? agora : agora + Espera;
         foreach (var c in await db.ContasPix.Where(c => c.SaiuEm == null && (c.ValeEm > agora || vale == agora)).ToListAsync()) c.SaiuEm = agora;
-        db.Add(new ContaPix { Tipo = tipo, Chave = cofre.Protect(chave), Nome = nome, PostaPor = usuarioId, CriadaEm = agora, ValeEm = vale });
+        db.Add(new ContaPix { Tipo = tipo, Chave = cofre.Protect(chave), Nome = cofre.Protect(nome), PostaPor = usuarioId, CriadaEm = agora, ValeEm = vale });
         await db.SaveChangesAsync();
     }
+
+    /// <summary>Quem entrou hoje não confirma: senão, com uma sessão aberta, bastaria pôr mais uma conta para pular a espera.</summary>
+    public bool PodeConfirmar(Membro m) => Agora - m.EntrouEm >= Espera;
 
     public async Task Confirmar(ContaPix c)
     {
@@ -62,10 +65,6 @@ public class PixDoCasal(AppDb db, IDataProtectionProvider protecao, TimeProvider
     }
 
     /// <summary>Os dois recebem o aviso, inclusive quem mudou. A chave não vai no e-mail.</summary>
-    public async Task Avisar(Evento e, string oQueMudou)
-    {
-        foreach (var para in e.Membros.Select(m => m.Usuario!.Email).OfType<string>())
-            try { await email.Enviar(new(para, "Mudança no Pix dos presentes", $"Oi.\n\n{oQueMudou}\n\nSe não foi uma de vocês duas pessoas, entrem no {marca.Value.Nome}, abram Presentes, tirem a chave e troquem a senha.")); }
-            catch (HttpRequestException x) { registro.LogError(x, "Falha ao avisar da mudança no Pix."); }
-    }
+    public Task Avisar(Evento e, string oQueMudou) => email.EnviarATodos(e.Membros.Select(m => m.Usuario!.Email), "Mudança no Pix dos presentes",
+        $"Oi.\n\n{oQueMudou}\n\nSe não foi uma de vocês duas pessoas, entrem no {marca.Value.Nome}, abram Presentes, tirem a chave e troquem a senha.", registro);
 }
