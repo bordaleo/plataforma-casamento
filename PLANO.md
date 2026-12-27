@@ -696,3 +696,21 @@ Dúvidas para o dono, além das anteriores (as de cor e do nome Valsar ficaram r
 - “Dá para a festa inteira” só aparece quando nenhuma parcela vence sem dinheiro e todo item tem preço.
 - O que já foi pago fica reservado para o contrato pago, seja qual for a ordem da lista.
 - Trocar alguém de cadeira diz quem saiu e oferece Desfazer. Se a outra pessoa do casal mexeu antes, o pedido é recusado e a tela mostra como ficou.
+
+## Melhorias do mapa de mesas (anotadas em 27/12/2026, ainda não construir)
+
+**Pedidos do dono**
+- [ ] **Quantas mesas a festa tem:** o casal escolhe. Hoje o sistema calcula sozinho pela lista de convidados.
+- [ ] **Quantas pessoas em cada mesa:** um número para todas ao montar, e cada mesa pode ser diferente. Hoje dá para mudar só abrindo mesa por mesa, em "Mudar a mesa".
+- [ ] **O bonequinho entra na hora** em que o casal põe a pessoa na cadeira. Hoje ele só aparece depois que o convidado confirma.
+- [ ] **Importar e compartilhar bem visíveis.** Hoje "Imprimir a lista das mesas" é um link no fim da página, e colar a lista de convidados fica em outra tela.
+
+**Proposta de como fazer**
+- Antes de montar, três perguntas: "Quantas mesas?", "Quantas pessoas em cada?" e "Redondas ou compridas?". A tela mostra a conta: "15 mesas de 8 = 120 lugares para 112 pessoas". A sugestão do sistema continua, como ponto de partida.
+- Depois de montado: mudar várias mesas de uma vez e copiar uma mesa. Diminuir avisa quem fica sem cadeira antes de salvar.
+- Boneco e cadeira contam coisas diferentes: boneco = o casal já escolheu quem senta ali; cadeira dourada = ainda não confirmou; cadeira verde = confirmou. Para não depender só da cor, quem confirmou também ganha um sinal (por exemplo, o prato servido).
+- O nome aparece em cima do boneco ao chegar perto.
+- No alto da tela, dois botões: "Trazer convidados" (colar lista, planilha) e "Compartilhar" (imprimir, PDF, imagem do salão, link só de leitura para o buffet e o cerimonial).
+- O link do buffet mostra só mesa, nome e restrição de comida, e o casal pode desligar quando quiser. Restrição de comida pode revelar saúde ou religião: tratar com cuidado (LGPD).
+
+**Pronto quando:** um casal com 100 convidados monta o salão com o número de mesas que ele escolheu, traz a lista, senta uma pessoa e vê o boneco na hora, e manda o link ao buffet, sem precisar de explicação, no computador e no celular.
