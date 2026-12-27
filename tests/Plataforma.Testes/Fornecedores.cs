@@ -1,3 +1,4 @@
+using Microsoft.EntityFrameworkCore;
 using System.Net;
 using System.Text.Json;
 using static Plataforma.Testes.PainelNovo;
@@ -139,6 +140,32 @@ public class Fornecedores(Site site)
         Para(await Mandar(n, ana + "/escolher", []));
         Para(await Mandar(n, ana + "/excluir", []));
         Assert.Equal(escrito, await Ver());
+    }
+
+    /// <summary>A versão antiga copiava o nome do escolhido para o item. A migração tira só a cópia exata, e a volta a devolve.</summary>
+    [Fact]
+    public async Task O_nome_copiado_pela_versao_antiga_sai_e_o_escrito_pelo_casal_fica()
+    {
+        var (n, e) = await site.Casal("Dona");
+        async Task Por(string item, string nome, string contato, string escrito, string contatoEscrito, bool escolher)
+        {
+            var url = Para(await Mandar(n, e + "/orcamento", new() { ["categoria"] = "Festa", ["descricao"] = item, ["previsto"] = "100", ["fornecedor"] = escrito, ["contato"] = contatoEscrito })).Split('?')[0];
+            var c = Campos(nome, item: url.Split('/')[^1]); c["contato"] = contato;
+            Para(await Mandar(n, e + "/fornecedores", c));
+            if (escolher) Para(await Mandar(n, $"{e}/fornecedores/{S(await Um(n, e, nome), "id")}/escolher", []));
+        }
+        async Task<string> Ver(string item) { var i = await Item(n, e, item); return $"{i.GetProperty("fornecedor")}/{i.GetProperty("contato")}"; }
+        async Task<string> Todos() => $"{await Ver("Foto")} {await Ver("Som")} {await Ver("Bolo")} {await Ver("Doces")} {await Ver("Buffet")}";
+        await Por("Foto", "Ana", "ana@exemplo.test", "Ana", "ana@exemplo.test", true);   // cópia
+        await Por("Som", "Caio", "", "Caio", "", true);   // cópia sem contato
+        await Por("Bolo", "Bia", "", "Bia", "bia@exemplo.test", true);   // o telefone foi escrito pelo casal
+        await Por("Doces", "Rui", "", "Rui", "", false);   // ninguém foi escolhido
+        await Por("Buffet", "Nina", "", "Dona Zefa", "", true);   // outro nome
+        const string fica = "Bia/bia@exemplo.test Rui/ Dona Zefa/";
+        await site.NoBanco(db => db.Database.ExecuteSqlRawAsync(Plataforma.Web.Dados.Migracoes.SoltaNomeCopiado.Soltar));
+        Assert.Equal($"/ / {fica}", await Todos());
+        await site.NoBanco(db => db.Database.ExecuteSqlRawAsync(Plataforma.Web.Dados.Migracoes.SoltaNomeCopiado.Copiar));
+        Assert.Equal($"Ana/ana@exemplo.test Caio/ {fica}", await Todos());
     }
 
     [Fact]
