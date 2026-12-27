@@ -1,0 +1,97 @@
+// A lista de presentes: o que sugerir, que foto combina, como comparar com a loja e que conselho dar. Vale igual para o casal e o convidado.
+import { catalogo, PRECOS_VISTOS_EM } from './catalogo.js';
+import { reais } from './contas.js';
+import { ehComida, nomeDoMes } from './festa.js';
+
+const limpo = (t) => String(t ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+export const doCatalogo = (id) => catalogo.find((c) => c.id === id);
+export const fotoDe = (id) => `/presentes/${id}.webp`;
+export const dadas = (p) => p.promessas.reduce((s, x) => s + x.partes, 0);
+
+/** Divide um valor sem deixar centavo quebrado: se não der exato, arredonda cada parte para o real de cima. */
+export const parteDe = (total, n) => (total % n === 0 ? total / n : Math.ceil(total / n / 100) * 100);
+/** Em quantas pessoas dividir para cada uma dar por volta de R$ 150. */
+export const divisaoBoa = (total) => (total <= 25000 ? 1 : Math.min(40, Math.max(2, Math.round(total / 15000))));
+
+/** "Jogo de panela" acha as panelas do catálogo. Vence o termo mais comprido: "panela de pressão" ganha de "panela". */
+export function parecidoCom(nome) {
+  const t = ` ${limpo(nome).replace(/[^a-z0-9]+/g, ' ')} `;
+  let achou = null, tamanho = 0;
+  for (const c of catalogo) for (const termo of c.termos) if (termo.length > tamanho && new RegExp(` ${termo}(s|es)? `).test(t)) [achou, tamanho] = [c, termo.length];
+  return achou;
+}
+
+export const paraEnviar = (reaisEmCentavos) => (reaisEmCentavos / 100).toFixed(2).replace('.', ',');
+/** Um item do catálogo no formato que a lista usa. */
+export function comoPresente(c) {
+  return { nome: c.nome, descricao: c.descricao, valor: parteDe(c.total, c.partes), partes: c.partes, foto: fotoDe(c.id), loja: c.loja ? { de: c.loja[0], ate: c.loja[1], vistoEm: PRECOS_VISTOS_EM } : null };
+}
+export const campos = (p) => ({ nome: p.nome, descricao: p.descricao ?? '', valor: paraEnviar(p.valor), partes: String(p.partes), foto: p.foto ?? '', lojaDe: p.loja ? paraEnviar(p.loja.de) : '', lojaAte: p.loja ? paraEnviar(p.loja.ate) : '', lojaVistoEm: p.loja?.vistoEm ?? '' });
+
+/** Presentes que pagam a própria festa, tirados do que o casal ainda não contratou. */
+export function daFesta(itens) {
+  const foto = (n) => fotoDe(/dj|banda|som|pista|m[uú]sica/i.test(n) ? 'festa-pista' : /foto|v[ií]deo|film/i.test(n) ? 'festa-foto' : /bolo|doce/i.test(n) ? 'festa-bolo' : 'festa-mesa');
+  const mesa = itens.find((i) => i.unidades > 1 && (i.porPessoa != null || ehComida(i)));
+  const um = mesa && { nome: /^(jantar|almoço|churrasco|buffet|bufê)$/i.test(mesa.nome) ? `Um lugar no ${mesa.nome.toLowerCase()}` : `Um lugar em “${mesa.nome}”`, descricao: 'Alguém de quem a gente gosta come por sua conta.', valor: Math.ceil(mesa.valor / mesa.unidades), partes: 20, foto: fotoDe('festa-mesa'), loja: null };
+  return [um, ...itens.filter((i) => i !== mesa && !i.contratado && i.valor >= 20000).slice(0, 5).map((i) => { const partes = Math.max(2, divisaoBoa(i.valor)); return { nome: `Uma parte: ${i.nome}`, descricao: 'Ajuda direto na conta da festa.', valor: parteDe(i.valor, partes), partes, foto: foto(i.nome), loja: null }; })].filter((x) => x?.valor > 0);
+}
+
+export const gostos = [
+  { id: 'casa', nome: 'Vamos montar a casa', grupos: ['cozinha', 'casa', 'grandes'], foto: 'panelas' },
+  { id: 'pronta', nome: 'Já temos casa', grupos: ['comeco', 'casa'], foto: 'cafe-na-cama' },
+  { id: 'viagem', nome: 'Queremos viajar', grupos: ['viagem'], foto: 'viagem-praia' },
+  { id: 'festa', nome: 'Ajudar a pagar a festa', grupos: ['festa'], foto: 'festa-mesa' },
+];
+const faixa = (v) => (v <= 15000 ? 0 : v <= 30000 ? 1 : 2);
+
+/**
+ * Monta uma lista equilibrada: quatro em cada dez até R$ 150, quatro até R$ 300 e o resto acima, e com pelo menos uma opção livre por convite.
+ * Pega um de cada assunto por vez, para a lista não ficar só com panela.
+ */
+export function montarLista(escolhidos, { convites = 0, itens = [], jaTem = [] } = {}) {
+  const usadas = new Set(jaTem.map((p) => limpo(p.nome))), grupos = [...new Set(gostos.filter((g) => escolhidos.includes(g.id)).flatMap((g) => g.grupos))];
+  const filas = grupos.map((g) => (g === 'festa' ? daFesta(itens) : catalogo.filter((c) => c.grupo === g).map(comoPresente)).filter((p) => !usadas.has(limpo(p.nome))));
+  const quantos = Math.min(24, Math.max(10, Math.ceil(convites / 3))), cota = [Math.ceil(quantos * .4), Math.ceil(quantos * .4), Math.ceil(quantos * .3)];
+  const lista = [], tira = (fila, serve) => { const i = fila.findIndex(serve); return i < 0 ? null : fila.splice(i, 1)[0]; };
+  for (let rodada = 0; rodada < 60 && lista.length < quantos && filas.some((f) => f.length); rodada++) {
+    const f = filas[rodada % filas.length], p = tira(f, (x) => cota[faixa(x.valor)] > 0) ?? (rodada >= 30 ? f.shift() : null);
+    if (p) { cota[faixa(p.valor)]--; lista.push(p); }
+  }
+  return lista.sort((a, b) => a.valor - b.valor);
+}
+
+/** O preço do presente inteiro perto do preço de loja. Sem preço de loja, não há comparação. */
+export function comparar(p) {
+  if (!p.loja) return null;
+  const total = p.valor * p.partes, { de, ate, vistoEm } = p.loja;
+  return { total, de, ate, vistoEm, faixa: de === ate ? reais(de) : `${reais(de)} a ${reais(ate)}`, quando: `${nomeDoMes(vistoEm)} de ${vistoEm.slice(0, 4)}`, como: total > ate ? 'acima' : total < de ? 'abaixo' : 'dentro' };
+}
+
+/** O que cabe no que o convidado pensou em dar, com o melhor aproveitamento na frente. Sem valor, a lista fica na ordem do casal. */
+export function cabeEm(presentes, quanto) {
+  const livre = (p) => p.livres > 0;
+  if (!quanto) return [...presentes.filter(livre), ...presentes.filter((p) => !livre(p))].map((p) => ({ p, partes: 1 }));
+  return presentes.filter((p) => livre(p) && p.valor <= quanto).map((p) => ({ p, partes: Math.min(p.livres, Math.floor(quanto / p.valor)) })).sort((a, b) => b.p.valor * b.partes - a.p.valor * a.partes);
+}
+/** As faixas que fazem sentido para esta lista. Menos de duas não ajudam ninguém a escolher. */
+export function valoresParaEscolher(presentes) {
+  const l = presentes.filter((p) => p.livres > 0), uteis = [10000, 15000, 20000, 30000, 50000].filter((v) => l.some((p) => p.valor <= v) && l.some((p) => p.valor > v));
+  return l.length > 4 && uteis.length > 1 ? uteis.slice(0, 4) : [];
+}
+
+/** Conselhos tirados da lista do casal, o mais importante na frente. Cada um diz por quê e o que fazer. */
+export function dicas(d) {
+  const l = d.presentes, r = [], por = (id, titulo, texto, botao, faz) => r.push({ id, titulo, texto, botao, faz });
+  if (!l.length) return r;
+  const livres = l.filter((p) => dadas(p) < p.partes), vagas = livres.reduce((s, p) => s + p.partes - dadas(p), 0), semPresente = d.convites.filter((c) => !l.some((p) => p.promessas.some((x) => x.conviteId === c.id))).length;
+  const caro = l.find((p) => p.partes === 1 && p.valor > 40000 && !dadas(p));
+  if (caro) { const n = divisaoBoa(caro.valor); por('dividir', `Dividam “${caro.nome}”`, `Pouca gente dá ${reais(caro.valor)} de uma vez. Em ${n} partes, fica ${reais(parteDe(caro.valor, n))} para cada pessoa.`, `Dividir em ${n}`, { editar: caro.id, campos: campos({ ...caro, valor: parteDe(caro.valor, n), partes: n }) }); }
+  if (semPresente > vagas) por('vagas', 'Vai faltar presente', `São ${semPresente} convites que ainda não escolheram e só ${vagas} ${vagas === 1 ? 'opção livre' : 'opções livres'}.`, 'Pôr mais opções', { abrir: { tipo: 'catalogo' } });
+  const baratos = livres.filter((p) => p.valor <= 15000);
+  if (livres.length > 3 && baratos.length < 3) por('baratos', 'Ponham opções até R$ 150', baratos.length ? `Só há ${baratos.length} assim. Quem está apertado também quer dar alguma coisa.` : 'Não há nenhuma. Quem está apertado também quer dar alguma coisa.', 'Ver ideias até R$ 150', { abrir: { tipo: 'catalogo', ate: 15000 } });
+  const alto = l.map((p) => ({ p, c: comparar(p) })).find(({ p, c }) => c && c.total > c.ate * 1.15 && !dadas(p));
+  if (alto) por('acima', `“${alto.p.nome}” está acima da loja`, `Vocês pedem ${reais(alto.c.total)}, e nas lojas custa de ${alto.c.faixa}. O convidado vê essa comparação.`, 'Rever o valor', { abrir: { tipo: 'presente', id: alto.p.id } });
+  const semFoto = l.filter((p) => !p.foto);
+  if (semFoto.length) por('foto', semFoto.length === 1 ? `Falta a foto de “${semFoto[0].nome}”` : `${semFoto.length} presentes estão sem foto`, 'Com foto, o convidado entende na hora o que está dando.', 'Escolher a foto', { abrir: { tipo: 'presente', id: semFoto[0].id } });
+  return r;
+}

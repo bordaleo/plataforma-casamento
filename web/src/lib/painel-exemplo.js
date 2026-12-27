@@ -2,6 +2,7 @@ import { casal, itens, parcelasDoCartorio } from './exemplo.js';
 import { erros } from './erros.js';
 import { primeiroNome } from './festa.js';
 import { juntar } from './frases.js';
+import { comoPresente, doCatalogo, fotoDe } from './presentes.js';
 import { chaveDe, montar, ocupacao, sentarTodos } from './salao.js';
 
 const maisMeses = (n, d = 10) => { const h = new Date(); return new Date(Date.UTC(h.getFullYear(), h.getMonth() + n, d)).toISOString().slice(0, 10); };
@@ -45,7 +46,7 @@ export function painelDeExemplo() {
   const salao = montar(casal.convidados).map((p, i) => ({ ...p, id: `s${i}` }));
   // Os primeiros convites já têm mesa; o resto fica para quem abrir o exemplo sentar.
   const sentados = sentarNoExemplo(convites, salao, sentarTodos(convites.slice(0, 30), salao));
-  const promessa = (id, dono, partes, valor, mes, recado = null) => ({ id, conviteId: convites.find((c) => c.nome.includes(dono)).id, partes, valor, mes: maisMeses(mes, 1), recado, recebidaEm: null });
+  const promessa = (id, dono, partes, valor, mes, recado = null) => ({ id, conviteId: convites.find((c) => c.nome.includes(dono)).id, partes, valor, mes: maisMeses(mes, 1), recado, codigo: `PRESENTE${id.toUpperCase()}`, avisadaEm: null, recebidaEm: null });
   const h = new Date();
   return comLista({
     exemplo: true,
@@ -53,12 +54,13 @@ export function painelDeExemplo() {
     salao,
     taxas: { cdi: 13.65, poupanca: 0.6694, em: maisMeses(0, 1) },
     presentes: [
-      { id: 'g1', nome: 'Um lugar no jantar', descricao: 'Alguém de quem a gente gosta janta por sua conta.', valor: 16000, partes: 20, promessas: [promessa('m1', 'Tio Jorge', 2, 32000, 5, 'Nesse mês fica fácil para mim.')] },
-      { id: 'g2', nome: 'Uma hora de pista', descricao: 'O DJ toca mais uma.', valor: 44000, partes: 5, promessas: [promessa('m2', 'Bia', 1, 44000, 0)] },
-      { id: 'g3', nome: 'A primeira foto do álbum', descricao: 'Entra na parte da fotógrafa.', valor: 10000, partes: 10, promessas: [] },
+      { id: 'g1', nome: 'Um lugar no jantar', descricao: 'Alguém de quem a gente gosta janta por sua conta.', valor: 16000, partes: 20, foto: fotoDe('festa-mesa'), loja: null, promessas: [promessa('m1', 'Tio Jorge', 2, 32000, 5, 'Nesse mês fica fácil para mim.')] },
+      { id: 'g2', nome: 'Uma hora de pista', descricao: 'O DJ toca mais uma.', valor: 44000, partes: 5, foto: fotoDe('festa-pista'), loja: null, promessas: [{ ...promessa('m2', 'Bia', 1, 44000, 0, 'Quero ouvir Tim Maia!'), avisadaEm: new Date().toISOString() }] },
+      { id: 'g3', nome: 'A primeira foto do álbum', descricao: 'Entra na parte da fotógrafa.', valor: 10000, partes: 10, foto: fotoDe('festa-foto'), loja: null, promessas: [] },
+      ...['panelas', 'airfryer', 'jogo-cama', 'viagem-praia', 'viagem-hotel', 'tacas'].map((id) => ({ id: `g-${id}`, ...comoPresente(doCatalogo(id)), promessas: [] })),
     ],
     hoje: new Date(Date.UTC(h.getFullYear(), h.getMonth(), h.getDate())).toISOString().slice(0, 10),
-    evento: { id: 'exemplo', nome: casal.nomes, data: maisMeses(14, 26), meta: casal.meta, porMes: 150000, ondeGuarda: 'Caixinha do banco', rende: 'Cdi', porcentoDoCdi: 100, conferidoEm: maisMeses(0, 1), escolherLugar: true, mostrarNomes: true, foto: '/fotos/mirante-1280.webp', convite: null, pessoas: ['Marina', 'Davi'], endereco: 'marina-e-davi', publicado: true, hora: '16:00', local: 'Sítio Boa Hora', enderecoDoLocal: 'Tiradentes, MG', traje: 'Confortável para dançar', recado: 'A gente se conheceu numa festa em que ninguém queria ir embora. Queremos outra igual, com vocês.', comoPresentear: 'Pix de exemplo, no nome da Marina', confirmarAte: maisMeses(13, 26) },
+    evento: { id: 'exemplo', nome: casal.nomes, data: maisMeses(14, 26), meta: casal.meta, porMes: 150000, ondeGuarda: 'Caixinha do banco', rende: 'Cdi', porcentoDoCdi: 100, conferidoEm: maisMeses(0, 1), escolherLugar: true, mostrarNomes: true, foto: '/fotos/mirante-1280.webp', convite: null, pessoas: ['Marina', 'Davi'], endereco: 'marina-e-davi', publicado: true, hora: '16:00', local: 'Sítio Boa Hora', enderecoDoLocal: 'Tiradentes, MG', traje: 'Confortável para dançar', recado: 'A gente se conheceu numa festa em que ninguém queria ir embora. Queremos outra igual, com vocês.', comoPresentear: null, pix: { nome: 'Marina Alves', tipo: 'Email', chave: 'ma…@exemplo.com', quem: 'Marina', minha: true }, pixNovo: null, confirmarAte: maisMeses(13, 26) },
     aportes: [
       { id: 'a1', quem: 'Marina', valor: 120000, data: maisMeses(0, 1), nota: null }, { id: 'a2', quem: 'Davi', valor: 100000, data: maisMeses(0, 1), nota: null },
       { id: 'a3', quem: 'Marina', valor: 120000, data: maisMeses(-1, 5), nota: 'Décimo terceiro' }, { id: 'a4', quem: 'Davi', valor: 110000, data: maisMeses(-1, 5), nota: null },
@@ -77,6 +79,6 @@ export function painelDeExemplo() {
 export function conviteDeExemplo() {
   const d = painelDeExemplo(), c = d.convites[0];
   const ocupadas = [...ocupacao(d.convites.slice(1), d.salao).values()].map(({ pessoa: p, estado }) => ({ mesaId: p.mesaId, cadeira: p.cadeira, nome: estado === 'confirmada' ? primeiroNome(p.nome) : null, confirmada: estado === 'confirmada' }));
-  return { hoje: d.hoje, aberto: true, salao: { pecas: d.salao, escolher: true, ocupadas }, casamento: d.evento, convite: { ...c, respondido: false, recado: null, comoPresentear: d.evento.comoPresentear, pessoas: c.pessoas.map((p) => ({ ...p, resposta: 'Pendente', mesaId: null, cadeira: null })), promessas: [] },
+  return { hoje: d.hoje, aberto: true, salao: { pecas: d.salao, escolher: true, ocupadas }, casamento: d.evento, convite: { ...c, respondido: false, recado: null, comoPresentear: null, pix: { nome: 'Marina Alves, pessoa inventada' }, pessoas: c.pessoas.map((p) => ({ ...p, resposta: 'Pendente', mesaId: null, cadeira: null })), promessas: [] },
     presentes: d.presentes.map((p) => ({ ...p, livres: p.partes - p.promessas.reduce((s, x) => s + x.partes, 0) })) };
 }

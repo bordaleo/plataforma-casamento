@@ -39,7 +39,7 @@ export function lugares(convites, festa) {
 }
 
 export function somaDosPresentes(presentes) {
-  const todas = presentes.flatMap((p) => p.promessas.map((x) => ({ ...x, presente: p.nome })));
+  const todas = presentes.flatMap((p) => p.promessas.map((x) => ({ ...x, presente: p.nome, foto: p.foto })));
   const soma = (l) => l.reduce((s, x) => s + x.valor, 0);
   const abertas = todas.filter((x) => !x.recebidaEm).sort((a, b) => a.mes.localeCompare(b.mes)), recebidas = todas.filter((x) => x.recebidaEm);
   return { abertas, recebidas, prometido: soma(abertas), recebido: soma(recebidas) };

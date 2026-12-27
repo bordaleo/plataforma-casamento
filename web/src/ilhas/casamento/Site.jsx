@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { doisNomes } from '../../lib/festa.js';
-import { reais } from '../../lib/contas.js';
 import { Logo } from '../Marca.jsx';
+import { ListaDePresentes } from './Presentear.jsx';
 
 const deIso = (iso) => new Date(iso + 'T12:00:00');
 const hora = (h) => h && h.replace(':00', 'h').replace(':', 'h');
@@ -15,7 +15,7 @@ function Nomes({ nome }) {
 }
 
 /** O site do casal. O painel usa esta mesma peça para mostrar como está ficando. */
-export default function Site({ dados, presenca, dar, lugares }) {
+export default function Site({ dados, presenca, dar, lugares, meus }) {
   const { casamento: c, presentes, hoje, convite } = dados;
   const pendente = convite?.pessoas.some((p) => p.resposta === 'Pendente');
   const mapa = c.enderecoDoLocal || c.local;
@@ -43,15 +43,8 @@ export default function Site({ dados, presenca, dar, lugares }) {
       </section>
       {presenca ?? <section className="sem-convite"><h2>Você <em>vai?</em></h2><p>Para responder, abra o link que o casal mandou para você. Ele é só seu. Não achou? Peça a eles.</p></section>}
       {lugares}
-      {presentes.length > 0 && <section className="dar" id="presentes">
-        <h2>Um presente <em>no mês que der</em></h2>
-        <p className="dar-explica">{convite ? 'Escolha o presente e o mês. Nada é cobrado aqui: fica combinado, e você manda direto para o casal.' : 'Para escolher um presente, abra o link que o casal mandou para você.'}</p>
-        <ul>{presentes.map((p) => <li key={p.id} data-acabou={p.livres < 1 ? '' : undefined}>
-          <div><h3>{p.nome}</h3>{p.descricao && <p>{p.descricao}</p>}</div>
-          <p className="dar-valor">{reais(p.valor)}{p.partes > 1 && <span>{p.livres < 1 ? 'todas as partes escolhidas' : `cada uma das ${p.partes} partes. ${p.livres === 1 ? 'Resta 1' : `Restam ${p.livres}`}`}</span>}</p>
-          {p.livres < 1 ? <b>Já escolhido</b> : convite && dar && <button type="button" className="botao" onClick={() => dar(p)}>Dar este</button>}
-        </li>)}</ul>
-      </section>}
+      {meus}
+      {presentes.length > 0 && <ListaDePresentes presentes={presentes} convite={convite} pix={convite?.pix} dar={dar} />}
       <footer><p>Feito com <Logo /></p></footer>
     </div>
   );

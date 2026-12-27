@@ -1,10 +1,11 @@
 import { useState } from 'react';
 import { lerReais, reais, taxaDoMes } from '../../lib/contas.js';
-import { contagem, ehComida, mesComAno, paraWhatsApp } from '../../lib/festa.js';
+import { contagem, ehComida, paraWhatsApp } from '../../lib/festa.js';
 import { dia, emReais, foraDoContrato } from '../../lib/frases.js';
 import { rendimento } from './Inicio.jsx';
 import { linkDoConvite, NovosConvites, recadoDoConvite } from './Convidados.jsx';
 import { Apagar, Formulario, Janela } from './Janela.jsx';
+import { Catalogo, Pix, Presente, Promessa } from './JanelasDePresente.jsx';
 
 const Dinheiro = ({ nome, titulo, valor, ...r }) => <label>{titulo}<span className="com-cifra">R$<input name={nome} inputMode="decimal" defaultValue={valor ? emReais(valor) : ''} {...r} /></span></label>;
 
@@ -81,22 +82,6 @@ function Convite({ d, c, agir }) {
         <Apagar pergunta="As pessoas e as respostas deste convite somem. Não dá para desfazer." agir={() => agir(`/convites/${c.id}/excluir`)}>Tirar da lista</Apagar></section>
     </>
   );
-}
-
-function Presente({ p, ideia, agir }) {
-  const base = p ?? ideia;
-  return <><Formulario botao={p ? 'Salvar' : 'Pôr na lista'} enviar={(c) => agir(p ? `/presentes/${p.id}` : '/presentes', c)}>
-    <label>O presente<input name="nome" maxLength="120" defaultValue={base?.nome} placeholder="Dois lugares no jantar" required /></label>
-    <label>Uma frase sobre ele<input name="descricao" maxLength="200" defaultValue={base?.descricao ?? ''} placeholder="Opcional" /></label>
-    <div className="lado-a-lado"><Dinheiro nome="valor" titulo="Valor" valor={base?.valor} required /><label>Quantas pessoas podem dar<input name="partes" type="number" min="1" max="500" defaultValue={base?.partes ?? 1} required /></label></div>
-    <p className="miudo">Para dividir algo caro, ponham o valor de cada parte.</p></Formulario>
-    {p && <Apagar pergunta="O presente some da lista dos convidados." agir={() => agir(`/presentes/${p.id}/excluir`)}>Tirar da lista</Apagar>}</>;
-}
-
-function Promessa({ x, quem, agir }) {
-  return <><p>{quem} prometeu {reais(x.valor)} para {mesComAno(x.mes)}: {x.presente}.</p>{x.recado && <p>“{x.recado}”</p>}
-    {x.recebidaEm ? <><p>Chegou em {dia(x.recebidaEm)} e já está na conta.</p><Apagar pergunta="O valor sai da conta e a promessa volta a ficar em aberto." confirma="Desfazer" agir={() => agir(`/promessas/${x.id}`, { recebido: 'nao' })}>Não chegou ainda</Apagar></>
-      : <Apagar pergunta="O presente volta para a lista." agir={() => agir(`/promessas/${x.id}/excluir`)}>Apagar a promessa</Apagar>}</>;
 }
 
 function Ajustes({ d, agir, sair }) {
@@ -189,7 +174,9 @@ export default function Janelas({ qual, d, s, eu, ir, fechar, agir, sair }) {
   if (qual.tipo === 'convites') return <Janela titulo="Quem mais vem?" fechar={fechar}><NovosConvites agir={agir} /></Janela>;
   const convite = qual.tipo === 'convite' && d.convites.find((c) => c.id === qual.id), presente = qual.tipo === 'presente' && d.presentes.find((p) => p.id === qual.id);
   if (convite) return <Janela titulo={convite.nome} fechar={fechar}><Convite d={d} c={convite} agir={agir} /></Janela>;
-  if (qual.tipo === 'presente') return <Janela titulo={presente ? presente.nome : 'Um presente'} fechar={fechar}><Presente p={presente} ideia={qual.ideia} agir={agir} /></Janela>;
+  if (qual.tipo === 'presente') return <Janela titulo={presente ? presente.nome : 'Um presente'} fechar={fechar}><Presente d={d} p={presente || undefined} ideia={qual.ideia} agir={agir} /></Janela>;
+  if (qual.tipo === 'catalogo') return <Janela titulo="Ideias de presente" larga fechar={fechar}><Catalogo d={d} s={s} ate={qual.ate} agir={agir} /></Janela>;
+  if (qual.tipo === 'pix') return <Janela titulo="O Pix dos presentes" fechar={fechar}><Pix d={d} agir={agir} /></Janela>;
   const promessa = qual.tipo === 'promessa' && d.presentes.flatMap((p) => p.promessas.map((x) => ({ ...x, presente: p.nome }))).find((x) => x.id === qual.id);
   if (promessa) return <Janela titulo={reais(promessa.valor)} fechar={fechar}><Promessa x={promessa} quem={d.convites.find((c) => c.id === promessa.conviteId)?.nome} agir={agir} /></Janela>;
   if (qual.tipo === 'ajustes') return <Janela titulo="Ajustes" fechar={fechar}><Ajustes d={d} agir={agir} sair={sair} /></Janela>;

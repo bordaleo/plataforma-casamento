@@ -7,7 +7,7 @@ const diasDepois = (iso, n) => new Date(Date.parse(iso) + n * 864e5).toISOString
 
 /** Devolve { titulo, texto, botao, faz } ou null. `faz` diz o que o botão abre: { abrir }, { ir } ou { pagar }. */
 export function agora(d, s) {
-  const e = d.evento, p = s.abertas[0], promessa = d.presentes.flatMap((x) => x.promessas).filter((x) => !x.recebidaEm && x.mes.slice(0, 7) <= d.hoje.slice(0, 7))[0], gente = contagem(d.convites);
+  const e = d.evento, p = s.abertas[0], promessa = d.presentes.flatMap((x) => x.promessas).filter((x) => !x.recebidaEm && (x.avisadaEm || x.mes.slice(0, 7) <= d.hoje.slice(0, 7))).sort((a, b) => !!b.avisadaEm - !!a.avisadaEm)[0], gente = contagem(d.convites);
   const passou = !!e.data && e.data < d.hoje, guardando = s.plano > 0 && s.mesesDeCaixa > 0, combinar = !s.plano && s.mesesDeCaixa > 0;
   const passo = (titulo, texto, botao, faz) => ({ titulo, texto, botao, faz });
   if (s.semOrigem) return passo('De onde veio esse dinheiro?', `Vocês pagaram ${reais(s.semOrigem)} a mais do que está anotado aqui.`, 'Anotar o que entrou', { abrir: { tipo: 'aporte', valor: s.semOrigem } });
@@ -16,7 +16,7 @@ export function agora(d, s) {
   if (p && p.vencimento <= diasDepois(d.hoje, 7)) return daParcela;
   if (!d.aportes.length && !passou) return passo('Comecem com o que já têm', 'Pode ser pouco. O primeiro valor já mostra o que dá para pagar.', 'Anotar o primeiro valor', { abrir: { tipo: 'aporte', antes: true } });
   if (s.furo) return passo(`O dinheiro não chega em ${mesDe(d.hoje, s.furo.mes)}`, `${guardando ? `Mesmo guardando ${reais(s.plano)} por mês, faltam` : 'Só com o que já está guardado, faltam'} ${reais(-s.furo.saldo)} para as parcelas.`, combinar ? 'Combinar quanto guardar' : 'Ver o que falta pagar', combinar ? { abrir: { tipo: 'plano' } } : { ir: 'pagar' });
-  const doPresente = promessa && passo('O presente chegou?', `${d.convites.find((c) => c.id === promessa.conviteId)?.nome} prometeu ${reais(promessa.valor)} para ${nomeDoMes(promessa.mes)}.`, 'Ver o presente', { ir: 'presentes' });
+  const doPresente = promessa && passo(promessa.avisadaEm ? 'Chegou um presente?' : 'O presente chegou?', `${d.convites.find((c) => c.id === promessa.conviteId)?.nome} ${promessa.avisadaEm ? `disse que mandou ${reais(promessa.valor)}. Confiram no banco.` : `prometeu ${reais(promessa.valor)} para ${nomeDoMes(promessa.mes)}.`}`, 'Ver o presente', { ir: 'presentes' });
   if (passou) return doPresente ?? daParcela ?? null;   // depois da festa não há mais o que preparar
   if (!e.data) return passo('Quando vai ser?', 'Com a data, a conta mostra quanto vocês vão ter no dia.', 'Escolher a data', { abrir: { tipo: 'ajustes' } });
   if (s.semNumero.length) return passo('Para quantas pessoas é o contrato?', `“${s.semNumero[0].nome}” é pago por pessoa. Com esse número, a conta avisa se a lista passar dele.`, 'Contar', { abrir: { tipo: 'item', id: s.semNumero[0].id } });

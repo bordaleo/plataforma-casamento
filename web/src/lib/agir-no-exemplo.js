@@ -20,7 +20,10 @@ function lerItem(c) {
   const porPessoa = c.porPessoa ? dinheiro(c.porPessoa) : null, unidades = c.unidades ? inteiro(c.unidades, 1, 5000) : null;
   return { nome: texto(c.descricao), fornecedor: opcional(c.fornecedor), contato: opcional(c.contato), previsto: dinheiro(c.previsto, true), porPessoa, unidades, nomes: linhas(c.nomes) };
 }
-const lerPresente = (c) => ({ nome: texto(c.nome), descricao: opcional(c.descricao), valor: dinheiro(c.valor), partes: inteiro(c.partes, 1, 500) });
+const lerPresente = (c, hoje) => {
+  const de = c.lojaDe ? dinheiro(c.lojaDe) : null, ate = c.lojaAte ? dinheiro(c.lojaAte) : de;
+  return { nome: texto(c.nome), descricao: opcional(c.descricao), valor: dinheiro(c.valor), partes: inteiro(c.partes, 1, 500), loja: de ? { de: Math.min(de, ate), ate: Math.max(de, ate), vistoEm: c.lojaVistoEm || hoje } : null, ...('foto' in c && { foto: c.foto || null }) };
+};
 function mover(l, id, para) {
   const de = l.findIndex((x) => x.id === id), resto = sem(l, id), n = Number(para);
   resto.splice(para !== 'cima' && Number.isInteger(n) ? Math.min(Math.max(n, 1), l.length) - 1 : Math.max(0, de - 1), 0, l[de]);
@@ -76,12 +79,19 @@ const rotas = [
   }) })],
   [/^\/convites\/([^/]+)\/mover$/, (d, c, id) => ({ ...d, convites: mover(d.convites, id, c.para) })],
   [/^\/convites\/([^/]+)\/excluir$/, (d, c, id) => (d.presentes.some((p) => p.promessas.some((x) => x.conviteId === id)) ? falha('promessa') : { ...d, convites: sem(d.convites, id) })],
-  [/^\/presentes$/, (d, c) => ({ ...d, presentes: [...d.presentes, { id: novoId(), promessas: [], ...lerPresente(c) }] })],
-  [/^\/presentes\/([^/]+)$/, (d, c, id) => ({ ...d, presentes: trocar(d.presentes, id, (p) => { const novo = lerPresente(c); return novo.partes < p.promessas.reduce((s, x) => s + x.partes, 0) ? falha('partes') : { ...p, ...novo }; }) })],
+  [/^\/presentes$/, (d, c) => ({ ...d, presentes: [...d.presentes, { id: c.id ?? novoId(), foto: null, promessas: [], ...lerPresente(c, d.hoje) }] })],
+  [/^\/presentes\/varios$/, (d, c) => ({ ...d, presentes: [...d.presentes, ...JSON.parse(c.lista).map((x) => ({ id: x.id, promessas: [], ...lerPresente(x, d.hoje) }))] })],
+  [/^\/presentes\/([^/]+)\/foto$/, (d, c, id) => ({ ...d, presentes: trocar(d.presentes, id, (p) => ({ ...p, foto: c.previa })) })],
+  [/^\/pix$/, (d, c) => {
+    if (c.acao === 'tirar') return { ...d, evento: { ...d.evento, pix: null } };
+    const chave = texto(c.chave), [antes, depois] = chave.split('@');
+    return { ...d, evento: { ...d.evento, pix: { nome: texto(c.nome), tipo: c.tipo, chave: depois ? `${antes.slice(0, 2)}…@${depois}` : `${chave.slice(0, 3)}…${chave.slice(-2)}`, quem: 'Marina', minha: true } } };
+  }],
+  [/^\/presentes\/([^/]+)$/, (d, c, id) => ({ ...d, presentes: trocar(d.presentes, id, (p) => { const novo = lerPresente(c, d.hoje); return novo.partes < p.promessas.reduce((s, x) => s + x.partes, 0) ? falha('partes') : { ...p, ...novo }; }) })],
   [/^\/presentes\/([^/]+)\/excluir$/, (d, c, id) => (d.presentes.find((p) => p.id === id)?.promessas.length ? falha('promessa') : { ...d, presentes: sem(d.presentes, id) })],
   [/^\/promessas\/([^/]+)$/, (d, c, id) => {
     const p = d.presentes.flatMap((x) => x.promessas.map((y) => ({ ...y, presente: x.nome }))).find((x) => x.id === id), sim = c.recebido === 'sim', aportes = sem(d.aportes, id);
-    return { ...d, presentes: d.presentes.map((x) => ({ ...x, promessas: trocar(x.promessas, id, (y) => ({ ...y, recebidaEm: sim ? d.hoje : null })) })),
+    return { ...d, presentes: d.presentes.map((x) => ({ ...x, promessas: trocar(x.promessas, id, (y) => ({ ...y, recebidaEm: sim ? d.hoje : null, ...(c.recebido === 'procurar' && { avisadaEm: null }) })) })),
       aportes: sim ? [{ id, quem: d.convites.find((v) => v.id === p.conviteId).nome, valor: p.valor, data: d.hoje, nota: `Presente: ${p.presente}`, presente: true }, ...aportes] : aportes };
   }],
   [/^\/promessas\/([^/]+)\/excluir$/, (d, c, id) => ({ ...d, presentes: d.presentes.map((x) => ({ ...x, promessas: sem(x.promessas, id) })) })],

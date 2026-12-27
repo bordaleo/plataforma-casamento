@@ -32,7 +32,8 @@ export default function NossoSite({ d, abrir, agir }) {
             <label>Nome do lugar<input name="local" maxLength="120" defaultValue={v.local ?? ''} placeholder="Sítio Boa Hora" /></label>
             <label>Endereço do lugar<input name="enderecoDoLocal" maxLength="200" defaultValue={v.enderecoDoLocal ?? ''} placeholder="Rua, número, cidade" /></label>
             <label>Traje<input name="traje" maxLength="80" defaultValue={v.traje ?? ''} placeholder="Confortável para dançar" /></label>
-            <label>Como mandar o presente<textarea name="comoPresentear" rows="2" maxLength="300" defaultValue={v.comoPresentear ?? ''} placeholder="Chave Pix e nome de quem recebe" /><small>Só aparece para quem abre pelo link do próprio convite.</small></label>
+            {e.pix ? <input type="hidden" name="comoPresentear" value={v.comoPresentear ?? ''} /> : <label>Como mandar o presente<textarea name="comoPresentear" rows="2" maxLength="300" defaultValue={v.comoPresentear ?? ''} placeholder="Chave Pix e nome de quem recebe" /><small>Só aparece para quem abre pelo link do próprio convite.</small></label>}
+            {!e.pix && <p className="miudo">Com a chave Pix cadastrada, o convidado paga na hora. <button type="button" className="elo" onClick={() => abrir({ tipo: 'pix' })}>Pôr a chave</button></p>}
             <label className="marcar"><input type="checkbox" name="publicado" value="sim" defaultChecked={v.publicado} disabled={!e.data} /> Deixar o site no ar</label>
             {!e.data && <p className="miudo">Para pôr no ar, falta a data. <button type="button" className="elo" onClick={() => abrir({ tipo: 'ajustes' })}>Escolher a data</button></p>}
           </Formulario>
