@@ -2,8 +2,8 @@
 import Logo from './Logo.astro';
 const elos = [['#quanto-ja-da', 'Quanto já dá'], ['#mesas', 'Mesas'], ['#convite', 'Convite'], ['#planos', 'Planos']];
 ---
-<header class="topo">
+<header class="topo sobre-a-capa no-vinho">
   <Logo />
   <nav aria-label="Partes da página">{elos.map(([para, nome]) => <a href={para}>{nome}</a>)}</nav>
-  <div class="topo-fim"><a href="/entrar">Entrar</a><a class="botao" href="/criar-conta">Criar conta</a></div>
+  <div class="topo-fim"><a href="/entrar">Entrar</a><a class="botao ouro" href="/criar-conta">Criar conta</a></div>
 </header>
