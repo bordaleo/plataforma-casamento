@@ -1,5 +1,4 @@
 using System.Net;
-using System.Text.RegularExpressions;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.EntityFrameworkCore;
@@ -48,7 +47,13 @@ public class Site : WebApplicationFactory<Program>, IAsyncLifetime
         b.UseEnvironment("Development");
         b.UseSetting("ConnectionStrings:Banco", conexao);
         b.UseSetting("Limites:ContaPorMinuto", "100000");
-        b.UseSetting("Site:Pasta", "nao-existe");   // as páginas em Blazor são testadas sem o site novo por cima
+        b.UseSetting("Limites:ConvidadoPorMinuto", "100000");
+        // Um site mínimo: os testes daqui são do servidor. As telas têm os próprios testes em web/testes.
+        var paginas = Directory.CreateDirectory(Path.Combine(PastaDeEmails, "site")).FullName;
+        foreach (var p in new[] { "index", "entrar", "painel", "convite", "404", "erro" }) File.WriteAllText(Path.Combine(paginas, p + ".html"), $"<h1>página {p}</h1>");
+        File.WriteAllText(Path.Combine(paginas, "casamento.html"), "<title>TITULO_DO_CASAL</title><meta content=\"DETALHES_DO_CASAL\"><meta content=\"IMAGEM_DO_CASAL\">");
+        b.UseSetting("Site:Pasta", paginas);
+        b.UseSetting("Taxas:Endereco", "");   // os testes não dependem da internet
         b.UseSetting("Email:Pasta", PastaDeEmails);
         b.UseSetting("Fotos:Pasta", Path.Combine(PastaDeEmails, "fotos"));
     }
@@ -66,7 +71,7 @@ public class Site : WebApplicationFactory<Program>, IAsyncLifetime
     {
         var n = Abrir();
         await n.CriarConta(nome);
-        var r = await n.Enviar("/eventos/novo", "/eventos", new() { ["nome"] = $"Festa de {nome}", ["tipo"] = "Casamento", ["data"] = "2090-05-10", ["meta"] = meta ?? "" });
+        var r = await n.Enviar("/eventos", new() { ["nome"] = $"Festa de {nome}", ["tipo"] = "Casamento", ["data"] = "2090-05-10", ["meta"] = meta ?? "" });
         Assert.Matches("^/e/[0-9a-f-]{36}$", r.Destino);
         return (n, r.Destino!);
     }
@@ -75,29 +80,25 @@ public class Site : WebApplicationFactory<Program>, IAsyncLifetime
 public record Resposta(HttpStatusCode Status, string Html, string? Destino);
 
 /// <summary>Navega como uma pessoa: guarda os cookies e usa o código de segurança de cada formulário.</summary>
-public partial class Navegador(HttpClient http)
+public class Navegador(HttpClient http)
 {
-    [GeneratedRegex("name=\"__RequestVerificationToken\"[^>]*value=\"([^\"]+)\"")]
-    private static partial Regex Token();
-
     public HttpClient Http => http;
 
     public async Task<Resposta> Ver(string caminho) => await Ler(await http.GetAsync(caminho));
 
-    /// <summary>Abre a página do formulário e envia os campos para a ação.</summary>
-    public async Task<Resposta> Enviar(string pagina, string acao, Dictionary<string, string> campos)
+    public async Task<string> Token() => (await PainelNovo.Json(this, "/api/eu")).GetProperty("token").GetString()!;
+
+    /// <summary>Envia um formulário comum: a resposta é um redirecionamento.</summary>
+    public async Task<Resposta> Enviar(string acao, Dictionary<string, string> campos)
     {
-        var html = (await Ver(pagina)).Html;
-        var token = Token().Match(html);
-        Assert.True(token.Success, $"Sem formulário em {pagina}");
-        campos["__RequestVerificationToken"] = token.Groups[1].Value;
+        campos["__RequestVerificationToken"] = await Token();
         return await Ler(await http.PostAsync(acao, new FormUrlEncodedContent(campos)));
     }
 
     public async Task<string> CriarConta(string nome, string voltar = "")
     {
         var email = $"{Guid.NewGuid():N}@exemplo.test";
-        var r = await Enviar("/criar-conta", "/conta/criar", new() { ["nome"] = nome, ["email"] = email, ["senha"] = "uma frase boa", ["voltar"] = voltar });
+        var r = await Enviar("/conta/criar", new() { ["nome"] = nome, ["email"] = email, ["senha"] = "uma frase boa", ["voltar"] = voltar });
         Assert.Equal(HttpStatusCode.Redirect, r.Status);
         Assert.DoesNotContain("erro=", r.Destino);
         return email;

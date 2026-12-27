@@ -11,11 +11,11 @@ public class UsoDoSistema(Site site)
     public async Task Paginas_publicas_abrem()
     {
         var n = site.Abrir();
-        foreach (var p in new[] { "/", "/entrar", "/criar-conta", "/esqueci-a-senha", "/nova-senha", "/saude" })
+        foreach (var p in new[] { "/", "/entrar", "/painel", "/convite/qualquer", "/saude" })
             Assert.Equal(HttpStatusCode.OK, (await n.Ver(p)).Status);
         var r = await n.Ver("/nao-existe");
         Assert.Equal(HttpStatusCode.NotFound, r.Status);
-        Assert.Contains("Esta página não existe", r.Html);
+        Assert.Contains("página 404", r.Html);
     }
 
     [Fact]
@@ -34,8 +34,8 @@ public class UsoDoSistema(Site site)
     {
         var n = site.Abrir();
         var email = await n.CriarConta("Lia");
-        await n.Enviar("/eventos/novo", "/conta/sair", []);
-        var r = await n.Enviar("/entrar", "/conta/entrar", new() { ["email"] = email, ["senha"] = "uma frase boa", ["voltar"] = voltar });
+        await n.Enviar("/conta/sair", []);
+        var r = await n.Enviar("/conta/entrar", new() { ["email"] = email, ["senha"] = "uma frase boa", ["voltar"] = voltar });
         Assert.Equal("/eventos", r.Destino);
     }
 
@@ -46,8 +46,8 @@ public class UsoDoSistema(Site site)
         var email = await n.CriarConta("Lia");
         var outro = site.Abrir();
         for (var i = 0; i < 5; i++)
-            Assert.Contains("erro=login", (await outro.Enviar("/entrar", "/conta/entrar", new() { ["email"] = email, ["senha"] = "errada" })).Destino);
-        Assert.Contains("erro=login", (await outro.Enviar("/entrar", "/conta/entrar", new() { ["email"] = email, ["senha"] = "uma frase boa" })).Destino);
+            Assert.Contains("erro=login", (await outro.Enviar("/conta/entrar", new() { ["email"] = email, ["senha"] = "errada" })).Destino);
+        Assert.Contains("erro=login", (await outro.Enviar("/conta/entrar", new() { ["email"] = email, ["senha"] = "uma frase boa" })).Destino);
     }
 
     [Fact]
@@ -55,38 +55,38 @@ public class UsoDoSistema(Site site)
     {
         var n = site.Abrir();
         var email = await n.CriarConta("Lia");
-        await n.Enviar("/esqueci-a-senha", "/conta/esqueci", new() { ["email"] = email });
+        await n.Enviar("/conta/esqueci", new() { ["email"] = email });
         var texto = Directory.GetFiles(site.PastaDeEmails).Select(File.ReadAllText).Single(t => t.Contains(email));
         Assert.StartsWith("SIMULADO", texto);
         var link = Regex.Match(texto, @"/nova-senha\?u=(\S+)&t=(\S+)");
         var campos = new Dictionary<string, string> { ["u"] = link.Groups[1].Value, ["t"] = link.Groups[2].Value, ["senha"] = "outra frase boa" };
         var visitante = site.Abrir();
-        Assert.Contains("aviso=senha-trocada", (await visitante.Enviar(link.Value, "/conta/nova-senha", new(campos))).Destino);
-        Assert.Contains("erro=link", (await visitante.Enviar(link.Value, "/conta/nova-senha", new(campos))).Destino); // só vale uma vez
-        Assert.Equal("/eventos", (await visitante.Enviar("/entrar", "/conta/entrar", new() { ["email"] = email, ["senha"] = "outra frase boa" })).Destino);
+        Assert.Contains("aviso=senha-trocada", (await visitante.Enviar("/conta/nova-senha", new(campos))).Destino);
+        Assert.Contains("erro=link", (await visitante.Enviar("/conta/nova-senha", new(campos))).Destino); // só vale uma vez
+        Assert.Equal("/eventos", (await visitante.Enviar("/conta/entrar", new() { ["email"] = email, ["senha"] = "outra frase boa" })).Destino);
     }
 
     [Fact]
     public async Task Do_dinheiro_guardado_ao_contrato_pago()
     {
         var (n, evento) = await site.Casal(meta: "10.000");
-        await n.Enviar(evento + "/aportes", evento + "/aportes", new() { ["quem"] = "Lia", ["valor"] = "2.500,50", ["data"] = "2026-01-01" });
-        var item = (await n.Enviar(evento + "/orcamento", evento + "/orcamento", new() { ["categoria"] = "Local", ["descricao"] = "Salão", ["previsto"] = "900" })).Destino!.Split('?')[0];
-        await n.Enviar(item, item + "/contrato", new() { ["valor"] = "1.000", ["entrada"] = "100", ["parcelas"] = "7", ["primeira"] = "2027-01-31" });
+        await n.Enviar(evento + "/aportes", new() { ["quem"] = "Lia", ["valor"] = "2.500,50", ["data"] = "2026-01-01" });
+        var item = (await n.Enviar(evento + "/orcamento", new() { ["categoria"] = "Local", ["descricao"] = "Salão", ["previsto"] = "900" })).Destino!.Split('?')[0];
+        await n.Enviar(item + "/contrato", new() { ["valor"] = "1.000", ["entrada"] = "100", ["parcelas"] = "7", ["primeira"] = "2027-01-31" });
 
         var parcelas = await site.NoBanco(db => db.Parcelas.IgnoreQueryFilters().Where(p => p.ItemId == Guid.Parse(item.Split('/', 5)[4])).OrderBy(p => p.Numero).ToListAsync());
         Assert.Equal(8, parcelas.Count);
         Assert.Equal(1000m, parcelas.Sum(p => p.Valor));
         Assert.Equal(new DateOnly(2027, 2, 28), parcelas[1].Vencimento);
 
-        await n.Enviar(item, $"{evento}/parcelas/{parcelas[0].Id}", new() { ["pago"] = "sim", ["voltar"] = item });
-        var painel = (await n.Ver(evento)).Html;
-        Assert.Contains("R$ 2.400,50", painel);   // disponível = 2.500,50 - 100
-        Assert.Contains("25% de R$ 10.000,00", painel);
+        await n.Enviar($"{evento}/parcelas/{parcelas[0].Id}", new() { ["pago"] = "sim", ["voltar"] = item });
+        var painel = await PainelNovo.Json(n, "/api" + evento);
+        Assert.Equal(250_050, painel.GetProperty("aportes")[0].GetProperty("valor").GetInt64());
+        Assert.Equal(10_000, painel.GetProperty("itens")[0].GetProperty("parcelas").EnumerateArray().Where(p => p.GetProperty("pagoEm").ValueKind != System.Text.Json.JsonValueKind.Null).Sum(p => p.GetProperty("valor").GetInt64()));
 
         // Com parcela paga, o contrato e o item ficam protegidos.
-        Assert.Contains("erro=pago", (await n.Enviar(item, item + "/contrato", new() { ["valor"] = "1", ["parcelas"] = "1", ["primeira"] = "2027-01-31" })).Destino);
-        Assert.Contains("erro=pago", (await n.Enviar(item, item + "/excluir", [])).Destino);
+        Assert.Contains("erro=pago", (await n.Enviar(item + "/contrato", new() { ["valor"] = "1", ["parcelas"] = "1", ["primeira"] = "2027-01-31" })).Destino);
+        Assert.Contains("erro=pago", (await n.Enviar(item + "/excluir", [])).Destino);
     }
 
     [Theory]
@@ -99,101 +99,64 @@ public class UsoDoSistema(Site site)
     public async Task Valores_no_limite(string valor, string esperado)
     {
         var (n, evento) = await site.Casal();
-        var r = await n.Enviar(evento + "/aportes", evento + "/aportes", new() { ["quem"] = "Lia", ["valor"] = valor, ["data"] = "2026-01-01" });
+        var r = await n.Enviar(evento + "/aportes", new() { ["quem"] = "Lia", ["valor"] = valor, ["data"] = "2026-01-01" });
         Assert.Contains(esperado, r.Destino);
-        Assert.Equal(HttpStatusCode.OK, (await n.Ver(evento)).Status);
+        Assert.Equal(HttpStatusCode.OK, (await n.Ver("/api" + evento)).Status);
     }
 
     [Fact]
-    public async Task Painel_com_meta_zero_data_passada_e_meta_batida()
+    public async Task Evento_aceita_meta_vazia_e_data_que_ja_passou()
     {
         var (n, evento) = await site.Casal(meta: "");
-        Assert.Contains("Quanto guardar por mês?", (await n.Ver(evento)).Html);
-
-        await n.Enviar(evento + "/ajustes", evento + "/ajustes", new() { ["nome"] = "Festa", ["data"] = "2020-01-01", ["meta"] = "100" });
-        Assert.Contains("A data já passou", (await n.Ver(evento)).Html);
-
-        await n.Enviar(evento + "/aportes", evento + "/aportes", new() { ["quem"] = "Lia", ["valor"] = "150", ["data"] = "2020-01-01" });
-        Assert.Contains("Meta batida", (await n.Ver(evento)).Html);
+        Assert.Equal(0, (await PainelNovo.Json(n, "/api" + evento)).GetProperty("evento").GetProperty("meta").GetInt64());
+        await n.Enviar(evento + "/ajustes", new() { ["nome"] = "Festa", ["data"] = "2020-01-01", ["meta"] = "100" });
+        var e = (await PainelNovo.Json(n, "/api" + evento)).GetProperty("evento");
+        Assert.Equal(("2020-01-01", 10_000), (e.GetProperty("data").GetString(), e.GetProperty("meta").GetInt64()));
     }
 
     [Fact]
-    public async Task Texto_malicioso_aparece_como_texto()
+    public async Task Texto_malicioso_aparece_como_texto_na_pagina_do_convite()
     {
         var (n, evento) = await site.Casal();
-        await n.Enviar(evento + "/ajustes", evento + "/ajustes", new() { ["nome"] = "<script>alert(1)</script>", ["data"] = "", ["meta"] = "" });
-        var bruto = await n.Http.GetStringAsync(evento);
+        var endereco = "t-" + Guid.NewGuid().ToString("N")[..12];
+        await n.Enviar(evento + "/ajustes", new() { ["nome"] = "<script>alert(1)</script>", ["data"] = "2090-05-10", ["meta"] = "" });
+        await n.Enviar(evento + "/site", new() { ["endereco"] = endereco, ["local"] = "\"><img src=x>", ["publicado"] = "sim" });
+        var bruto = await site.Abrir().Http.GetStringAsync("/c/" + endereco);
         Assert.DoesNotContain("<script>alert", bruto);
+        Assert.DoesNotContain("<img", bruto);
         Assert.Contains("&lt;script&gt;alert", bruto);
+        // Os dados em JSON nunca são lidos como página pelo navegador.
+        var dados = await n.Http.GetAsync("/api" + evento);
+        Assert.Equal("application/json", dados.Content.Headers.ContentType!.MediaType);
+        Assert.Equal("nosniff", dados.Headers.GetValues("X-Content-Type-Options").Single());
     }
 
     [Fact]
-    public async Task Cada_valor_guardado_coloca_alguem_a_mesa()
-    {
-        var (n, evento) = await site.Casal(meta: "10.000");
-        async Task<string> Item(string nome, string valor, string unidades = "", string nomes = "") => (await n.Enviar(evento + "/orcamento", evento + "/orcamento",
-            new() { ["categoria"] = "Festa", ["descricao"] = nome, ["previsto"] = valor, ["unidades"] = unidades, ["nomes"] = nomes })).Destino!.Split('?')[0];
-        async Task<string> Guardar(string valor) => (await n.Ver((await n.Enviar(evento + "/aportes", evento + "/aportes",
-            new() { ["quem"] = "Lia", ["valor"] = valor, ["data"] = "2026-01-01" })).Destino!)).Html;
-
-        await Item("Jantar", "1.000", "10", "Vó Lourdes\nTio Zeca");
-        var bolo = await Item("Bolo", "300");
-        Assert.Contains("Com mais R$ 100,00, entra Vó Lourdes.", (await n.Ver(evento)).Html);
-        Assert.Contains("entrou na festa: Vó Lourdes.", await Guardar("120"));
-        Assert.Contains("Com mais R$ 80,00, entra Tio Zeca.", (await n.Ver(evento)).Html);
-
-        // Mudou a prioridade: o bolo passa na frente e o dinheiro vai para ele.
-        await n.Enviar(bolo, bolo + "/mover", new() { ["para"] = "cima" });
-        Assert.Contains("Com mais R$ 180,00, já cabe: Bolo.", (await n.Ver(evento)).Html);
-        Assert.Contains("entrou na festa: Bolo; Vó Lourdes, Tio Zeca e mais 8 em Jantar.", await Guardar("1.180"));
-        Assert.Contains("a festa inteira já cabe", (await n.Ver(evento)).Html);
-    }
-
-    [Fact]
-    public async Task Demonstracao_do_convidado_avisa_que_e_simulada()
-    {
-        const string pagina = "/demonstracao/convidado";
-        var n = site.Abrir();
-        Assert.Contains("Nenhum pagamento acontece", (await n.Ver(pagina)).Html);
-        var r = await n.Enviar(pagina, pagina, new() { ["celia"] = "vou", ["osvaldo"] = "nao", ["valor"] = "35", ["quando"] = "mar" });
-        var html = (await n.Ver(r.Destino!)).Html;
-        Assert.Contains("Pagamento simulado", html);
-        Assert.Contains("R$ 35,00 previstos para março", html);
-        Assert.Contains("1 de 2 confirmado", html);
-        Assert.Contains("erro=valor", (await n.Enviar(pagina, pagina, new() { ["celia"] = "vou", ["osvaldo"] = "vou", ["valor"] = "-1" })).Destino);
-        Assert.Contains("erro=texto", (await n.Enviar(pagina, pagina, new() { ["valor"] = "" })).Destino);
-        // Sem conexão constante com o servidor: a página do convidado não carrega o Blazor.
-        Assert.DoesNotContain("blazor", (await n.Ver(pagina)).Html);
-    }
-
-    /// <summary>O simulador recebe os dados do servidor. Um tipo que o navegador não conhece deixa a tela parada, sem erro no servidor.</summary>
-    [Fact]
-    public async Task Os_dados_do_simulador_chegam_ao_navegador()
+    public async Task Mudar_a_prioridade_muda_a_ordem_do_painel()
     {
         var (n, evento) = await site.Casal();
-        var item = (await n.Enviar(evento + "/orcamento", evento + "/orcamento", new() { ["categoria"] = "Local", ["descricao"] = "Salão", ["previsto"] = "900" })).Destino!.Split('?')[0];
-        await n.Enviar(item, item + "/contrato", new() { ["valor"] = "900", ["parcelas"] = "3", ["primeira"] = "2089-02-10" });
-        var marcador = System.Text.RegularExpressions.Regex.Match(await n.Http.GetStringAsync(evento + "/podemos-fechar"), "\"parameterDefinitions\":\"([^\"]+)\"");
-        Assert.True(marcador.Success);
-        var json = System.Text.Encoding.UTF8.GetString(Convert.FromBase64String(marcador.Groups[1].Value));
-        Assert.Contains("Compromissos", json);
-        Assert.Contains("Plataforma.Nucleo.Pagamento[]", json);
-        Assert.DoesNotContain("Plataforma.Web", json);
+        async Task<string> Item(string nome) => (await n.Enviar(evento + "/orcamento", new() { ["categoria"] = "Festa", ["descricao"] = nome, ["previsto"] = "300" })).Destino!.Split('?')[0];
+        async Task<string> Ordem() => string.Join(",", (await PainelNovo.Json(n, "/api" + evento)).GetProperty("itens").EnumerateArray().Select(i => i.GetProperty("nome").GetString()));
+        await Item("Jantar");
+        var bolo = await Item("Bolo");
+        Assert.Equal("Jantar,Bolo", await Ordem());
+        await n.Enviar(bolo + "/mover", new() { ["para"] = "cima" });
+        Assert.Equal("Bolo,Jantar", await Ordem());
     }
 
     [Fact]
     public async Task Dinheiro_prometido_nao_conta_como_guardado()
     {
         var (n, evento) = await site.Casal();
-        var r = await n.Enviar(evento + "/aportes", evento + "/aportes", new() { ["quem"] = "Lia", ["valor"] = "10.000", ["data"] = "2090-01-01" });
+        var r = await n.Enviar(evento + "/aportes", new() { ["quem"] = "Lia", ["valor"] = "10.000", ["data"] = "2090-01-01" });
         Assert.Contains("erro=futuro", r.Destino);
-        Assert.Contains("Já guardado: R$ 0,00", (await n.Ver(evento + "/aportes")).Html);
+        Assert.Equal(0, (await PainelNovo.Json(n, "/api" + evento)).GetProperty("aportes").GetArrayLength());
     }
 
     [Fact]
     public async Task Cabecalhos_de_protecao_em_todas_as_paginas()
     {
-        foreach (var pagina in new[] { "/", "/entrar", "/nao-existe", "/demonstracao/convidado" })
+        foreach (var pagina in new[] { "/", "/entrar", "/nao-existe", "/api/eu" })
         {
             var r = await site.Abrir().Http.GetAsync(pagina);
             var csp = r.Headers.GetValues("Content-Security-Policy").Single();

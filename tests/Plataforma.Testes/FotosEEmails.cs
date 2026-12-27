@@ -12,7 +12,7 @@ public class FotosEEmails(Site site)
 
     private static async Task<string> Mandar(Navegador n, string evento, byte[] foto)
     {
-        var token = Regex.Match((await n.Ver(evento + "/ajustes")).Html, "name=\"__RequestVerificationToken\"[^>]*value=\"([^\"]+)\"").Groups[1].Value;
+        var token = await n.Token();
         using var corpo = new MultipartFormDataContent { { new StringContent(token), "__RequestVerificationToken" }, { new ByteArrayContent(foto), "foto", "foto.png" } };
         return (await n.Http.PostAsync(evento + "/foto", corpo)).Headers.Location!.ToString();
     }

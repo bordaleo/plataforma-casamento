@@ -134,6 +134,14 @@ public class ConvidadosEPresentes(Site site)
         var (outra, dela, _, _) = await Festa();
         Assert.Contains("erro=enderecousado", Para(await Publicar(outra, dela, velho)));
         Assert.Contains("aviso=salvo", Para(await Publicar(dona, e, velho)));   // o próprio casal pode voltar atrás
+
+        // Tirar o site do ar antes de trocar também não solta o endereço.
+        var outro = velho + "-c";
+        Para(await Publicar(dona, e, velho, no: ""));
+        Para(await Publicar(dona, e, outro, no: ""));
+        Para(await Publicar(dona, e, outro));
+        Assert.Equal(HttpStatusCode.OK, (await site.Abrir().Http.GetAsync("/api" + pagina)).StatusCode);
+        Assert.Contains("erro=enderecousado", Para(await Publicar(outra, dela, velho)));
     }
 
     [Fact]

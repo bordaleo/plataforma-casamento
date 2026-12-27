@@ -15,32 +15,32 @@ public class SeparacaoEntreCasais(Site site)
     public async Task Quem_nao_entrou_vai_para_o_login()
     {
         var (_, evento) = await site.Casal();
-        var r = await site.Abrir().Ver(evento + "/aportes");
+        var r = await site.Abrir().Enviar(evento + "/aportes", []);
         Assert.Equal(HttpStatusCode.Redirect, r.Status);
         Assert.Contains("/entrar?voltar=", r.Destino);
     }
 
     [Fact]
-    public async Task Outro_casal_recebe_404_em_todas_as_paginas_do_evento()
+    public async Task Outro_casal_recebe_404_em_toda_leitura_do_evento()
     {
         var (dona, evento) = await site.Casal("Dona");
         var (intruso, _) = await site.Casal("Intruso");
-        var item = (await dona.Enviar(evento + "/orcamento", evento + "/orcamento", new() { ["categoria"] = "Local", ["descricao"] = "Segredo", ["previsto"] = "10" })).Destino!.Split('?')[0];
+        await dona.Enviar(evento + "/orcamento", new() { ["categoria"] = "Local", ["descricao"] = "Segredo", ["previsto"] = "10" });
 
-        // Descobre as páginas pelo próprio site: uma página nova entra no teste sozinha.
-        var paginas = site.Services.GetRequiredService<EndpointDataSource>().Endpoints.OfType<RouteEndpoint>()
-            .Where(e => e.RoutePattern.RawText!.TrimStart('/').StartsWith("e/{EventoId", StringComparison.Ordinal))
-            .Select(e => "/" + e.RoutePattern.RawText!.TrimStart('/').Replace("{EventoId:guid}", Id(evento)).Replace("{ItemId:guid}", item.Split('/')[^1])).Distinct().ToList();
-        Assert.True(paginas.Count >= 6, $"Achei só {paginas.Count} páginas");
-        foreach (var p in paginas)
+        // Descobre as leituras pelo próprio site: uma rota nova entra no teste sozinha.
+        var leituras = site.Services.GetRequiredService<EndpointDataSource>().Endpoints.OfType<RouteEndpoint>()
+            .Where(e => e.RoutePattern.RawText!.Contains("e/{eventoId", StringComparison.OrdinalIgnoreCase) && e.Metadata.GetMetadata<HttpMethodMetadata>()?.HttpMethods.Contains("GET") == true)
+            .Select(e => "/" + e.RoutePattern.RawText!.TrimStart('/').Replace("{eventoId:guid}", Id(evento))).Distinct().ToList();
+        Assert.True(leituras.Count >= 2, $"Achei só {leituras.Count} leituras");
+        foreach (var p in leituras)
         {
             Assert.DoesNotContain("{", p);
-            Assert.Equal(HttpStatusCode.OK, (await dona.Ver(p)).Status);
             var r = await intruso.Ver(p);
             Assert.Equal(HttpStatusCode.NotFound, r.Status);
             Assert.DoesNotContain("Festa de Dona", r.Html);
             Assert.DoesNotContain("Segredo", r.Html);
         }
+        Assert.Contains("Segredo", (await dona.Ver("/api" + evento)).Html);
     }
 
     [Fact]
@@ -48,9 +48,9 @@ public class SeparacaoEntreCasais(Site site)
     {
         var (dona, evento) = await site.Casal("Dona");
         var (intruso, dele) = await site.Casal("Intruso");
-        await dona.Enviar(evento + "/aportes", evento + "/aportes", new() { ["quem"] = "Dona", ["valor"] = "123,45", ["data"] = "2026-01-01" });
-        var item = (await dona.Enviar(evento + "/orcamento", evento + "/orcamento", new() { ["categoria"] = "Local", ["descricao"] = "Salão", ["previsto"] = "900" })).Destino!.Split('?')[0];
-        await dona.Enviar(item, item + "/contrato", new() { ["valor"] = "900", ["parcelas"] = "3", ["primeira"] = "2027-02-10" });
+        await dona.Enviar(evento + "/aportes", new() { ["quem"] = "Dona", ["valor"] = "123,45", ["data"] = "2026-01-01" });
+        var item = (await dona.Enviar(evento + "/orcamento", new() { ["categoria"] = "Local", ["descricao"] = "Salão", ["previsto"] = "900" })).Destino!.Split('?')[0];
+        await dona.Enviar(item + "/contrato", new() { ["valor"] = "900", ["parcelas"] = "3", ["primeira"] = "2027-02-10" });
         var guid = Guid.Parse(Id(evento));
         var (aporte, parcela) = await site.NoBanco(async db => (
             await db.Aportes.IgnoreQueryFilters().Where(a => a.EventoId == guid).Select(a => a.Id).SingleAsync(),
@@ -83,11 +83,11 @@ public class SeparacaoEntreCasais(Site site)
         {
             var idReal = rota.Contains("aportes") ? aporte.ToString() : rota.Contains("parcelas") ? parcela.ToString() : rota.Contains("convites") ? convite : rota.Contains("presentes") ? presente : rota.Contains("promessas") ? promessa : item.Split('/')[^1];
             // 1) direto no evento da dona
-            var r = await intruso.Enviar(dele + "/aportes", rota.Replace("{eventoId:guid}", Id(evento)).Replace("{id:guid}", idReal), Campos());
+            var r = await intruso.Enviar(rota.Replace("{eventoId:guid}", Id(evento)).Replace("{id:guid}", idReal), Campos());
             Assert.Equal(HttpStatusCode.NotFound, r.Status);
             // 2) pelo próprio evento, usando o id de um registro da dona
             if (!rota.Contains("{id:guid}")) continue;
-            r = await intruso.Enviar(dele + "/aportes", rota.Replace("{eventoId:guid}", Id(dele)).Replace("{id:guid}", idReal), Campos());
+            r = await intruso.Enviar(rota.Replace("{eventoId:guid}", Id(dele)).Replace("{id:guid}", idReal), Campos());
             Assert.Equal(HttpStatusCode.NotFound, r.Status);
         }
         Assert.Equal(antes, await Retrato(guid));
@@ -109,7 +109,7 @@ public class SeparacaoEntreCasais(Site site)
     public async Task O_banco_recusa_ler_ou_gravar_fora_do_evento_aberto()
     {
         var (dona, evento) = await site.Casal();
-        await dona.Enviar(evento + "/aportes", evento + "/aportes", new() { ["quem"] = "Dona", ["valor"] = "50", ["data"] = "2026-01-01" });
+        await dona.Enviar(evento + "/aportes", new() { ["quem"] = "Dona", ["valor"] = "50", ["data"] = "2026-01-01" });
         var id = Guid.Parse(Id(evento));
         var (_, outro) = await site.Casal();
 
@@ -139,15 +139,15 @@ public class SeparacaoEntreCasais(Site site)
         var convite = $"/convite/{codigo}";
 
         var par = site.Abrir();
-        Assert.Contains("/entrar", (await par.Ver(convite)).Destino);
+        Assert.Contains("/entrar", (await par.Enviar(convite, [])).Destino);
         await par.CriarConta("Par", convite);
-        Assert.StartsWith(evento, (await par.Enviar(convite, convite, [])).Destino);
-        Assert.Equal(HttpStatusCode.OK, (await par.Ver(evento)).Status);
+        Assert.StartsWith(evento, (await par.Enviar(convite, [])).Destino);
+        Assert.Equal(HttpStatusCode.OK, (await par.Ver("/api" + evento)).Status);
 
         var terceiro = site.Abrir();
         await terceiro.CriarConta("Terceiro");
-        Assert.Contains("não vale mais", (await terceiro.Ver(convite)).Html);
-        Assert.Contains("erro=link", (await terceiro.Enviar("/eventos/novo", convite, [])).Destino);
-        Assert.Equal(HttpStatusCode.NotFound, (await terceiro.Ver(evento)).Status);
+        Assert.Equal(HttpStatusCode.NotFound, (await terceiro.Ver("/api" + convite)).Status);
+        Assert.Contains("erro=link", (await terceiro.Enviar(convite, [])).Destino);
+        Assert.Equal(HttpStatusCode.NotFound, (await terceiro.Ver("/api" + evento)).Status);
     }
 }

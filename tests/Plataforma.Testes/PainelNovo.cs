@@ -12,7 +12,7 @@ public class PainelNovo(Site site)
 
     internal static async Task<HttpResponseMessage> Mandar(Navegador n, string caminho, Dictionary<string, string> campos)
     {
-        campos["__RequestVerificationToken"] = (await Json(n, "/api/eu")).GetProperty("token").GetString()!;
+        campos["__RequestVerificationToken"] = await n.Token();
         return await n.Http.PostAsync("/api" + caminho, new FormUrlEncodedContent(campos));
     }
 
@@ -79,6 +79,29 @@ public class PainelNovo(Site site)
     }
 
     [Fact]
+    public async Task Repetir_o_comeco_nao_cria_outro_casamento_e_o_id_de_outro_casal_nao_serve()
+    {
+        var (n, _) = await site.Casal("Lia");
+        var antes = (await Json(n, "/api/eu")).GetProperty("eventos").GetArrayLength();
+        var id = Guid.NewGuid().ToString();
+        Dictionary<string, string> Campos() => new() { ["id"] = id, ["nome"] = "Lia e Rui", ["tipo"] = "Casamento", ["meta"] = "1.000" };
+        for (var i = 0; i < 2; i++) Assert.Equal("/e/" + id, Para(await Mandar(n, "/eventos", Campos())));
+        Assert.Equal(antes + 1, (await Json(n, "/api/eu")).GetProperty("eventos").GetArrayLength());
+        var (outro, _) = await site.Casal("Outro");
+        Assert.Equal(HttpStatusCode.Conflict, (await Mandar(outro, "/eventos", Campos())).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await outro.Http.GetAsync("/api/e/" + id)).StatusCode);
+    }
+
+    [Fact]
+    public async Task O_contato_do_fornecedor_fica_ja_na_criacao()
+    {
+        var (n, e) = await site.Casal();
+        Para(await Mandar(n, e + "/orcamento", new() { ["categoria"] = "Festa", ["descricao"] = "DJ", ["previsto"] = "900", ["fornecedor"] = "Som", ["contato"] = "Ana, 11 90000-0000" }));
+        var i = (await Json(n, "/api" + e)).GetProperty("itens")[0];
+        Assert.Equal(("Som", "Ana, 11 90000-0000"), (i.GetProperty("fornecedor").GetString(), i.GetProperty("contato").GetString()));
+    }
+
+    [Fact]
     public async Task Convite_pela_api_mostra_quem_chamou_e_vale_uma_vez()
     {
         var (dona, e) = await site.Casal("Dona");
@@ -99,5 +122,47 @@ public class PainelNovo(Site site)
         var r = await n.Http.PostAsync("/api" + e + "/aportes", new FormUrlEncodedContent(new Dictionary<string, string> { ["quem"] = "x", ["valor"] = "10", ["data"] = "2026-01-01" }));
         Assert.Equal(HttpStatusCode.BadRequest, r.StatusCode);
         Assert.Equal(0, (await Json(n, "/api" + e)).GetProperty("aportes").GetArrayLength());
+    }
+
+    [Fact]
+    public async Task O_mesmo_envio_com_o_valor_corrigido_grava_o_corrigido()
+    {
+        var (n, e) = await site.Casal();
+        var (a, i) = (Guid.NewGuid().ToString(), Guid.NewGuid().ToString());
+        foreach (var v in new[] { "100", "1.000" })
+        {
+            Para(await Mandar(n, e + "/aportes", new() { ["id"] = a, ["quem"] = "Lia", ["valor"] = v, ["data"] = "2026-01-01" }));
+            Para(await Mandar(n, e + "/orcamento", new() { ["id"] = i, ["categoria"] = "Festa", ["descricao"] = "DJ", ["previsto"] = v }));
+        }
+        var d = await Json(n, "/api" + e);
+        Assert.Equal((1, 100_000), (d.GetProperty("aportes").GetArrayLength(), d.GetProperty("aportes")[0].GetProperty("valor").GetInt64()));
+        Assert.Equal((1, 100_000), (d.GetProperty("itens").GetArrayLength(), d.GetProperty("itens")[0].GetProperty("previsto").GetInt64()));
+    }
+
+    [Fact]
+    public async Task O_contrato_por_pessoa_guarda_para_quantas_foi_fechado()
+    {
+        var (n, e) = await site.Casal();
+        Para(await Mandar(n, e + "/convites", new() { ["lista"] = "Ana, Bia\nCaio, Davi" }));
+        var item = Para(await Mandar(n, e + "/orcamento", new() { ["categoria"] = "Festa", ["descricao"] = "Jantar", ["porPessoa"] = "400" })).Split('?')[0];
+        async Task<JsonElement> Contratar(string? pessoas)
+        {
+            var campos = new Dictionary<string, string> { ["valor"] = "1.600", ["entrada"] = "0", ["parcelas"] = "1", ["primeira"] = "2027-01-31" };
+            if (pessoas is not null) campos["pessoas"] = pessoas;
+            Para(await Mandar(n, item + "/contrato", campos));
+            return (await Json(n, "/api" + e)).GetProperty("itens")[0];
+        }
+        Assert.Equal(JsonValueKind.Null, (await Contratar(null)).GetProperty("contratadas").ValueKind);   // sem resposta, não adivinha
+        await Contratar("4");
+        Para(await Mandar(n, e + "/convites", new() { ["lista"] = "Eva, Fabio" }));
+        var i = (await Json(n, "/api" + e)).GetProperty("itens")[0];
+        Assert.Equal((4, 6), (i.GetProperty("contratadas").GetInt32(), i.GetProperty("unidades").GetInt32()));
+        Assert.Equal(4, (await Contratar(null)).GetProperty("contratadas").GetInt32());   // trocar só as parcelas não muda o número
+        var parcela = S(i = (await Json(n, "/api" + e)).GetProperty("itens")[0]);
+        Para(await Mandar(n, $"{e}/parcelas/{parcela}", new() { ["pago"] = "sim", ["voltar"] = "/painel" }));
+        Para(await Mandar(n, item + "/pessoas", new() { ["pessoas"] = "6" }));
+        Assert.Equal(6, (await Json(n, "/api" + e)).GetProperty("itens")[0].GetProperty("contratadas").GetInt32());
+        Assert.Contains("erro=quantidade", Para(await Mandar(n, item + "/pessoas", new() { ["pessoas"] = "0" })));
+        static string S(JsonElement x) => x.GetProperty("parcelas")[0].GetProperty("id").GetString()!;
     }
 }
