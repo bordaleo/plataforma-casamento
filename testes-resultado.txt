@@ -1,7 +1,7 @@
 Resultado de 27/12/2026, noite
 
-Servidor (C# com PostgreSQL de verdade): 278 aprovados, 0 com falha
-Contas, pagamentos, fornecedores, mesas e regras do site (JavaScript): 194 aprovados, 0 com falha
+Servidor (C# com PostgreSQL de verdade): 312 aprovados, 0 com falha
+Contas, pagamentos, fornecedores, mesas e regras do site (JavaScript): 200 aprovados, 0 com falha
 Caminhos completos no navegador, com contas de teste: 7 de 7
   1. pagamento parcelado, parcela paga, desfazer, convite com acompanhantes, salão novo e família sentada
   2. conta nova, item da festa, fornecedor com CNPJ, reunião, escolha e convidados
@@ -10,13 +10,15 @@ Caminhos completos no navegador, com contas de teste: 7 de 7
   5. presente parado, soltar
   6. chave Pix, presente pago e conferido
   7. mudar o plano sem mexer no que foi pago, desfazer, janela velha recusada, corrigir pagamento e juros que ficam ao reabrir
+Mais dois caminhos desta rodada: recusa que fica na tela, peças em fila com a rede lenta, tirar mesa e sentar todos, peça que não entrou e aviso do catálogo. Tudo certo.
 Arrastar de verdade, com mouse e com dedo imitado: pessoa até a mesa, família junta, peça nova no salão. Tudo certo.
 
 Revisões
   - Três revisores acharam 27 pontos (8 em mesas, 9 em pagamentos, 10 na aparência). 19 foram corrigidos logo; os outros 8, só em parte, foram fechados na rodada seguinte.
   - O revisor de PRs devolveu 7 pontos de pagamento e depois 62 do projeto inteiro (2 graves, 21 médios, 39 baixos), mais 1 de contrato que encolhia sem avisar.
   - Três revisores novos, um com o servidor de verdade e dois navegadores, acharam mais 21 (7 médios e 14 baixos). Um quarto repetiu os 21 já corrigidos e achou 5 baixos, também corrigidos.
-Volta do banco: a última mudança (Como paga) foi aplicada, desfeita e aplicada de novo em um banco descartável, feito da cópia de segurança. Os dados voltaram iguais.
+  - O revisor de PRs devolveu mais 11 pontos (2 médios e 9 baixos) e 4 antigos: todos corrigidos. Cinco revisores novos conferiram esses consertos em duas voltas e acharam mais 13 pontos, também corrigidos. Os últimos 5 consertos têm teste, mas não passaram por outra volta de revisores.
+Volta do banco: as duas últimas mudanças (Como paga e Solta nome copiado) foram aplicadas, desfeitas e aplicadas de novo em um banco descartável, feito da cópia de segurança. Os dados voltaram iguais. Essa cópia não tinha fornecedor escolhido: a ida e a volta com nomes copiados estão provadas em um teste.
 Sem chaves de e-mail e de fotos, em modo de produção e sem Docker: o site abre, cria conta e mostra o painel, sem erro 500.
 Regras de pagamento no servidor (pago por fora, dia futuro nas duas rotas, janela velha ao salvar e ao apagar, à vista maior que o total): cada uma foi retirada de propósito, e um teste falhou em todas as vezes.
 Correções só de aparência ou de toque na tela foram conferidas no navegador, sem teste automático.
