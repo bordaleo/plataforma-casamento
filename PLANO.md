@@ -463,7 +463,7 @@ Todas permitem uso comercial.
 - [ ] Testar foto privada e remoção da localização com uma conta real do Cloudinary
 - [ ] Conferir no Render se o limite de tentativas enxerga cada visitante, e não o intermediário
 - [ ] Validade do convite e como remover alguém do evento
-- [ ] Criptografar as chaves de sessão guardadas no banco
+- [ ] Criptografar as chaves de sessão guardadas no banco (`ProtectKeysWithCertificate`). A chave Pix e o nome de quem recebe usam o mesmo segredo: hoje, quem copiar o banco inteiro consegue abri-los
 - [ ] Fixar as versões exatas dos pacotes
 - [ ] Termos de uso, privacidade e exclusão de dados
 - [ ] Transformar as letras dos logos em desenho

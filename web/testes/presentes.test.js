@@ -3,7 +3,7 @@ import { existsSync } from 'node:fs';
 import test from 'node:test';
 import { catalogo, outrasFotos } from '../src/lib/catalogo.js';
 import { painelDeExemplo } from '../src/lib/painel-exemplo.js';
-import { cabeEm, comoPresente, comparar, dicas, divisaoBoa, gostos, montarLista, parecidoCom, parteDe } from '../src/lib/presentes.js';
+import { cabeEm, comoPresente, comparar, dicas, divisaoBoa, gostos, mesmoProduto, montarLista, parecidoCom, parteDe } from '../src/lib/presentes.js';
 
 test('todo item do catálogo tem foto e custa o que custa na loja', () => {
   for (const c of catalogo) {
@@ -22,6 +22,18 @@ test('o nome escrito acha a foto certa', () => {
   assert.equal(acha('Máquina de lavar'), 'lavadora');
   assert.equal(acha('Copos'), 'tacas');
   assert.equal(acha('Ventilador'), undefined);
+});
+test('o preço de loja só entra sozinho quando é o mesmo produto', () => {
+  const vale = (n) => mesmoProduto(n, parecidoCom(n));
+  for (const n of ['Sofá', 'jogo de panelas', 'Jogo de panela', 'Air fryer', 'TV', 'Micro-ondas']) assert.ok(vale(n), n);
+  for (const n of ['Capa de sofá', 'Panela de arroz', 'Frigideira', 'Garrafa de vinho', 'Cooktop', 'Lava e seca', 'Toalha de mesa', 'Ventilador']) assert.ok(!vale(n), n);
+});
+test('a lista sugerida cobre os convites sem mudar o total de cada presente', () => {
+  for (const g of [['casa'], ['pronta'], ['viagem']]) {
+    const antes = new Map(catalogo.map((c) => [c.nome, comoPresente(c)])), l = montarLista(g, { convites: 48 });
+    assert.ok(l.reduce((s, p) => s + p.partes, 0) >= 48, g.join() + l.reduce((s, p) => s + p.partes, 0));
+    for (const p of l) assert.equal(p.valor * p.partes, antes.get(p.nome).valor * antes.get(p.nome).partes, p.nome);
+  }
 });
 test('dividir nunca deixa centavo quebrado nem falta dinheiro', () => {
   assert.equal(parteDe(39000, 3), 13000); assert.equal(parteDe(40000, 3), 13400); assert.equal(divisaoBoa(15000), 1);

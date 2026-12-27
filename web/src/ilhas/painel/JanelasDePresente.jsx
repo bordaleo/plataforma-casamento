@@ -1,9 +1,9 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { catalogo, outrasFotos } from '../../lib/catalogo.js';
 import { lerReais, reais } from '../../lib/contas.js';
 import { mesComAno } from '../../lib/festa.js';
 import { dia } from '../../lib/frases.js';
-import { campos, comoPresente, comparar, daFesta, dadas, divisaoBoa, doCatalogo, fotoDe, gostos, montarLista, paraEnviar, parecidoCom, parteDe } from '../../lib/presentes.js';
+import { campos, comoPresente, comparar, daFesta, dadas, divisaoBoa, doCatalogo, fotoDe, gostos, mesmoProduto, montarLista, paraEnviar, parecidoCom, parteDe } from '../../lib/presentes.js';
 import { paraWhatsApp } from '../../lib/festa.js';
 import { Apagar, Formulario } from './Janela.jsx';
 
@@ -30,12 +30,16 @@ function Fotos({ foto, escolher, fechar }) {
 export function Presente({ d, p, ideia, agir }) {
   const base = p ?? ideia, [nome, setNome] = useState(base?.nome ?? ''), [total, setTotal] = useState(base ? paraEnviar(base.valor * base.partes) : ''), [partes, setPartes] = useState(base?.partes ?? 1);
   const [foto, setFoto] = useState(base?.foto ?? null), [arquivo, setArquivo] = useState(null), [mexeuNaFoto, setMexeuNaFoto] = useState(!!base?.foto), [vendoFotos, setVendoFotos] = useState(false);
-  const [loja, setLoja] = useState(base?.loja ?? null), [mexeuNaLoja, setMexeuNaLoja] = useState(!!base), [compara, setCompara] = useState(!!base?.loja || !base);
+  const emTexto = (l) => ({ de: l ? paraEnviar(l.de) : '', ate: l ? paraEnviar(l.ate) : '', vistoEm: l?.vistoEm ?? null });
+  const [precos, setPrecos] = useState(emTexto(base?.loja)), [mexeuNaLoja, setMexeuNaLoja] = useState(!!base), caixa = useRef(null), [compara, setCompara] = useState(!!base?.loja || !base);
   const inteiro = lerReais(total) ?? 0, n = Math.max(1, Math.floor(Number(partes) || 1)), valor = inteiro ? parteDe(inteiro, n) : 0, achado = useMemo(() => parecidoCom(nome), [nome]);
+  // Um campo vazio copia o outro; os dois vazios são "sem comparação".
+  const de = lerReais(precos.de) || lerReais(precos.ate), ate = lerReais(precos.ate) || de;
+  const loja = de ? { de: Math.min(de, ate), ate: Math.max(de, ate), vistoEm: precos.vistoEm ?? d.hoje } : null;
   const escrever = (t) => {
     setNome(t); const c = parecidoCom(t), s = c && comoPresente(c);
     if (!mexeuNaFoto) setFoto(s?.foto ?? null);
-    if (!mexeuNaLoja) setLoja(s?.loja ?? null);
+    if (!mexeuNaLoja) setPrecos(emTexto(mesmoProduto(t, c) ? s.loja : null));
   };
   const c = compara && loja && valor ? comparar({ valor, partes: n, loja }) : null, boa = divisaoBoa(inteiro);
   const salvar = async (f) => {
@@ -44,8 +48,8 @@ export function Presente({ d, p, ideia, agir }) {
     await agir(p ? `/presentes/${p.id}` : '/presentes', dados, arquivo ? true : undefined);
     if (arquivo) await agir(`/presentes/${id}/foto`, d.exemplo ? { foto: arquivo, previa: foto } : { foto: arquivo });
   };
-  if (vendoFotos) return <Fotos foto={foto} escolher={(f, a) => { setFoto(f); setArquivo(a); setMexeuNaFoto(true); }} fechar={() => setVendoFotos(false)} />;
-  return <><Formulario botao={p ? 'Salvar' : 'Pôr na lista'} enviar={salvar}>
+  // O formulário fica montado atrás da galeria: o que já foi escrito não se perde.
+  return <>{vendoFotos && <Fotos foto={foto} escolher={(f, a) => { setFoto(f); setArquivo(a); setMexeuNaFoto(true); const x = caixa.current?.querySelector('form'); if (x) x.dataset.mexeu = ''; }} fechar={() => setVendoFotos(false)} />}<div className="formulario-do-presente" ref={caixa} hidden={vendoFotos}><Formulario botao={p ? 'Salvar' : 'Pôr na lista'} enviar={salvar}>
     <button type="button" className="foto-a-escolher" onClick={() => setVendoFotos(true)}>{foto ? <img src={foto} alt="" /> : <i aria-hidden="true"></i>}<span>{foto ? 'Trocar a foto' : 'Escolher uma foto'}</span></button>
     <label>O presente<input name="nome" maxLength="120" value={nome} onChange={(e) => escrever(e.target.value)} placeholder="Jogo de panelas" required /></label>
     <label>Uma frase sobre ele<input name="descricao" maxLength="200" defaultValue={base?.descricao ?? ''} placeholder={achado?.descricao ?? 'Opcional'} /></label>
@@ -54,10 +58,11 @@ export function Presente({ d, p, ideia, agir }) {
     {!total && achado && <button type="button" className="quieto" onClick={() => { setTotal(paraEnviar(achado.total)); setPartes(achado.partes); }}>Usar {reais(achado.total)} em {achado.partes} {achado.partes === 1 ? 'parte' : 'partes'}</button>}
     {valor > 0 && <p className="cada-uma">Cada pessoa dá <strong>{reais(valor)}</strong>.{n === 1 && boa > 1 && <> <button type="button" className="elo" onClick={() => setPartes(boa)}>Dividir em {boa} de {reais(parteDe(inteiro, boa))}</button></>}</p>}
     <label className="marcar"><input type="checkbox" checked={compara} onChange={(e) => setCompara(e.target.checked)} /> Mostrar quanto custa nas lojas</label>
-    {compara && <><div className="lado-a-lado">{[['de', 'De'], ['ate', 'Até']].map(([k, t]) => <label key={k}>{t}<span className="com-cifra">R$<input name={k} inputMode="decimal" defaultValue={loja ? paraEnviar(loja[k]) : ''} key={mexeuNaLoja ? k : `${k}${loja?.[k]}`} onChange={(e) => { const v = lerReais(e.target.value); setMexeuNaLoja(true); setLoja((l) => (v ? { de: l?.de ?? v, ate: l?.ate ?? v, [k]: v, vistoEm: d.hoje } : l)); }} placeholder="Opcional" /></span></label>)}</div>
+    {compara && <><div className="lado-a-lado">{[['de', 'De'], ['ate', 'Até']].map(([k, r]) => <label key={k}>{r}<span className="com-cifra">R$<input name={k} inputMode="decimal" value={precos[k]} onChange={(e) => { setMexeuNaLoja(true); setPrecos({ ...precos, [k]: e.target.value, vistoEm: d.hoje }); }} placeholder="Opcional" /></span></label>)}</div>
+      {!loja && achado?.loja && <button type="button" className="quieto" onClick={() => { setMexeuNaLoja(true); setPrecos(emTexto(comoPresente(achado).loja)); }}>Usar o preço de “{achado.nome}”</button>}
       <p className="miudo">{!loja ? 'Olhem em uma loja e escrevam o preço que viram. O convidado compara.' : c?.como === 'acima' ? `Vocês pedem ${reais(c.total)}, acima das lojas. O convidado vai notar.` : `Preço visto em ${mesComAno(loja.vistoEm)}. O convidado vê esta faixa ao lado do presente.`}</p></>}
   </Formulario>
-    {p && <Apagar pergunta="O presente some da lista dos convidados." agir={() => agir(`/presentes/${p.id}/excluir`)}>Tirar da lista</Apagar>}</>;
+    {p && <Apagar pergunta="O presente some da lista dos convidados." agir={() => agir(`/presentes/${p.id}/excluir`)}>Tirar da lista</Apagar>}</div></>;
 }
 
 /** Duas ou três escolhas viram uma lista inteira, com foto, preço e valores equilibrados. */
@@ -67,6 +72,7 @@ export function Catalogo({ d, s, ate, agir }) {
   const todos = [...daFesta(itens), ...catalogo.map(comoPresente)].filter((p) => !nomes.has(p.nome.toLowerCase()) && (!ate || p.valor <= ate));
   const [marcados, setMarcados] = useState([]);
   const lista = solto ? todos : montarLista(gosto, { convites: d.convites.length, itens, jaTem: d.presentes });
+  const vagas = lista.reduce((n, p) => n + p.partes, 0);
   const vai = lista.filter((p) => (solto ? marcados.includes(p.nome) : !fora.includes(p.nome))), ids = useMemo(() => new Map(), []);
   const troca = (l, set, x) => set(l.includes(x) ? l.filter((y) => y !== x) : [...l, x]);
   const por = async () => {
@@ -79,10 +85,11 @@ export function Catalogo({ d, s, ate, agir }) {
         : <><p>O que combina com vocês? Podem marcar mais de um.</p>
           <div className="gostos">{gostos.map((g) => <button key={g.id} type="button" aria-pressed={gosto.includes(g.id)} onClick={() => { troca(gosto, setGosto, g.id); setFora([]); }}><img src={fotoDe(g.foto)} alt="" /><strong>{g.nome}</strong></button>)}</div>
           <button type="button" className="elo" onClick={() => setSolto(true)}>Prefiro escolher um por um</button></>}
-      {lista.length > 0 && <><h3>{solto ? 'Ideias' : d.convites.length ? `Uma lista para ${d.convites.length} convites` : 'Uma lista para começar'}</h3>
+      {lista.length > 0 && <><h3>{solto ? 'Ideias' : d.convites.length && vagas >= d.convites.length ? `Uma lista para ${d.convites.length} convites` : 'Uma lista para começar'}</h3>
         {!solto && <p className="miudo">Valores variados, para todo bolso. Desmarquem o que não quiserem; depois dá para mudar tudo.</p>}
         <ul className="ideias-com-foto">{lista.map((p) => { const sim = vai.includes(p); return <li key={p.nome}><button type="button" aria-pressed={sim} onClick={() => (solto ? troca(marcados, setMarcados, p.nome) : troca(fora, setFora, p.nome))}><img src={p.foto} alt="" loading="lazy" /><strong>{p.nome}</strong><span>{reais(p.valor)}{p.partes > 1 && `, ${p.partes} partes`}</span></button></li>; })}</ul>
         <div className="por-na-lista"><Formulario botao={vai.length ? `Pôr ${vai.length} na lista` : 'Escolham pelo menos um'} enviar={() => (vai.length ? por() : Promise.reject(new Error('Escolham pelo menos um presente.')))} /></div></>}
+      {!solto && gosto.length > 0 && !lista.length && <p className="vazio">{gosto.includes('festa') ? 'Ponham primeiro o jantar, o DJ ou a foto na tela Festa. Depois a gente divide em partes para os convidados.' : 'Tudo o que combina com isso já está na lista de vocês.'}</p>}
       {solto && !lista.length && <p className="vazio">Tudo o que a gente sugere já está na lista de vocês.</p>}
     </div>
   );
@@ -96,17 +103,17 @@ export function Pix({ d, agir }) {
   const e = d.evento, [tipo, setTipo] = useState(e.pix?.tipo ?? 'Aleatoria'), [, , exemplo, teclado] = tipos.find((t) => t[0] === tipo), [tirando, setTirando] = useState(false);
   return <>
     {e.pixNovo && <section className="pix-esperando"><h3>Uma troca está esperando</h3><p>{e.pixNovo.quem ?? 'Alguém'} pediu para usar {e.pixNovo.chave}, no nome de {e.pixNovo.nome}. Vale a partir de {quando(e.pixNovo.valeEm)}.</p>
-      {e.pixNovo.minha ? <p className="miudo">Se a outra pessoa do casal entrar aqui e confirmar, vale na hora.</p> : <Formulario botao="Confirmar a troca" enviar={(c) => agir('/pix', { acao: 'confirmar', senha: c.senha }, { recado: 'A nova chave já vale.' })}><Senha /></Formulario>}
-      <Apagar pergunta="Continua valendo a chave de antes." confirma="Cancelar a troca" agir={() => agir('/pix', { acao: 'cancelar' }, { recado: 'Troca cancelada.' })}>Cancelar a troca</Apagar></section>}
+      {e.pixNovo.minha ? <p className="miudo">Se a outra pessoa do casal entrar aqui e confirmar, vale na hora.</p> : <Formulario botao="Confirmar a troca" enviar={(c) => agir('/pix', { acao: 'confirmar', conta: e.pixNovo.id, senha: c.senha }, { recado: 'A nova chave já vale.' })}><Senha /></Formulario>}
+      <Apagar pergunta="Continua valendo a chave de antes." confirma="Cancelar a troca" agir={() => agir('/pix', { acao: 'cancelar', conta: e.pixNovo.id }, { recado: 'Troca cancelada.' })}>Cancelar a troca</Apagar></section>}
     {e.pix && <p>Hoje os presentes vão para <strong>{e.pix.chave}</strong>, no nome de {e.pix.nome}.</p>}
-    <Formulario botao={e.pix ? 'Trocar a chave' : 'Guardar a chave'} enviar={(c) => agir('/pix', { ...c, acao: 'guardar' }, { recado: e.pix ? 'Pronto. Vejam em Presentes quando a nova passa a valer.' : 'Pronto. Os convidados já veem o Pix.' })}>
+    <Formulario botao={e.pix ? 'Trocar a chave' : 'Guardar a chave'} enviar={(c) => agir('/pix', { ...c, acao: 'guardar' }, { recado: e.pix || e.jaTevePix ? 'Pronto. Vejam em Presentes quando a nova passa a valer.' : e.publicado ? 'Pronto. Os convidados já veem o Pix.' : 'Pronto. Os convidados veem o Pix quando o site estiver no ar.' })}>
       <fieldset className="escolhas"><legend>Que chave é?</legend><div className="fichas">{tipos.map(([id, n]) => <label key={id}><input type="radio" name="tipo" value={id} checked={tipo === id} onChange={() => setTipo(id)} /><span>{n}</span></label>)}</div></fieldset>
       <label>A chave<input key={tipo} name="chave" type={teclado} maxLength="77" autoComplete="off" placeholder={exemplo} required />{tipo === 'Cpf' || tipo === 'Celular' ? <small>Quem abrir o Pix pelo convite consegue ver este número. A chave aleatória não mostra nada de vocês.</small> : null}</label>
       <label>Nome de quem recebe, como está no banco<input name="nome" maxLength="80" defaultValue={e.pix?.nome} placeholder="Marina Alves de Souza" required /><small>O convidado confere este nome antes de pagar.</small></label>
       {!d.exemplo && <Senha />}
-      <p className="miudo">{e.pix ? 'A troca vale em 24 horas, ou na hora em que a outra pessoa confirmar. Os dois recebem um e-mail.' : 'O dinheiro vai direto para a conta de vocês. A gente não recebe, não segura e não cobra nada.'} Depois de guardar, abram um convite e façam um Pix de teste.</p>
+      <p className="miudo">{e.pix || e.jaTevePix ? 'A troca vale em 24 horas, ou na hora em que a outra pessoa confirmar. Os dois recebem um e-mail.' : 'O dinheiro vai direto para a conta de vocês. A gente não recebe, não segura e não cobra nada.'} Depois de guardar, abram um convite e façam um Pix de teste.</p>
     </Formulario>
-    {e.pix && (tirando ? <Formulario botao="Tirar a chave" enviar={(c) => agir('/pix', { acao: 'tirar', senha: c.senha }, { recado: 'Os convidados não veem mais o Pix.' })}>{!d.exemplo && <Senha />}</Formulario> : <button type="button" className="quieto" onClick={() => setTirando(true)}>Tirar a chave</button>)}
+    {e.pix && (tirando ? <Formulario botao="Tirar a chave" enviar={(c) => agir('/pix', { acao: 'tirar', senha: c.senha }, { recado: 'Os convidados não veem mais o Pix.' })}><p>Depois de tirar, uma chave nova pode levar 24 horas para valer.</p>{!d.exemplo && <Senha />}</Formulario> : <button type="button" className="quieto" onClick={() => setTirando(true)}>Tirar a chave</button>)}
   </>;
 }
 

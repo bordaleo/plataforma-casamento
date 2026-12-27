@@ -15,7 +15,7 @@ function Nomes({ nome }) {
 }
 
 /** O site do casal. O painel usa esta mesma peça para mostrar como está ficando. */
-export default function Site({ dados, presenca, dar, lugares, meus }) {
+export default function Site({ dados, presenca, dar, lugares, meus, passou }) {
   const { casamento: c, presentes, hoje, convite } = dados;
   const pendente = convite?.pessoas.some((p) => p.resposta === 'Pendente');
   const mapa = c.enderecoDoLocal || c.local;
@@ -44,7 +44,7 @@ export default function Site({ dados, presenca, dar, lugares, meus }) {
       {presenca ?? <section className="sem-convite"><h2>Você <em>vai?</em></h2><p>Para responder, abra o link que o casal mandou para você. Ele é só seu. Não achou? Peça a eles.</p></section>}
       {lugares}
       {meus}
-      {presentes.length > 0 && <ListaDePresentes presentes={presentes} convite={convite} pix={convite?.pix} dar={dar} />}
+      {presentes.length > 0 && <ListaDePresentes presentes={presentes} convite={convite} pix={convite?.pix} dar={dar} passou={passou} />}
       <footer><p>Feito com <Logo /></p></footer>
     </div>
   );

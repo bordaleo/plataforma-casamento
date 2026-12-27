@@ -21,6 +21,12 @@ export function parecidoCom(nome) {
   return achou;
 }
 
+/** O preço de loja só entra sozinho quando é o mesmo produto: "Capa de sofá" lembra o sofá na foto, mas não custa igual. */
+export function mesmoProduto(nome, c) {
+  const um = (t) => limpo(t).replace(/[^a-z0-9]+/g, ' ').trim().replace(/s\b/g, '');
+  return !!c?.loja && [c.nome, ...(c.mesmos ?? [])].some((n) => um(n) === um(nome));
+}
+
 export const paraEnviar = (reaisEmCentavos) => (reaisEmCentavos / 100).toFixed(2).replace('.', ',');
 /** Um item do catálogo no formato que a lista usa. */
 export function comoPresente(c) {
@@ -57,6 +63,13 @@ export function montarLista(escolhidos, { convites = 0, itens = [], jaTem = [] }
     const f = filas[rodada % filas.length], p = tira(f, (x) => cota[faixa(x.valor)] > 0) ?? (rodada >= 30 ? f.shift() : null);
     if (p) { cota[faixa(p.valor)]--; lista.push(p); }
   }
+  // Quem monta a lista não pode deixar faltar: se as partes não cobrem os convites, divide mais os presentes que aguentam.
+  let vagas = lista.reduce((s, p) => s + p.partes, 0);
+  for (const p of [...lista].sort((a, b) => b.valor - a.valor)) {
+    const total = p.valor * p.partes; let n = Math.min(p.partes * 2, Math.floor(total / 4000), p.partes + convites - vagas);
+    while (n > p.partes && total % (n * 100)) n--;
+    if (vagas < convites && n > p.partes) { vagas += n - p.partes; [p.valor, p.partes] = [total / n, n]; }
+  }
   return lista.sort((a, b) => a.valor - b.valor);
 }
 
@@ -83,7 +96,7 @@ export function valoresParaEscolher(presentes) {
 export function dicas(d) {
   const l = d.presentes, r = [], por = (id, titulo, texto, botao, faz) => r.push({ id, titulo, texto, botao, faz });
   if (!l.length) return r;
-  const livres = l.filter((p) => dadas(p) < p.partes), vagas = livres.reduce((s, p) => s + p.partes - dadas(p), 0), semPresente = d.convites.filter((c) => !l.some((p) => p.promessas.some((x) => x.conviteId === c.id))).length;
+  const livres = l.filter((p) => dadas(p) < p.partes), vagas = livres.reduce((s, p) => s + p.partes - dadas(p), 0), semPresente = d.convites.filter((c) => !(c.pessoas?.length && c.pessoas.every((p) => p.resposta === 'NaoVai')) && !l.some((p) => p.promessas.some((x) => x.conviteId === c.id))).length;
   const caro = l.find((p) => p.partes === 1 && p.valor > 40000 && !dadas(p));
   if (caro) { const n = divisaoBoa(caro.valor); por('dividir', `Dividam “${caro.nome}”`, `Pouca gente dá ${reais(caro.valor)} de uma vez. Em ${n} partes, fica ${reais(parteDe(caro.valor, n))} para cada pessoa.`, `Dividir em ${n}`, { editar: caro.id, campos: campos({ ...caro, valor: parteDe(caro.valor, n), partes: n }) }); }
   if (semPresente > vagas) por('vagas', 'Vai faltar presente', `São ${semPresente} convites que ainda não escolheram e só ${vagas} ${vagas === 1 ? 'opção livre' : 'opções livres'}.`, 'Pôr mais opções', { abrir: { tipo: 'catalogo' } });

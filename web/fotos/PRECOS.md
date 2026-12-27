@@ -26,7 +26,7 @@ Vistos em 27/12/2026. São faixas de modelos comuns, não o menor preço do merc
 - Fast Shop: Tramontina Vancouver antiaderente 4,5 L grafite, R$ 214.36. https://site.fastshop.com.br/panela-de-pressao-45l-20cm-vancouver-antiaderente-grafite---tramontina-182037/p
 - Amazon (via Terra Ofertas): Tramontina Arizona indução 4,5 L, R$ 289.00. https://www.terra.com.br/ofertas/tramontina
 
-## facas: R$ 110 a R$ 280
+## facas: R$ 110 a R$ 260
 
 - Tejo: Tramontina Plenus com cepo 6 peças 23498/028, R$ 110.20. https://www.tejo.com.br/churrasco/jogo-de-facas/jogo-de-facas-com-cepo-plenus-6-pecas-tramontina-23498028
 - Fast Shop: Brinox Cross 7 peças com cepo, R$ 123.29. https://site.fastshop.com.br/conjunto-de-facas-7-pecas-com-cepo-cross-53763/p
@@ -56,7 +56,7 @@ Vistos em 27/12/2026. São faixas de modelos comuns, não o menor preço do merc
 - Fast Shop (via Terra Ofertas): Arno Easy Fry Turbo AFI6 6 L preta, R$ 399.00. https://www.terra.com.br/ofertas/arno
 - Loja Electrolux: Electrolux por Rita Lobo 5,1 L cinza EAF170, R$ 419.90. https://loja.electrolux.com.br/eletroportateis/air-fryer
 
-## jantar-louca: R$ 230 a R$ 500
+## jantar-louca: R$ 245 a R$ 500
 
 - Magazine Luiza: Tramontina Silvia porcelana branca, 20 peças (Pix), R$ 244.90. https://www.magazineluiza.com.br/busca/20+peca
 - Casas Bahia: Tramontina Leonora porcelana, 20 peças (Pix), R$ 258.70. https://www.casasbahia.com.br/aparelho-de-jantar-tramontina-leonora-20-pecas-porcelana/p/55072311
@@ -80,7 +80,7 @@ Vistos em 27/12/2026. São faixas de modelos comuns, não o menor preço do merc
 - Amazon (via Terra Ofertas): Tramontina Laguna 42 peças com facas para churrasco, R$ 235.78. https://www.terra.com.br/ofertas/tramontina/faqueiro
 - Amazon (via Terra Ofertas): Tramontina Cosmos 42 peças com facas para churrasco, R$ 350.26. https://www.terra.com.br/ofertas/tramontina/faqueiro
 
-## cafeteira: R$ 400 a R$ 690
+## cafeteira: R$ 430 a R$ 690
 
 - Amazon (via Terra Ofertas): Arno Dolce Gusto Genio S Basic, R$ 431.47. https://www.terra.com.br/ofertas/arno
 - Amazon (via Terra Ofertas): Arno Dolce Gusto Genio S Plus preta 110 V, R$ 529.99. https://www.terra.com.br/ofertas/arno
@@ -112,7 +112,7 @@ Vistos em 27/12/2026. São faixas de modelos comuns, não o menor preço do merc
 - Brastemp (via Terra Ofertas): Brastemp BMS46AB 32 L branco 220 V, R$ 665.56. https://www.terra.com.br/ofertas/brastemp
 - Electrolux (loja oficial): Micro-ondas Electrolux 31 L (MI41S), R$ 699.00. https://loja.electrolux.com.br/micro-ondas-painel-integrado-electrolux-mi41s/p
 
-## jogo-cama: R$ 350 a R$ 550
+## jogo-cama: R$ 400 a R$ 550
 
 - MadeiraMadeira: Jogo Cama Queen Döhler 200 Fios Rubi Julia, R$ 404.70. https://www.madeiramadeira.com.br/jogo-cama-queen-dohler-200-fios-rubi-julia-739560286.html
 - MadeiraMadeira: Jogo Cama Queen Buddemeyer 200 Fios Gran Percalle Castillo, R$ 467.91. https://www.madeiramadeira.com.br/jogo-cama-queen-buddemeyer-200-fios-gran-percalle-castillo-237261502.html
@@ -189,7 +189,7 @@ Vistos em 27/12/2026. São faixas de modelos comuns, não o menor preço do merc
 - Lojas Colombo: Electrolux LET12 12 kg, R$ 1899.00. https://www.colombo.com.br/produto/Eletrodomesticos/Maquina-de-Lavar-Electrolux-12-kg-Compacta-Economica-e-Pre-diluicao-LET12
 - Brastemp (via Terra Ofertas): Brastemp BWF14AB 14 kg branca 110 V, R$ 2025.36. https://www.terra.com.br/ofertas/brastemp
 
-## tv: R$ 1900 a R$ 2750
+## tv: R$ 2050 a R$ 2750
 
 - WebContinental: AOC 50U7066/78G 50" 4K Roku TV, R$ 2048.03. https://www.webcontinental.com.br/smart-tv-aoc-50u7066-78g-50-4k-dled-va-roku-tv-preto-wi-fi-hdmi-usb-ethernet-rf-spdif-bivolt-003082004986/p
 - Amazon (via Terra Ofertas): LG NU850 50" 4K Nanocell, R$ 2299.00. https://www.terra.com.br/ofertas/lg/tv
@@ -213,7 +213,7 @@ Vistos em 27/12/2026. São faixas de modelos comuns, não o menor preço do merc
 - MadeiraMadeira: Bom Pastor Malibu 3 lugares 2,30 m retrátil e reclinável veludo, R$ 1881.00. https://www.madeiramadeira.com.br/sofa-3-lugares-2-30m-retratil-e-reclinavel-malibu-bom-pastor-chumbo-veludo-luxo-247929266.html
 - MadeiraMadeira: Yescasa Barcelona retrátil 3 lugares linho bege 200 cm, R$ 2199.98. https://www.madeiramadeira.com.br/sofa-retratil-3-lugares-linho-bege-barcelona-200cm-yescasa-868975.html
 
-## malas: R$ 640 a R$ 1150
+## malas: R$ 640 a R$ 790
 
 - Sestini (loja oficial): Kit 2 malas média e bordo ABS Basic grafite, R$ 640.01. https://www.sestini.com.br/kit-2-malas-de-viagem-media-e-bordo-em-abs-basic--grafite/p
 - Sestini (loja oficial): Kit 2 malas grande e bordo ABS Essencial 2 preto, R$ 707.91. https://www.sestini.com.br/kit-2-malas-de-viagem-grande-e-bordo-em-abs-essencial-2--preto/p

@@ -79,20 +79,20 @@ export default function Casamento() {
       return recado && setAviso(recado);
     }
     try { await enviar(caminho + rota, campos); }
-    catch (x) { if (['mudou', 'acabou', 'prazo', 'lugar', 'escolha'].includes(x.codigo)) pedir(caminho).then(setD, () => {}); throw x; }
+    catch (x) { if (['mudou', 'acabou', 'prazo', 'lugar', 'escolha', 'precomudou'].includes(x.codigo)) pedir(caminho).then(setD, () => {}); throw x; }
     if (recado) setAviso(recado);
     await carregar(true);
   };
   const pago = pagando && d.convite?.promessas.find((x) => x.id === pagando);
-  const daParaDar = d.casamento.data && d.hoje <= d.casamento.data;
+  const daParaDar = d.casamento.data && d.hoje <= d.casamento.data, escolhido = presente && d.presentes.find((p) => p.id === presente.id);
   return (
     <main>
       {(exemplo || !d.casamento.publicado) && <p className="so-o-casal">{exemplo ? 'Convite de exemplo, com um casal inventado.' : 'Só vocês veem esta página. Ela ainda não está no ar.'}</p>}
-      <Site dados={d} lugares={d.salao && d.convite && <Lugares d={d} agir={agir} avisar={setAviso} />} dar={daParaDar ? (p, partes) => setPresente({ p, partes }) : undefined}
+      <Site dados={d} lugares={d.salao && d.convite && <Lugares d={d} agir={agir} avisar={setAviso} />} dar={daParaDar ? (p, partes) => setPresente({ id: p.id, partes }) : undefined} passou={!!d.casamento.data && !daParaDar}
         meus={<MeusPresentes d={d} pagar={setPagando} desistir={(id) => agir(`/promessas/${id}/desistir`, {}, 'O presente voltou para a lista.')} />} presenca={d.convite && <Presenca d={d} agir={agir} />} />
-      {presente && <Janela titulo={presente.p.nome} fechar={() => setPresente(null)}><Dar d={d} {...presente} enviarPresente={async (f) => {
+      {escolhido && <Janela titulo={escolhido.nome} fechar={() => setPresente(null)}><Dar d={d} p={escolhido} partes={presente.partes} enviarPresente={async (f) => {
         const jaPaga = d.convite.pix && f.mes === d.hoje.slice(0, 7);
-        await agir(`/presentes/${presente.p.id}`, f, jaPaga ? '' : 'Combinado. A promessa já está no painel do casal.');
+        await agir(`/presentes/${escolhido.id}`, f, jaPaga ? '' : 'Combinado. A promessa já está no painel do casal.');
         setPresente(null); if (jaPaga) setPagando(f.id);
       }} /></Janela>}
       {pago && <Janela titulo={pago.presente} fechar={() => setPagando(null)}><Pagar d={d} x={pago} avisar={(id, sim) => agir(`/promessas/${id}/paguei`, { paguei: sim ? 'sim' : 'nao' })} /></Janela>}
