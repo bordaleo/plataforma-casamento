@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { fluxo, lerReais, pagamentos, parcelar, podemosFechar, seFosseHoje, situacao, mesesRestantes } from '../src/lib/contas.js';
+import { fluxo, lerReais, pagamentos, parcelar, podemosFechar, seFosseHoje, situacao, mesesRestantes, historico, projetar, taxaDoMes } from '../src/lib/contas.js';
 import { casal, itens, parcelasDoCartorio, ritmo } from '../src/lib/exemplo.js';
 import { painelDeExemplo } from '../src/lib/painel-exemplo.js';
 
@@ -67,7 +67,7 @@ test('lê valores com a mesma regra do C#', () => {
 });
 test('conta mês a mês por mês de calendário, como o C#', () => {
   const s = (hoje, data) => situacao({ hoje, evento: { data, meta: 100 }, aportes: [], itens: [] });
-  assert.equal(s('2026-12-26', '2027-03-10').mesesDeCaixa, 3);
+  assert.equal(s('2026-12-26', '2027-03-10').mesesDeCaixa, 2);   // os depósitos seguem o "Faltam 2 meses"
   assert.equal(s('2026-12-26', '2027-03-10').meses, 2);
   assert.equal(s('2027-01-10', '2027-01-25').mesesDeCaixa, 0);
 });
@@ -80,4 +80,87 @@ test('o dinheiro que já existia não vira média mensal', () => {
   const s = (aportes) => situacao({ hoje: '2026-12-26', evento: { data: null, meta: 0 }, aportes, itens: [] }).ritmo;
   assert.equal(s([{ data: '2026-12-26', valor: 740000 }]), 0);
   assert.equal(s([{ data: '2026-12-26', valor: 30000 }, { data: '2026-11-01', valor: 740000 }]), 10000);
+});
+
+test('o rendimento estimado desconta o maior imposto e nunca é inventado sem taxa', () => {
+  const taxas = { cdi: 13.65, poupanca: 0.6694 };
+  const cdb = taxaDoMes({ rende: 'Cdi', porcentoDoCdi: 100 }, taxas);
+  assert.ok(cdb > 0.0082 && cdb < 0.0084, String(cdb));          // 1,07% ao mês menos 22,5%
+  assert.equal(taxaDoMes({ rende: 'Poupanca' }, taxas), 0.006694);
+  assert.equal(taxaDoMes({ rende: 'NaoRende' }, null), 0);
+  assert.equal(taxaDoMes({ rende: 'Cdi' }, null), null);
+  assert.equal(taxaDoMes({ rende: 'NaoInformado' }, taxas), null);
+});
+test('a projeção soma o combinado do mês e só rende sobre o que ainda está na conta', () => {
+  assert.deepEqual(projetar({ guardado: 100000, caixa: 100000, porMes: 10000, meses: 2, taxa: 0.01 }).map((l) => l.junto), [100000, 111000, 122110]);
+  assert.equal(projetar({ guardado: 100000, caixa: 0, porMes: 0, meses: 3, taxa: 0.01 }).at(-1).junto, 100000);
+  const gasta = projetar({ guardado: 100000, caixa: 100000, porMes: 0, meses: 2, taxa: 0.01, contas: [{ mes: 1, valor: 101000 }] });
+  assert.deepEqual(gasta.map((l) => l.rendeu), [0, 1000, 1000]);
+});
+test('rendimento, valor inicial, retirada e presente não viram esforço do mês', () => {
+  const s = situacao({ hoje: '2026-12-26', taxas: null, evento: { data: '2027-02-26', meta: 1000000, porMes: 50000, rende: 'Cdi' }, itens: [], aportes: [
+    { tipo: 'Inicial', data: '2026-12-01', valor: 300000 }, { tipo: 'Guardado', data: '2026-12-02', valor: 20000 }, { tipo: 'Guardado', data: '2026-11-02', valor: 40000 },
+    { tipo: 'Rendimento', data: '2026-12-20', valor: 2500 }, { tipo: 'Retirada', data: '2026-12-21', valor: -10000 }, { tipo: 'Guardado', presente: true, data: '2026-12-22', valor: 7000 }] });
+  assert.deepEqual([s.guardado, s.doMes, s.ritmo, s.rendeu, s.rendePorMes, s.plano, s.noDia], [359500, 20000, 20000, 2500, null, 50000, 459500]);
+});
+test('dois depósitos no primeiro dia já contam no mês, sem virar média', () => {
+  const s = situacao({ hoje: '2026-12-26', evento: { data: '2028-02-26', meta: 1000000 }, itens: [], aportes: [{ tipo: 'Guardado', data: '2026-12-26', valor: 50000 }, { tipo: 'Guardado', data: '2026-12-26', valor: 100000 }] });
+  assert.deepEqual([s.guardado, s.doMes, s.ritmo], [150000, 150000, 0]);
+});
+test('marcar a parcela deste mês como paga não muda a previsão', () => {
+  const com = (pagoEm) => situacao({ hoje: '2026-12-20', taxas: { cdi: 13.65, poupanca: 0.6694 }, evento: { data: '2027-12-26', meta: 0, porMes: 100000, rende: 'Cdi', porcentoDoCdi: 100 }, aportes: [{ tipo: 'Inicial', data: '2026-11-01', valor: 2000000 }],
+    itens: [{ id: 1, nome: 'Sítio', previsto: 1500000, contratado: 1500000, parcelas: [{ numero: 1, valor: 1500000, vencimento: '2026-12-28', pagoEm }] }] }).noDia;
+  assert.equal(com(null), com('2026-12-20'));
+});
+test('a previsão usa os mesmos meses que o título mostra e diz o que falta para a festa', () => {
+  const s = situacao({ hoje: '2026-12-27', evento: { data: '2028-02-26', meta: 3000000, porMes: 150000 }, aportes: [{ tipo: 'Inicial', data: '2026-12-01', valor: 130000 }], itens: [{ id: 1, nome: 'Festa', previsto: 2200000, contratado: null, parcelas: [] }] });
+  assert.deepEqual([s.meses, s.noDia, s.faltaNoDia, s.paraAFesta], [13, 130000 + 13 * 150000, 120000, 160000]);
+  assert.equal(situacao({ hoje: '2026-12-01', evento: { data: '2026-12-26', meta: 0, porMes: 150000 }, aportes: [{ data: '2026-11-01', valor: 1000 }], itens: [] }).noDia, 1000);
+});
+test('o contrato que não cabe mostra o pior mês, e não só o primeiro', () => {
+  const r = podemosFechar({ guardado: casal.guardado, porMes: ritmo, meses: 14, total: 1440000, entrada: 720000, vezes: 3, outras: parcelasDoCartorio });
+  assert.ok(r.pior.saldo < r.furo.saldo); assert.equal(r.pior.saldo, r.menor);
+});
+test('o histórico acumula por mês e termina no total de hoje', () => {
+  assert.deepEqual(historico([{ data: '2026-10-05', valor: 100 }, { data: '2026-12-01', valor: 50 }], '2026-12-26'), [{ mes: -2, junto: 100 }, { mes: -1, junto: 100 }, { mes: 0, junto: 150 }]);
+});
+
+// ——— Achados da segunda revisão ———
+const festaDe = (muda = {}, evento = {}) => situacao({ hoje: '2026-12-27', taxas: null, evento: { data: '2027-12-27', meta: 0, ...evento }, aportes: [], itens: [], ...muda });
+const contrato = (id, valor, parcelas) => ({ id, nome: `Contrato ${id}`, previsto: valor, contratado: valor, parcelas: parcelas.map(([v, vencimento, pagoEm = null], i) => ({ numero: i + 1, valor: v, vencimento, pagoEm })) });
+test('o contrato já pago continua pago, mesmo quando outro vem antes na ordem', () => {
+  const s = festaDe({ aportes: [{ tipo: 'Inicial', data: '2026-12-01', valor: 1000000 }], itens: [contrato(1, 800000, [[800000, '2027-06-01']]), contrato(2, 500000, [[500000, '2026-12-02', '2026-12-02']])] });
+  const [a, b] = s.festa.itens;
+  assert.equal(b.estado, 'coberto'); assert.notEqual(a.estado, 'coberto');
+  assert.equal(a.falta, 300000);
+});
+test('o fluxo aponta o mês em que falta dinheiro, mesmo quando o total fecha', () => {
+  const s = festaDe({ aportes: [{ tipo: 'Inicial', data: '2026-12-01', valor: 100000 }], itens: [contrato(1, 900000, [[900000, '2027-02-10']])] }, { porMes: 100000 });
+  assert.equal(s.faltaNoDia, 0); assert.equal(s.furo.mes, 2); assert.equal(s.pior.saldo, -600000);
+  assert.ok(s.paraAFesta >= 400000);
+});
+test('item sem preço é contado à parte', () => assert.equal(festaDe({ itens: [{ id: 1, nome: 'DJ', previsto: 0, contratado: null, parcelas: [] }] }).semPreco, 1));
+test('quem passa do contrato por pessoa conta como valor a mais', () => {
+  const s = festaDe({ itens: [{ ...contrato(1, 160000, []), porPessoa: 40000, unidades: 8, contratadas: 4 }] });
+  assert.deepEqual([s.orcado, s.foraDoContrato[0].aMais], [320000, 4]);
+});
+test('faltando menos de um mês, a previsão não inventa um mês inteiro', () => {
+  const s = festaDe({ aportes: [{ tipo: 'Inicial', data: '2026-12-01', valor: 100000 }] }, { data: '2027-01-10', porMes: 50000 });
+  assert.deepEqual([s.mesesDeCaixa, s.noDia, s.dias, s.meses], [0, 100000, 14, 1]);
+});
+test('pagar mais do que está anotado vira pergunta, e não dívida', () => {
+  const s = festaDe({ aportes: [{ tipo: 'Inicial', data: '2026-12-01', valor: 100000 }], itens: [contrato(1, 300000, [[300000, '2026-12-02', '2026-12-02']])] });
+  assert.deepEqual([s.semOrigem, s.naConta, s.furo], [200000, 0, null]);
+});
+test('sem o número do contrato por pessoa, a conta pergunta em vez de adivinhar', () => {
+  const s = festaDe({ itens: [{ ...contrato(1, 1300000, []), porPessoa: 16000, unidades: 90, contratadas: null }] });
+  assert.deepEqual([s.orcado, s.foraDoContrato.length, s.semNumero.length], [1300000, 0, 1]);
+});
+test('tudo pago com dinheiro não anotado não vira falta para a festa', () => {
+  const s = festaDe({ aportes: [{ tipo: 'Inicial', data: '2026-12-01', valor: 100000 }], itens: [contrato(1, 300000, [[300000, '2026-12-02', '2026-12-02']])] }, { porMes: 10000 });
+  assert.deepEqual([s.faltaNoDia, s.paraAFesta], [0, 0]);
+});
+test('contrato com desconto ou taxa: quem está nele tem lugar, e só quem passa paga o preço por pessoa', () => {
+  const lugaresDe = (total, por, contratadas, lista) => festaDe({ aportes: [{ tipo: 'Inicial', data: '2026-12-01', valor: total }], itens: [{ ...contrato(1, total, [[total, '2026-12-02', '2026-12-02']]), porPessoa: por, contratadas, unidades: lista, minimo: 1 }] }).festa.itens[0];
+  assert.deepEqual([[300000, 40000, 10, 20], [450000, 16000, 10, 20], [1200000, 16000, 80, 90]].map((x) => { const c = lugaresDe(...x); return [c.cobertas, c.falta]; }), [[10, 40000], [10, 16000], [80, 16000]]);
 });

@@ -1,0 +1,95 @@
+// O painel de exemplo funciona de verdade, só que em memória: nada é enviado nem gravado. As recusas são as mesmas do servidor.
+import { lerReais, parcelar, situacao } from './contas.js';
+import { erros } from './erros.js';
+import { juntar } from './frases.js';
+import { comLista, mesasNoExemplo } from './painel-exemplo.js';
+
+const falha = (codigo) => { throw Object.assign(new Error(erros[codigo]), { codigo }); };
+let ultimo = 0;
+const novoId = () => `x${++ultimo}`;
+const dinheiro = (t, zero = false) => { const v = zero && !String(t ?? '').trim() ? 0 : lerReais(t); return v != null && v <= 1e11 && (zero ? v >= 0 : v > 0) ? v : falha('valor'); };
+const texto = (t) => String(t ?? '').trim() || falha('texto'), opcional = (t) => String(t ?? '').trim() || null;
+const inteiro = (t, de, ate, erro = 'quantidade') => { const n = Number(t); return Number.isInteger(n) && n >= de && n <= ate ? n : falha(erro); };
+const trocar = (l, id, f) => l.map((x) => (x.id === id ? f(x) : x)), sem = (l, id) => l.filter((x) => x.id !== id);
+const linhas = (t) => String(t ?? '').split('\n').map((x) => x.trim()).filter(Boolean);
+const pessoa = (nome) => ({ id: novoId(), nome: nome.slice(0, 80), resposta: 'Pendente', restricao: null, mesaId: null, cadeira: null });
+/** Mesmo dia do mês; quando ele não existe, o último. */
+const somarMeses = (iso, n) => { const [a, m, d] = iso.split('-').map(Number), ultimoDia = new Date(Date.UTC(a, m + n, 0)).getUTCDate(); return new Date(Date.UTC(a, m - 1 + n, Math.min(d, ultimoDia))).toISOString().slice(0, 10); };
+
+function lerItem(c) {
+  const porPessoa = c.porPessoa ? dinheiro(c.porPessoa) : null, unidades = c.unidades ? inteiro(c.unidades, 1, 5000) : null;
+  return { nome: texto(c.descricao), fornecedor: opcional(c.fornecedor), contato: opcional(c.contato), previsto: dinheiro(c.previsto, true), porPessoa, unidades, nomes: linhas(c.nomes) };
+}
+const lerPresente = (c) => ({ nome: texto(c.nome), descricao: opcional(c.descricao), valor: dinheiro(c.valor), partes: inteiro(c.partes, 1, 500) });
+function mover(l, id, para) {
+  const de = l.findIndex((x) => x.id === id), resto = sem(l, id), n = Number(para);
+  resto.splice(para !== 'cima' && Number.isInteger(n) ? Math.min(Math.max(n, 1), l.length) - 1 : Math.max(0, de - 1), 0, l[de]);
+  return resto;
+}
+
+const rotas = [
+  [/^\/aportes$/, (d, c) => ({ ...d, aportes: [{ id: novoId(), quem: texto(c.quem), valor: dinheiro(c.valor), data: c.data > d.hoje ? falha('futuro') : c.data, nota: opcional(c.nota), tipo: c.tipo ?? 'Guardado' }, ...d.aportes] })],
+  [/^\/aportes\/([^/]+)\/excluir$/, (d, c, id) => ({ ...d, aportes: sem(d.aportes, id), presentes: d.presentes.map((x) => ({ ...x, promessas: trocar(x.promessas, id, (p) => ({ ...p, recebidaEm: null })) })) })],
+  [/^\/saldo$/, (d, c) => {
+    const v = lerReais(c.saldo) ?? falha('valor'), mudou = v - situacao(d).caixa;
+    if (mudou && (mudou < 0) !== (c.foi === 'Retirada')) falha('saldo');
+    return { ...d, evento: { ...d.evento, conferidoEm: d.hoje }, aportes: mudou ? [{ id: novoId(), quem: c.quem, valor: mudou, data: d.hoje, nota: 'Saldo conferido', tipo: c.foi }, ...d.aportes] : d.aportes };
+  }],
+  [/^\/guardar$/, (d, c) => {
+    const porcento = c.rende === 'Cdi' ? (lerReais(c.porcento) ?? 0) / 100 : 100;
+    if (!(porcento > 0 && porcento <= 300)) falha('porcento');
+    return { ...d, evento: { ...d.evento, porMes: dinheiro(c.porMes, true), ondeGuarda: opcional(c.onde), rende: c.rende, porcentoDoCdi: porcento } };
+  }],
+  [/^\/ajustes$/, (d, c) => { if (d.evento.publicado && !c.data) falha('semdata'); return { ...d, evento: { ...d.evento, nome: texto(c.nome), data: c.data || null, meta: dinheiro(c.meta, true), confirmarAte: c.data && d.evento.confirmarAte > c.data ? c.data : d.evento.confirmarAte } }; }],
+  [/^\/site$/, (d, c) => {
+    if (!/^[a-z0-9][a-z0-9-]{1,38}[a-z0-9]$/i.test(c.endereco)) falha('endereco');
+    if (c.publicado === 'sim' && !d.evento.data) falha('semdata');
+    if (c.confirmarAte && c.confirmarAte > d.evento.data) falha('prazodepois');
+    const campos = Object.fromEntries(['recado', 'hora', 'confirmarAte', 'local', 'enderecoDoLocal', 'traje', 'comoPresentear'].map((k) => [k, opcional(c[k])]));
+    return { ...d, evento: { ...d.evento, ...campos, endereco: c.endereco.toLowerCase(), publicado: c.publicado === 'sim' } };
+  }],
+  [/^\/orcamento$/, (d, c) => ({ ...d, itens: [...d.itens, { id: novoId(), categoria: 'Festa', contratado: null, minimo: 1, parcelas: [], ...lerItem(c) }] })],
+  [/^\/orcamento\/([^/]+)$/, (d, c, id) => ({ ...d, itens: trocar(d.itens, id, (i) => ({ ...i, ...lerItem(c) })) })],
+  [/^\/orcamento\/([^/]+)\/contrato$/, (d, c, id) => {
+    const total = dinheiro(c.valor), entrada = dinheiro(c.entrada, true), vezes = inteiro(c.parcelas, 1, 60, 'parcelas');
+    if (entrada > total) falha('valor');
+    const valores = !entrada ? parcelar(total, vezes) : entrada === total ? [total] : [entrada, ...parcelar(total - entrada, vezes)];
+    return { ...d, itens: trocar(d.itens, id, (i) => (i.parcelas.some((p) => p.pagoEm) ? falha('pago') : { ...i, contratado: total, contratadas: i.porPessoa == null ? null : c.pessoas ? inteiro(c.pessoas, 1, 5000, 'quantidade') : i.contratadas ?? null, parcelas: valores.map((valor, n) => ({ id: novoId(), numero: n + 1, valor, vencimento: somarMeses(c.primeira, n), pagoEm: null })) })) };
+  }],
+  [/^\/orcamento\/([^/]+)\/pessoas$/, (d, c, id) => ({ ...d, itens: trocar(d.itens, id, (i) => ({ ...i, contratadas: inteiro(c.pessoas, 1, 5000, 'quantidade') })) })],
+  [/^\/orcamento\/([^/]+)\/excluir$/, (d, c, id) => (d.itens.find((i) => i.id === id)?.parcelas.some((p) => p.pagoEm) ? falha('pago') : { ...d, itens: sem(d.itens, id) })],
+  [/^\/orcamento\/([^/]+)\/mover$/, (d, c, id) => ({ ...d, itens: mover(d.itens, id, c.para) })],
+  [/^\/parcelas\/([^/]+)$/, (d, c, id) => ({ ...d, itens: d.itens.map((i) => ({ ...i, parcelas: trocar(i.parcelas, id, (p) => ({ ...p, pagoEm: c.pago === 'sim' ? d.hoje : null })) })) })],
+  [/^\/convites$/, (d, c) => {
+    const novos = linhas(texto(c.lista)).map((l) => l.split(/[,;]/).map((n) => n.trim()).filter(Boolean)).filter((l) => l.length);
+    if (!novos.length) falha('texto');
+    if (novos.some((l) => l.length > 20)) falha('pessoas');
+    return { ...d, convites: [...d.convites, ...novos.map((l) => ({ id: novoId(), nome: juntar(l).slice(0, 80), codigo: 'exemplo', recado: null, respondidoEm: null, pessoas: l.map(pessoa) }))] };
+  }],
+  [/^\/convites\/([^/]+)$/, (d, c, id) => ({ ...d, convites: trocar(d.convites, id, (v) => {
+    const pessoas = v.pessoas.filter((p) => c[`p_${p.id}`] == null || c[`p_${p.id}`].trim()).map((p) => {
+      const resposta = c[`r_${p.id}`] ?? p.resposta;
+      return { ...p, nome: opcional(c[`p_${p.id}`]) ?? p.nome, resposta, restricao: `c_${p.id}` in c ? opcional(c[`c_${p.id}`]) : p.restricao, ...(resposta === 'NaoVai' && { mesaId: null, cadeira: null }) };
+    });
+    const todas = [...pessoas, ...linhas(c.novas).map(pessoa)];
+    return todas.length && todas.length <= 20 ? { ...v, nome: texto(c.nome), pessoas: todas } : falha('pessoas');
+  }) })],
+  [/^\/convites\/([^/]+)\/mover$/, (d, c, id) => ({ ...d, convites: mover(d.convites, id, c.para) })],
+  [/^\/convites\/([^/]+)\/excluir$/, (d, c, id) => (d.presentes.some((p) => p.promessas.some((x) => x.conviteId === id)) ? falha('promessa') : { ...d, convites: sem(d.convites, id) })],
+  [/^\/presentes$/, (d, c) => ({ ...d, presentes: [...d.presentes, { id: novoId(), promessas: [], ...lerPresente(c) }] })],
+  [/^\/presentes\/([^/]+)$/, (d, c, id) => ({ ...d, presentes: trocar(d.presentes, id, (p) => { const novo = lerPresente(c); return novo.partes < p.promessas.reduce((s, x) => s + x.partes, 0) ? falha('partes') : { ...p, ...novo }; }) })],
+  [/^\/presentes\/([^/]+)\/excluir$/, (d, c, id) => (d.presentes.find((p) => p.id === id)?.promessas.length ? falha('promessa') : { ...d, presentes: sem(d.presentes, id) })],
+  [/^\/promessas\/([^/]+)$/, (d, c, id) => {
+    const p = d.presentes.flatMap((x) => x.promessas.map((y) => ({ ...y, presente: x.nome }))).find((x) => x.id === id), sim = c.recebido === 'sim', aportes = sem(d.aportes, id);
+    return { ...d, presentes: d.presentes.map((x) => ({ ...x, promessas: trocar(x.promessas, id, (y) => ({ ...y, recebidaEm: sim ? d.hoje : null })) })),
+      aportes: sim ? [{ id, quem: d.convites.find((v) => v.id === p.conviteId).nome, valor: p.valor, data: d.hoje, nota: `Presente: ${p.presente}`, presente: true }, ...aportes] : aportes };
+  }],
+  [/^\/promessas\/([^/]+)\/excluir$/, (d, c, id) => ({ ...d, presentes: d.presentes.map((x) => ({ ...x, promessas: sem(x.promessas, id) })) })],
+];
+
+export function agirNoExemplo(d, caminho, campos = {}) {
+  const c = campos ?? {}, mesas = mesasNoExemplo(d, caminho, c);
+  if (mesas) return mesas;
+  for (const [rota, faz] of rotas) { const m = rota.exec(caminho); if (m) return comLista(faz(d, c, m[1])); }
+  throw new Error('Isto só funciona na conta de vocês. Dá para criar uma de graça.');
+}

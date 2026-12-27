@@ -1,5 +1,8 @@
 import { casal, itens, parcelasDoCartorio } from './exemplo.js';
+import { erros } from './erros.js';
+import { primeiroNome } from './festa.js';
 import { juntar } from './frases.js';
+import { chaveDe, montar, ocupacao, sentarTodos } from './salao.js';
 
 const maisMeses = (n, d = 10) => { const h = new Date(); return new Date(Date.UTC(h.getFullYear(), h.getMonth() + n, d)).toISOString().slice(0, 10); };
 
@@ -9,7 +12,27 @@ const familias = `Vó Dita, Seu Osmar|Tia Nice|Madrinha Ivone, Padrinho Zé|Bia,
 /** Refaz os números que dependem da lista, como o servidor faz. */
 export function comLista(d) {
   const nomes = d.convites.flatMap((c) => c.pessoas.filter((p) => p.resposta !== 'NaoVai').map((p) => p.nome));
-  return { ...d, itens: d.itens.map((i) => (i.porPessoa == null ? i : { ...i, previsto: i.porPessoa * nomes.length, unidades: nomes.length || null, nomes })) };
+  return { ...d, itens: d.itens.map((i) => (i.porPessoa == null ? i : { ...i, previsto: i.porPessoa * nomes.length, contratadas: i.contratado == null ? null : i.contratadas ?? null, unidades: nomes.length || null, nomes })) };
+}
+
+/** Põe cada pessoa na cadeira pedida, com as mesmas recusas do servidor. */
+export function sentarNoExemplo(convites, pecas, lugares, de = {}) {
+  const recusa = () => { throw Object.assign(new Error(erros.lugar), { codigo: 'lugar' }); };
+  if (convites.flatMap((c) => c.pessoas).some((p) => { const agora = p.mesaId ? chaveDe(p.mesaId, p.cadeira) : ''; return p.id in de && de[p.id] !== agora && lugares[p.id] !== agora; })) recusa();
+  const pede = (p) => (p.id in lugares ? (([m, c]) => ({ ...p, mesaId: m || null, cadeira: m ? Number(c) : null }))(lugares[p.id].split(':')) : p);
+  const novos = convites.map((c) => ({ ...c, pessoas: c.pessoas.map(pede) })), sentadas = novos.flatMap((c) => c.pessoas).filter((p) => p.mesaId && p.resposta !== 'NaoVai');
+  if (new Set(sentadas.map((p) => chaveDe(p.mesaId, p.cadeira))).size < sentadas.length || ocupacao(novos, pecas).size < sentadas.length) recusa();
+  return novos;
+}
+/** O que muda no salão do exemplo. Devolve null quando o caminho não é daqui. */
+export function mesasNoExemplo(d, caminho, c) {
+  if (caminho === '/salao') return { ...d, salao: [...d.salao, ...JSON.parse(c.pecas).map((p, i) => ({ ...p, id: `n${Date.now()}-${i}` }))] };
+  if (caminho === '/salao/regras') return { ...d, evento: { ...d.evento, escolherLugar: c.escolher === 'sim', mostrarNomes: c.nomes === 'sim' } };
+  if (caminho === '/lugares') return { ...d, convites: sentarNoExemplo(d.convites, d.salao, ...['l_', 'de_'].map((x) => Object.fromEntries(Object.entries(c).filter(([k]) => k.startsWith(x)).map(([k, v]) => [k.slice(x.length), v])))) };
+  const [, id, tirar] = /^\/salao\/([^/]+)(\/excluir)?$/.exec(caminho) ?? [];
+  if (!id) return null;
+  const salao = tirar ? d.salao.filter((p) => p.id !== id) : d.salao.map((p) => (p.id === id ? { ...p, ...c, lugares: Number(c.lugares ?? p.lugares), x: Number(c.x ?? p.x), y: Number(c.y ?? p.y) } : p)), lugares = new Map(salao.map((p) => [p.id, p.lugares]));
+  return { ...d, salao, convites: d.convites.map((v) => ({ ...v, pessoas: v.pessoas.map((p) => (p.mesaId && !(p.cadeira < lugares.get(p.mesaId)) ? { ...p, mesaId: null, cadeira: null } : p)) })) };
 }
 
 /** Painel de demonstração: mesmo formato que o servidor devolve, sem precisar de cadastro. */
@@ -19,22 +42,28 @@ export function painelDeExemplo() {
     id: `c${n}`, nome: juntar(l), codigo: 'exemplo', recado: n === 0 ? 'Já separei o vestido azul.' : null, respondidoEm: n < 9 ? '2026-01-01' : null,
     pessoas: l.map((nome, k) => ({ id: `c${n}p${k}`, nome, resposta: n < 9 ? 'Vai' : 'Pendente', restricao: nome === 'Bia' ? 'Não come carne' : nome === 'Tia Lúcia' ? 'Alergia a camarão' : null })),
   }));
+  const salao = montar(casal.convidados).map((p, i) => ({ ...p, id: `s${i}` }));
+  // Os primeiros convites já têm mesa; o resto fica para quem abrir o exemplo sentar.
+  const sentados = sentarNoExemplo(convites, salao, sentarTodos(convites.slice(0, 30), salao));
   const promessa = (id, dono, partes, valor, mes, recado = null) => ({ id, conviteId: convites.find((c) => c.nome.includes(dono)).id, partes, valor, mes: maisMeses(mes, 1), recado, recebidaEm: null });
   const h = new Date();
   return comLista({
     exemplo: true,
-    convites,
+    convites: sentados,
+    salao,
+    taxas: { cdi: 13.65, poupanca: 0.6694, em: maisMeses(0, 1) },
     presentes: [
       { id: 'g1', nome: 'Um lugar no jantar', descricao: 'Alguém de quem a gente gosta janta por sua conta.', valor: 16000, partes: 20, promessas: [promessa('m1', 'Tio Jorge', 2, 32000, 5, 'Nesse mês fica fácil para mim.')] },
       { id: 'g2', nome: 'Uma hora de pista', descricao: 'O DJ toca mais uma.', valor: 44000, partes: 5, promessas: [promessa('m2', 'Bia', 1, 44000, 0)] },
       { id: 'g3', nome: 'A primeira foto do álbum', descricao: 'Entra na parte da fotógrafa.', valor: 10000, partes: 10, promessas: [] },
     ],
     hoje: new Date(Date.UTC(h.getFullYear(), h.getMonth(), h.getDate())).toISOString().slice(0, 10),
-    evento: { id: 'exemplo', nome: casal.nomes, data: maisMeses(14, 26), meta: casal.meta, foto: '/fotos/mirante-1280.webp', convite: null, pessoas: ['Marina', 'Davi'], endereco: 'marina-e-davi', publicado: true, hora: '16:00', local: 'Sítio Boa Hora', enderecoDoLocal: 'Tiradentes, MG', traje: 'Confortável para dançar', recado: 'A gente se conheceu numa festa em que ninguém queria ir embora. Queremos outra igual, com vocês.', comoPresentear: 'Pix de exemplo, no nome da Marina', confirmarAte: maisMeses(13, 26) },
+    evento: { id: 'exemplo', nome: casal.nomes, data: maisMeses(14, 26), meta: casal.meta, porMes: 150000, ondeGuarda: 'Caixinha do banco', rende: 'Cdi', porcentoDoCdi: 100, conferidoEm: maisMeses(0, 1), escolherLugar: true, mostrarNomes: true, foto: '/fotos/mirante-1280.webp', convite: null, pessoas: ['Marina', 'Davi'], endereco: 'marina-e-davi', publicado: true, hora: '16:00', local: 'Sítio Boa Hora', enderecoDoLocal: 'Tiradentes, MG', traje: 'Confortável para dançar', recado: 'A gente se conheceu numa festa em que ninguém queria ir embora. Queremos outra igual, com vocês.', comoPresentear: 'Pix de exemplo, no nome da Marina', confirmarAte: maisMeses(13, 26) },
     aportes: [
       { id: 'a1', quem: 'Marina', valor: 120000, data: maisMeses(0, 1), nota: null }, { id: 'a2', quem: 'Davi', valor: 100000, data: maisMeses(0, 1), nota: null },
       { id: 'a3', quem: 'Marina', valor: 120000, data: maisMeses(-1, 5), nota: 'Décimo terceiro' }, { id: 'a4', quem: 'Davi', valor: 110000, data: maisMeses(-1, 5), nota: null },
-      { id: 'a5', quem: 'Os dois', valor: 290000, data: maisMeses(-5, 12), nota: 'O que já tínhamos' },
+      { id: 'a6', quem: 'Os dois', valor: 6000, data: maisMeses(-1, 1), nota: 'Saldo conferido', tipo: 'Rendimento' },
+      { id: 'a7', quem: 'Davi', valor: 72000, data: maisMeses(-4, 6), nota: null }, { id: 'a5', quem: 'Os dois', valor: 212000, data: maisMeses(-5, 12), nota: 'O que já tínhamos', tipo: 'Inicial' },
     ],
     itens: itens.map((i) => ({
       id: i.id, nome: i.nome, categoria: 'Festa', fornecedor: null, contato: null, previsto: i.valor, contratado: i.contratado ? i.valor : null,
@@ -47,6 +76,7 @@ export function painelDeExemplo() {
 /** O convite que o site mostra sem cadastro. */
 export function conviteDeExemplo() {
   const d = painelDeExemplo(), c = d.convites[0];
-  return { hoje: d.hoje, aberto: true, casamento: d.evento, convite: { ...c, respondido: false, recado: null, comoPresentear: d.evento.comoPresentear, pessoas: c.pessoas.map((p) => ({ ...p, resposta: 'Pendente' })), promessas: [] },
+  const ocupadas = [...ocupacao(d.convites.slice(1), d.salao).values()].map(({ pessoa: p, estado }) => ({ mesaId: p.mesaId, cadeira: p.cadeira, nome: estado === 'confirmada' ? primeiroNome(p.nome) : null, confirmada: estado === 'confirmada' }));
+  return { hoje: d.hoje, aberto: true, salao: { pecas: d.salao, escolher: true, ocupadas }, casamento: d.evento, convite: { ...c, respondido: false, recado: null, comoPresentear: d.evento.comoPresentear, pessoas: c.pessoas.map((p) => ({ ...p, resposta: 'Pendente', mesaId: null, cadeira: null })), promessas: [] },
     presentes: d.presentes.map((p) => ({ ...p, livres: p.partes - p.promessas.reduce((s, x) => s + x.partes, 0) })) };
 }

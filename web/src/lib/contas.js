@@ -13,17 +13,20 @@ export function lerReais(texto) {
   return Number.isSafeInteger(c) ? c : null;
 }
 
-/** A festa que o dinheiro guardado cobre: contratos primeiro, depois a ordem do casal, até o primeiro que não couber. */
+/**
+ * A festa que o dinheiro guardado cobre: contratos primeiro, depois a ordem do casal, até o primeiro que não couber.
+ * O que já foi pago (`pago`) é de cada contrato e não volta para a fila: só o que sobrou na conta é distribuído.
+ */
 export function seFosseHoje(guardado, itens) {
-  let resto = Math.max(0, guardado);
+  let resto = Math.max(0, guardado - itens.reduce((s, i) => s + (i.pago ?? 0), 0));
   let parou = false;
   let proximo = null;
   const prontos = new Map();
   for (const item of [...itens].sort((a, b) => Number(!!b.contratado) - Number(!!a.contratado))) {
-    const c = item.valor <= 0 ? { estado: 'sem-valor', cobertas: 0, usado: 0, falta: 0 }
-      : parou ? { estado: 'ainda-nao', cobertas: 0, usado: 0, falta: item.valor }
-      : cobrir(item, resto);
-    resto -= c.usado;
+    const pago = item.pago ?? 0, c = item.valor <= 0 ? { estado: 'sem-valor', cobertas: 0, usado: 0, falta: 0 }
+      : parou && !pago ? { estado: 'ainda-nao', cobertas: 0, usado: 0, falta: item.valor }
+      : cobrir(item, pago + (parou ? 0 : resto));
+    resto -= Math.max(0, c.usado - pago);
     const pronto = { ...c, item };
     if (c.estado === 'em-parte' || c.estado === 'ainda-nao') { parou = true; proximo ??= pronto; }
     prontos.set(item.id, pronto);
@@ -36,8 +39,10 @@ function cobrir(item, dinheiro) {
   const n = item.unidades ?? 1;
   if (n <= 1) return { estado: 'ainda-nao', cobertas: 0, usado: 0, falta: item.valor - dinheiro };
   const minimo = Math.min(Math.max(item.minimo ?? 1, 1), n);
-  const custo = (k) => (k === n ? item.valor : Math.min(item.valor, Math.ceil((item.valor * k) / n)));
-  let cabem = Math.min(n - 1, Math.floor((dinheiro * n) / item.valor));
+  // Com gente além do contrato, são dois preços: o do contrato até o número assinado, e o preço por pessoa daí em diante.
+  const c = item.aMais ? item.contratadas : n, base = item.aMais ? item.valor - item.aMais * item.porPessoa : item.valor;
+  const custo = (k) => (k === n ? item.valor : k > c ? base + (k - c) * item.porPessoa : Math.min(base, Math.ceil((base * k) / c)));
+  let cabem = Math.min(n - 1, dinheiro >= base ? c + Math.floor((dinheiro - base) / (item.porPessoa || 1)) : Math.floor((dinheiro * c) / base));
   while (cabem > 0 && custo(cabem) > dinheiro) cabem--;
   return cabem < minimo
     ? { estado: 'ainda-nao', cobertas: 0, usado: 0, falta: custo(minimo) - dinheiro }
@@ -67,6 +72,17 @@ export function fluxo(guardado, porMes, meses, contas) {
   });
 }
 
+/** O menor valor por mês que paga todas as contas em dia. Infinity quando alguma vence antes de dar tempo de guardar. */
+export function minimoPorMes(guardado, meses, contas) {
+  let soma = 0, minimo = 0;
+  for (const l of fluxo(guardado, 0, meses, contas)) {
+    soma += l.sai;
+    const entradas = Math.min(l.mes, meses);
+    if (soma > guardado) minimo = entradas ? Math.max(minimo, Math.ceil((soma - guardado) / entradas)) : Infinity;
+  }
+  return minimo;
+}
+
 /** Responde se o contrato cabe e, se não couber, procura a menor mudança que faz caber. */
 export function podemosFechar({ guardado, porMes, meses, total, entrada, vezes, outras = [] }) {
   entrada = Math.min(entrada, total);
@@ -77,49 +93,104 @@ export function podemosFechar({ guardado, porMes, meses, total, entrada, vezes, 
   if (furo) {
     for (let v = vezes + 1; v <= Math.max(vezes, meses - 1); v++) if (cabe(entrada, v)) { saidas.push({ tipo: 'vezes', valor: v }); break; }
     for (let e = Math.floor((entrada - 1) / 10000) * 10000; e >= 0; e -= 10000) if (cabe(e, vezes)) { saidas.push({ tipo: 'entrada', valor: e }); break; }
-    let soma = 0, minimo = 0;
-    for (const l of linhas) {
-      soma += l.sai;
-      const entradas = Math.min(l.mes, meses);
-      if (soma > guardado) minimo = entradas ? Math.max(minimo, Math.ceil((soma - guardado) / entradas)) : Infinity;
-    }
+    const minimo = minimoPorMes(guardado, meses, [...outras, ...pagamentos(total, entrada, vezes)]);
     if (Number.isFinite(minimo)) saidas.push({ tipo: 'porMes', valor: Math.ceil(minimo / 1000) * 1000 });
   }
-  return { linhas, furo, menor: Math.min(...linhas.map((l) => l.saldo)), saidas };
+  const menor = Math.min(...linhas.map((l) => l.saldo));
+  return { linhas, furo, menor, pior: linhas.find((l) => l.saldo === menor), saidas };
 }
 
 const partes = (iso) => iso.split('-').map(Number);
 /** Quantos meses de calendário separam duas datas. Atrasados contam no mês atual. */
 export const mesesEntre = (de, ate) => { const [a, m] = partes(de), [b, n] = partes(ate); return Math.max(0, (b - a) * 12 + n - m); };
 
-/** Quantas vezes ainda dá para guardar: pelo menos 1 enquanto a data não chegou; 0 depois dela. */
-export function mesesRestantes(hoje, data) {
-  if (data <= hoje) return 0;
-  return Math.max(1, mesesEntre(hoje, data) - (partes(data)[2] < partes(hoje)[2] ? 1 : 0));
+/** Meses inteiros até a data: 0 quando falta menos de um. */
+const mesesInteiros = (hoje, data) => (data <= hoje ? 0 : Math.max(0, mesesEntre(hoje, data) - (partes(data)[2] < partes(hoje)[2] ? 1 : 0)));
+/** Quantas vezes ainda dá para guardar: pelo menos 1 enquanto a data não chegou; 0 depois dela. Serve para dividir a meta, e não para prever. */
+export const mesesRestantes = (hoje, data) => (data <= hoje ? 0 : Math.max(1, mesesInteiros(hoje, data)));
+
+/** Maior imposto de renda sobre o que rende (até 180 dias). A estimativa usa sempre o maior, para não prometer demais. */
+export const IMPOSTO = 0.225;
+
+/** Quanto o dinheiro rende em um mês, já sem imposto, em fração. Null quando falta saber onde está ou qual é a taxa. */
+export function taxaDoMes({ rende, porcentoDoCdi = 100 }, taxas) {
+  if (rende === 'NaoRende') return 0;
+  if (!taxas) return null;
+  if (rende === 'Poupanca') return taxas.poupanca / 100;
+  if (rende !== 'Cdi') return null;
+  const porDia = ((1 + taxas.cdi / 100) ** (1 / 252) - 1) * (porcentoDoCdi / 100);
+  return ((1 + porDia) ** 21 - 1) * (1 - IMPOSTO);
+}
+
+/** O total juntado mês a mês, até a festa: o que já existe, mais o combinado do mês, mais o rendimento do que ainda não foi gasto. Só mês inteiro (`depositos`) recebe e rende. */
+export function projetar({ guardado, caixa, porMes, meses, depositos = meses, taxa, contas = [] }) {
+  // O que vence neste mês, ou já venceu, sai antes de render.
+  let junto = guardado, saldo = caixa - contas.filter((c) => c.mes === 0).reduce((s, c) => s + c.valor, 0), rendeu = 0;
+  const linhas = [{ mes: 0, junto, rendeu }];
+  for (let mes = 1; mes <= meses; mes++) {
+    const juros = mes <= depositos ? Math.floor(Math.max(0, saldo) * (taxa ?? 0)) : 0;
+    const entra = mes <= depositos ? porMes : 0;
+    rendeu += juros; junto += juros + entra;
+    saldo += juros + entra - contas.filter((c) => c.mes === mes).reduce((s, c) => s + c.valor, 0);
+    linhas.push({ mes, junto, rendeu });
+  }
+  return linhas;
+}
+
+/** O total juntado no fim de cada mês que já passou, do primeiro depósito até hoje. */
+export function historico(aportes, hoje) {
+  if (!aportes.length) return [];
+  const primeiro = aportes.reduce((m, a) => (a.data < m ? a.data : m), hoje), n = mesesEntre(primeiro, hoje);
+  return Array.from({ length: n + 1 }, (_, i) => ({ mes: i - n, junto: aportes.filter((a) => mesesEntre(primeiro, a.data) <= i).reduce((s, a) => s + a.valor, 0) }));
+}
+
+/**
+ * O valor e as pessoas que contam em um item. No contrato por pessoa, quem passa do número contratado é um valor a mais.
+ * Só o casal sabe para quantas pessoas assinou: sem esse número, vale o contrato inteiro e a tela pergunta.
+ */
+function contar(i) {
+  const pago = i.parcelas.reduce((s, p) => s + (p.pagoEm ? p.valor : 0), 0), fechado = i.contratado != null;
+  if (!fechado || !(i.porPessoa > 0)) return { ...i, pago, contratado: fechado, valor: i.contratado ?? i.previsto };
+  if (!i.contratadas) return { ...i, pago, contratado: true, semNumero: true, valor: i.contratado };
+  const lista = i.unidades ?? 0, contratadas = i.contratadas, aMais = Math.max(0, lista - contratadas);
+  return { ...i, pago, contratado: true, contratadas, lista, aMais, unidades: Math.max(lista, contratadas), valor: i.contratado + aMais * i.porPessoa };
 }
 
 /** Todos os números do painel, a partir do que está guardado no banco. */
-export function situacao({ evento, hoje, aportes, itens }) {
-  const soma = (l, f) => l.reduce((s, x) => s + f(x), 0);
+export function situacao({ evento, hoje, aportes, itens, taxas = null }) {
+  const soma = (l, f = (x) => x.valor) => l.reduce((s, x) => s + f(x), 0), tipo = (a) => a.tipo ?? 'Guardado';
   const parcelas = itens.flatMap((i) => i.parcelas.map((p) => ({ ...p, item: i.nome, itemId: i.id })));
-  const guardado = soma(aportes, (a) => a.valor), pago = soma(parcelas.filter((p) => p.pagoEm), (p) => p.valor);
+  const guardado = soma(aportes), pago = soma(parcelas.filter((p) => p.pagoEm)), caixa = guardado - pago;
   const abertas = parcelas.filter((p) => !p.pagoEm).sort((a, b) => a.vencimento.localeCompare(b.vencimento) || a.numero - b.numero);
-  const daFesta = itens.map((i) => ({ ...i, valor: i.contratado ?? i.previsto, contratado: i.contratado != null }));
+  const daFesta = itens.map(contar);
   const falta = Math.max(0, evento.meta - guardado), meses = evento.data ? mesesRestantes(hoje, evento.data) : null;
   const [a, m, d] = partes(hoje), dias = new Date(Date.UTC(a, m - 3, 0)).getUTCDate();
   const desde = new Date(Date.UTC(a, m - 4, Math.min(d, dias))).toISOString().slice(0, 10);
-  // O primeiro valor é o que vocês já tinham, não o ritmo do mês: contar os dois juntos prometeria dinheiro que não vem.
-  // Presente recebido também fica fora: é dinheiro guardado, mas não se repete todo mês.
-  const primeiro = aportes.reduce((m, x) => (x.data < m ? x.data : m), '9999');
-  const ritmo = Math.floor(soma(aportes.filter((x) => !x.presente && x.data > primeiro && x.data > desde && x.data <= hoje), (x) => x.valor) / 3);
+  // Só o esforço do casal conta como ritmo: o que já existia, o rendimento, a retirada e o presente não se repetem todo mês.
+  const doCasal = aportes.filter((x) => tipo(x) === 'Guardado' && !x.presente);
+  // Sem nenhum valor marcado como inicial, o primeiro depósito pode ser o que já tinham: ele não vira média mensal, para a previsão não prometer demais.
+  const primeiro = aportes.some((x) => tipo(x) === 'Inicial') ? '' : aportes.reduce((n, x) => (x.data < n ? x.data : n), '9999');
+  const ritmo = Math.floor(soma(doCasal.filter((x) => x.data > primeiro && x.data > desde && x.data <= hoje)) / 3);
+  const doMes = soma(doCasal.filter((x) => x.data.slice(0, 7) === hoje.slice(0, 7)));
+  // Quantos depósitos ainda cabem até a festa: a mesma conta do "Faltam N meses". Sem data, a conta anda 12 meses, e a tela avisa.
+  const ateLa = evento.data ? mesesEntre(hoje, evento.data) : 12, mesesDeCaixa = evento.data ? mesesInteiros(hoje, evento.data) : 12, outras = abertas.map((p) => ({ mes: mesesEntre(hoje, p.vencimento), valor: p.valor }));
+  const taxa = taxaDoMes(evento, taxas), plano = evento.porMes || ritmo;
+  // Pagaram mais do que está anotado: esse dinheiro existiu, então a conta parte do zero, e não de uma dívida, e ele não falta para a festa.
+  const semOrigem = Math.max(0, -caixa), naConta = Math.max(0, caixa);
+  const projecao = projetar({ guardado, caixa: naConta, porMes: plano, meses: ateLa, depositos: mesesDeCaixa, taxa, contas: outras });
+  const orcado = soma(daFesta), noDia = projecao.at(-1).junto;
+  const linhas = fluxo(naConta, plano, mesesDeCaixa, outras), furo = linhas.find((l) => l.saldo < 0) ?? null, minimo = minimoPorMes(naConta, mesesDeCaixa, outras);
+  const paraTudo = mesesDeCaixa && Number.isFinite(minimo) ? Math.max(minimo, (orcado - guardado - semOrigem) / mesesDeCaixa) : 0;
   return {
-    guardado, pago, caixa: guardado - pago, falta, meses, ritmo, abertas, orcado: soma(daFesta, (i) => i.valor),
+    guardado, pago, caixa, falta, meses, ritmo, abertas, orcado, doMes, plano, taxa, projecao, mesesDeCaixa, outras,
+    rendeu: soma(aportes.filter((x) => tipo(x) === 'Rendimento')), rendePorMes: taxa == null ? null : Math.floor(Math.max(0, caixa) * taxa), noDia, faltaNoDia: Math.max(0, orcado - noDia - semOrigem),
+    paraAFesta: Math.max(0, Math.ceil(paraTudo / 1000) * 1000),
+    linhas, furo, pior: furo && linhas.reduce((a, l) => (l.saldo < a.saldo ? l : a)), semOrigem, naConta,
+    semPreco: daFesta.filter((i) => i.valor <= 0).length, foraDoContrato: daFesta.filter((i) => i.aMais > 0), semNumero: daFesta.filter((i) => i.semNumero),
+    dias: evento.data ? Math.max(0, Math.round((Date.parse(evento.data) - Date.parse(hoje)) / 864e5)) : null,
     porMes: meses == null || !falta ? 0 : meses ? Math.ceil(falta / meses) : falta,
-    percentual: evento.meta > 0 ? Math.min(100, Math.floor((guardado * 100) / evento.meta)) : 0,
+    percentual: evento.meta > 0 ? Math.max(0, Math.min(100, Math.floor((guardado * 100) / evento.meta))) : 0,
     festa: seFosseHoje(guardado, daFesta),
-    comprometido: soma(abertas, (p) => p.valor),
-    // Meses de calendário até a festa: é assim que o dinheiro novo entra na conta mês a mês, igual ao C#.
-    mesesDeCaixa: evento.data ? mesesEntre(hoje, evento.data) : 12,
-    outras: abertas.map((p) => ({ mes: mesesEntre(hoje, p.vencimento), valor: p.valor })),
+    comprometido: soma(abertas),
   };
 }

@@ -2,6 +2,10 @@
 import { mesesEntre } from './contas.js';
 
 export const semPrefixo = (nome) => nome.replace(/^casamento d[aeo]s? /i, '');
+/** O nome que os outros convidados veem. "Vó Dita" não vira só "Vó". É a mesma regra do servidor. */
+const tratamento = /^(v[óô]|av[óô]|tia|tio|titia|titio|seu|dona|do[nm]|sr|sra|dr|dra|padre|pastor|pastora|prim[oa]|madrinha|padrinho|irmã|irmão)\.?$/i;
+export const primeiroNome = (nome) => { const p = nome.trim().split(/\s+/); return tratamento.test(p[0]) && p[1] ? `${p[0]} ${p[1]}` : p[0]; };
+
 /** "Casamento da Marina e do Davi" vira ["Marina", "Davi"]. */
 export const doisNomes = (nome) => { const p = semPrefixo(nome).split(/\s+(?:e|&)\s+(?:d[aeo]s? )?/i); return p.length === 2 ? p : [semPrefixo(nome)]; };
 export const enderecoSugerido = (nome) => doisNomes(nome).join(' e ').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').slice(0, 40).replace(/^-|-$/g, '');
@@ -49,3 +53,12 @@ export function mesesParaDar(hoje, data) {
 export const nomeDoMes = (mes, formato = 'long') => new Date(`${mes.slice(0, 7)}-15T12:00:00`).toLocaleDateString('pt-BR', { month: formato }).replace('.', '');
 export const mesComAno = (mes) => `${nomeDoMes(mes)} de ${mes.slice(0, 4)}`;
 export const paraWhatsApp = (texto) => `https://wa.me/?text=${encodeURIComponent(texto)}`;
+
+/** As mesas de quem já tem o lugar pago pelo que o casal guardou: é nelas que a vela acende. */
+export function mesasAcesas(d, s, ocupadas) {
+  const conta = lugares(d.convites, s.festa), pagos = new Set();
+  if (!conta) return new Set();
+  for (const c of d.convites) c.pessoas.filter((p) => p.resposta !== 'NaoVai').slice(0, conta.linhas.get(c.id)?.tem ?? 0).forEach((p) => pagos.add(p.id));
+  const gente = [...ocupadas.values()].map((o) => o.pessoa), apagadas = new Set(gente.filter((p) => !pagos.has(p.id)).map((p) => p.mesaId));
+  return new Set(gente.map((p) => p.mesaId).filter((id) => !apagadas.has(id)));
+}
