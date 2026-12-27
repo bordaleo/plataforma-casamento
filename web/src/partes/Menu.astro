@@ -1,9 +1,16 @@
 ---
 import Logo from './Logo.astro';
-const elos = [['#quanto-ja-da', 'Quanto já dá'], ['#mesas', 'Mesas'], ['#convite', 'Convite'], ['#planos', 'Planos']];
+const elos = [['#quanto-ja-da', 'Quanto já dá'], ['#mesas', 'Mesas'], ['#podemos-fechar', 'Contratos'], ['#convite', 'Convite'], ['#exemplos', 'Exemplos'], ['#planos', 'Planos']];
 ---
 <header class="topo sobre-a-capa no-vinho">
   <Logo />
   <nav aria-label="Partes da página">{elos.map(([para, nome]) => <a href={para}>{nome}</a>)}</nav>
-  <div class="topo-fim"><a href="/entrar">Entrar</a><a class="botao ouro" href="/criar-conta">Criar conta</a></div>
+  <div class="topo-fim"><a class="so-no-largo" href="/entrar">Entrar</a><a class="botao ouro" href="/criar-conta">Criar conta</a>
+    <button class="abrir-menu" type="button" popovertarget="menu-do-celular" aria-label="Abrir o menu"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 6h14M3 13h14" /></svg></button></div>
 </header>
+<nav id="menu-do-celular" class="no-vinho" popover aria-label="Menu"><button type="button" popovertarget="menu-do-celular" popovertargetaction="hide">Fechar</button>
+  {elos.map(([para, nome]) => <a href={para}>{nome}</a>)}<a href="/painel?exemplo">Painel de exemplo</a><a href="/entrar">Entrar</a></nav>
+<script>
+  const menu = document.getElementById('menu-do-celular');
+  menu?.addEventListener('click', (e) => { if (e.target.closest('a')) menu.hidePopover(); });
+</script>

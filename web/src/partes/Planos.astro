@@ -1,5 +1,5 @@
 ---
-import { planos } from '../lib/marca.js';
+const hoje = ['O dinheiro de vocês e quanto ele rende', 'A festa, item por item', 'Fornecedores e perguntas de reunião', 'A conta antes de assinar', 'Convidados e mesas', 'Convite e lista de presentes'];
 const duvidas = [
   ['Vocês ficam com o nosso dinheiro?', 'Não. Ele continua no banco de vocês. Aqui fica só a conta: quanto já guardaram, onde está e quanto rende.'],
   ['De onde vem o rendimento?', 'Do lugar onde vocês já guardam. Vocês dizem se é poupança ou quanto do CDI o banco paga, e a estimativa usa a taxa do Banco Central, já descontando o maior imposto. É estimativa, não promessa.'],
@@ -9,12 +9,10 @@ const duvidas = [
   ['Os dois usam a mesma conta?', 'Sim, sem pagar a mais. Um chama o outro por um link, e os dois veem e mudam os mesmos números.'],
 ];
 ---
-<section class="planos" id="planos">
-  <h2>Pago uma vez. Sem mensalidade<i class="pt">.</i></h2>
-  <p class="chamada">Por enquanto está tudo liberado, sem cartão. Estes são os preços de quando a cobrança começar.</p>
-  <div class="ofertas">
-    <article><h3>Grátis</h3><p class="preco">R$ 0</p><p>Meta para guardar juntos, convite com confirmação, lista de convidados e presentes.</p><a class="elo" href="/criar-conta">Começar no grátis</a></article>
-    <article class="cheio no-vinho"><h3>Completo</h3><p class="preco">R$ {planos.completo}</p><p>Mais o mapa de mesas, o que o dinheiro de vocês já cobre e a resposta antes de assinar cada contrato.</p><a class="botao ouro" href="/criar-conta">Criar nossa conta</a></article>
-  </div>
-  <div class="duvidas"><h3>Antes de vocês perguntarem</h3><div>{duvidas.map(([p, r]) => <details><summary>{p}</summary><p>{r}</p></details>)}</div></div>
+<section class="planos no-ouro" id="planos">
+  <div class="de-graca"><div><h2>Comecem de graça<i class="pt">.</i></h2>
+    <p class="chamada">Hoje está tudo liberado, e ninguém pede cartão. Vai haver mais de um plano, e os preços ainda estão sendo definidos.</p>
+    <a class="botao" href="/criar-conta">Criar nossa conta</a></div>
+    <div class="liberado no-vinho"><h3>Já podem usar</h3><ul>{hoje.map((x) => <li>{x}</li>)}</ul></div></div>
 </section>
+<section class="duvidas no-vinho" id="duvidas"><h2>Antes de vocês perguntarem<i class="pt">.</i></h2><div>{duvidas.map(([p, r]) => <details><summary>{p}</summary><p>{r}</p></details>)}</div></section>
