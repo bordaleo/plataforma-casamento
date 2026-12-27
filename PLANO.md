@@ -714,3 +714,20 @@ Dúvidas para o dono, além das anteriores (as de cor e do nome Valsar ficaram r
 - O link do buffet mostra só mesa, nome e restrição de comida, e o casal pode desligar quando quiser. Restrição de comida pode revelar saúde ou religião: tratar com cuidado (LGPD).
 
 **Pronto quando:** um casal com 100 convidados monta o salão com o número de mesas que ele escolheu, traz a lista, senta uma pessoa e vê o boneco na hora, e manda o link ao buffet, sem precisar de explicação, no computador e no celular.
+
+## Correções depois da pesquisa de 27/12/2026
+
+O plano atual de preços, presentes e lançamento fica em um documento separado, só no computador do dono. Nada acima foi apagado; onde houver conflito, vale o que está aqui.
+
+- **Taxa de 3,49% e 2,49% no Pix:** proposta de abandonar. Vários concorrentes novos usam Pix direto com 0%.
+- **20% dos casais pagando:** sem fonte. A única referência achada é de cerca de 2%, em aplicativos de assinatura.
+- **"72,4% passam do orçamento" (Serasa):** errado. A pesquisa mede quem passou de R$ 40 mil. O número certo para "passou do orçamento" é 65%, do Casamentos.com.br.
+- **iCasei, "Pix liberado na hora":** não confirmado. A transferência leva 2 dias úteis após o pedido.
+- **Casar.com:** endereço próprio a partir de R$ 39,90, não R$ 59,90.
+- **Lejour:** R$ 129,90 e R$ 199,90, uma vez.
+- **Asaas:** a página oficial confirma 2,99% + R$ 0,49 no cartão à vista.
+- **Projeto no Senado contra preço diferente no Pix e no cartão:** retirado e arquivado em 2024.
+- **Mapa de mesas pago:** proposta de deixar o básico no grátis. O texto de planos do site ainda diz o contrário e só muda com o ok do dono.
+- **Presentes:** construídos em 27/12/2026, com foto, comparação de preço e Pix direto na conta do casal. O casal confere no banco e confirma. Troca de chave pede senha, avisa os dois e espera 24 horas.
+- **Pacote instalado:** `uqr` 0.1.3, licença MIT, sem dependências. Desenha o código QR do Pix no próprio navegador, sem mandar nada para fora.
+- **Nome:** Sim e Ponto recusado pelo dono. Lista nova no plano de negócio.
