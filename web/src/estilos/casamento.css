@@ -1,9 +1,25 @@
+/* O site do casal tem cara própria: cores e letras daqui não saem daqui, e as da marca não entram. */
+@import '@fontsource-variable/archivo/wdth.css';
+@import '@fontsource-variable/bodoni-moda/opsz-italic.css';
+.casamento, .do-casal {
+  --lilas: #d9c7de; --rubro: #d4212e; --noite: #1d1320; --papel: #fbfafc; --nevoa: #f0ebf2; --linha: #1d132024; --apagado: #6a5d6e; --borda: #1d132080; --alerta: #a5141f;
+  --vinho: var(--noite); --ouro: var(--lilas); --tinta: var(--noite); --branco: var(--papel);
+  --sans: 'Archivo Variable', 'Arial', sans-serif; --serifa: 'Bodoni Moda Variable', 'Georgia', serif;
+  font: 400 17px/1.55 var(--sans); color: var(--noite); background: var(--papel);
+}
+:is(.casamento, .do-casal) :is(h1, h2, h3) { font-weight: 800; font-stretch: 108%; line-height: .98; letter-spacing: -.035em; }
+/* Corte óptico menor que o automático: os traços finos da serifa não somem na tela. Dinheiro nunca vai em serifa. */
+:is(.casamento, .do-casal) em { font-family: var(--serifa); font-weight: 540; font-style: italic; letter-spacing: -.02em; font-size: 1.06em; font-optical-sizing: none; font-variation-settings: 'opsz' 26; }
+:is(.casamento, .do-casal) .elo { text-decoration-color: currentColor; }
+:is(.casamento, .do-casal) .botao.claro { background: var(--papel); color: var(--noite); } @media (hover: hover) { :is(.casamento, .do-casal) .botao.claro:hover { background: var(--lilas); } }
+.casamento .logo { --ouro: #ffc422; font-family: 'Gabarito Variable', sans-serif; font-size: 25px; color: #4a0e22; }
+
 /* O site do casal. As medidas usam cqw: a mesma peça serve para a tela inteira e para o celular dentro do painel. */
-.casamento { container-type: inline-size; background: var(--papel); }
+.casamento { container-type: inline-size; }
 .casamento section { padding: clamp(56px, 9cqw, 130px) clamp(20px, 5cqw, 80px); }
 .casamento h2, .presenca h2 { font-size: clamp(40px, 7.4cqw, 112px); }
 .cartaz { position: relative; min-height: min(100svh, 215cqw); display: flex; align-items: end; overflow: clip; isolation: isolate; color: var(--papel); background: var(--noite); }
-.aparelho .cartaz { min-height: 640px; }
+.aparelho .cartaz { min-height: 640px; } .so-o-casal + .casamento .cartaz { min-height: min(calc(100svh - 48px), 215cqw); } @media (max-width: 360px) { .so-o-casal + .casamento .cartaz { min-height: min(calc(100svh - 72px), 215cqw); } }
 .cartaz img { position: absolute; z-index: -2; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 40%; animation: aproxima 1.8s var(--sai) both; }
 .cartaz::after { content: ''; position: absolute; z-index: -1; inset: 0; background: linear-gradient(transparent 25%, #10090fd9 88%); }
 @keyframes aproxima { from { transform: scale(1.12); } }
@@ -19,7 +35,7 @@
 .presenca .formulario { max-width: 640px; margin-top: 32px; } .presenca .formulario .botao { background: var(--papel); color: var(--noite); } .presenca .formulario input, .presenca .formulario textarea { color: var(--noite); } .presenca .erro { color: #ffb3a8; } .presenca .quieto { border-color: #ffffff80; color: inherit; }
 @media (hover: hover) { .presenca .quieto:hover, .presenca .formulario .botao:hover { background: var(--lilas); color: var(--noite); } }
 .pessoa { display: grid; gap: 14px; padding: 22px 0 !important; border-top: 1px solid #ffffff40 !important; } .pessoa legend { float: left; width: 100%; font-size: 28px; letter-spacing: -.035em; line-height: 1.1; }
-.vou { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; } .vou label, .meses-de-dar label { position: relative; display: block; } .vou input, .meses-de-dar input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; } .vou span { display: grid; place-items: center; min-height: 60px; border: 1.5px solid #ffffff80; border-radius: 16px; font-size: 19px; font-weight: 700; transition: background-color .2s, color .2s; } .vou input:checked + span { background: var(--lilas); border-color: var(--lilas); color: var(--noite); } .vou input:focus-visible + span, .meses-de-dar input:focus-visible + span { outline: 3px solid var(--rubro); outline-offset: 3px; }
+.vou { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; } .vou label, .meses-de-dar label { position: relative; display: block; } .vou input, .meses-de-dar input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; } .vou span { display: grid; place-items: center; min-height: 60px; border: 1.5px solid #ffffff80; border-radius: 16px; font-size: 19px; font-weight: 700; transition: background-color .2s, color .2s; } .vou input:checked + span { background: var(--lilas); border-color: var(--lilas); color: var(--noite); } .vou input:focus-visible + span, .meses-de-dar input:focus-visible + span { outline: 3px solid var(--rubro); outline-offset: 3px; } .presenca .vou input:focus-visible + span { outline-color: var(--papel); } .presenca :focus-visible { outline-color: var(--lilas); }
 .meus-presentes { margin-top: 48px; max-width: 720px; } .meus-presentes h3 { font-size: 24px; margin-bottom: 8px; } .meus-presentes li { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px 20px; padding: 16px 0; border-top: 1px solid #ffffff40; } .meus-presentes strong { display: block; font-size: 19px; }
 .sem-convite { background: var(--noite); color: var(--papel); } .sem-convite p { margin-top: 18px; max-width: 30em; font-size: 18px; } .como-mandar { padding: 16px 20px; border-radius: 16px; background: var(--lilas); color: var(--noite); margin-bottom: 16px; white-space: pre-line; overflow-wrap: anywhere; }
 .dar-explica { margin: 18px 0 clamp(28px, 4cqw, 56px); max-width: 32em; font-size: 18px; }
@@ -36,3 +52,4 @@
 }
 @container (max-width: 700px) { .dar li { grid-template-columns: minmax(0, 1fr); } .cartaz-texto .botao { width: 100%; } .o-dia dl { grid-template-columns: minmax(0, 1fr); } }
 @media (prefers-reduced-motion: reduce) { .casamento * { animation: none !important; transition: none !important; } }
+.quem-senta { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 18px; } .quem-senta button { min-height: 60px; padding: 8px 20px; border: 1.5px solid var(--borda); border-radius: 16px; background: none; text-align: left; } .quem-senta strong { display: block; font-size: 19px; } .quem-senta span { font-size: 15.5px; color: var(--apagado); } .quem-senta [aria-pressed=true] { background: var(--lilas); border-color: var(--noite); } .quem-senta [aria-pressed=true] span { color: inherit; } .quem-senta button:disabled { cursor: default; }

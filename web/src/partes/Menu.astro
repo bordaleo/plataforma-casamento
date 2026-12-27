@@ -1,9 +1,9 @@
 ---
-import { marca } from '../lib/marca.js';
-const elos = [['#se-fosse-hoje', 'Se fosse hoje'], ['#podemos-fechar', 'Podemos fechar?'], ['#convidados', 'Convidados'], ['#planos', 'Planos']];
+import Logo from './Logo.astro';
+const elos = [['#quanto-ja-da', 'Quanto já dá'], ['#mesas', 'Mesas'], ['#convite', 'Convite'], ['#planos', 'Planos']];
 ---
-<header class="menu">
-  <a class="marca" href="/">{marca.nome}</a>
+<header class="topo">
+  <Logo />
   <nav aria-label="Partes da página">{elos.map(([para, nome]) => <a href={para}>{nome}</a>)}</nav>
-  <div class="conta"><a href="/entrar">Entrar</a><a class="botao" href="/criar-conta">Criar conta</a></div>
+  <div class="topo-fim"><a href="/entrar">Entrar</a><a class="botao" href="/criar-conta">Criar conta</a></div>
 </header>

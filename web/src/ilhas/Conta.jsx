@@ -1,3 +1,4 @@
+import { Pt } from './Marca.jsx';
 import { useEffect, useState } from 'react';
 import { enviar, pedir } from '../lib/api.js';
 import { Formulario } from './painel/Janela.jsx';
@@ -26,8 +27,8 @@ export function Convite() {
     });
   }, []);
   if (estado === 'abrindo') return <p role="status">Abrindo o convite</p>;
-  if (estado === 'vencido') return <><h1>Este convite <em>não vale mais.</em></h1><p>Cada link serve para uma pessoa só. Peça outro a quem mandou.</p></>;
+  if (estado === 'vencido') return <><h1>Este convite não vale mais<Pt /></h1><p>Cada link serve para uma pessoa só. Peça outro a quem mandou.</p></>;
   if (estado === 'falhou') return <><h1>Não deu para abrir.</h1><p>Pode ser a conexão. Recarregue a página.</p></>;
-  return <><h1>{c.quem} <em>chamou você.</em></h1><p>Para cuidar juntos de <strong>{c.nome}</strong>. Vocês dois vão ver e mudar as mesmas contas.</p>
+  return <><h1>{c.quem} chamou você<Pt /></h1><p>Para cuidar juntos de <strong>{c.nome}</strong>. Vocês dois vão ver e mudar as mesmas contas.</p>
     <Formulario botao="Entrar na conta de vocês" enviar={async () => { location.href = await enviar(location.pathname); }} /></>;
 }

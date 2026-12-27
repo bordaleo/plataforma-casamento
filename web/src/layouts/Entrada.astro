@@ -2,12 +2,13 @@
 import '../estilos/sistema.css';
 import Base from './Base.astro';
 import Foto from '../partes/Foto.astro';
-import { marca } from '../lib/marca.js';
+import Logo from '../partes/Logo.astro';
 const { titulo, foto, alt } = Astro.props;
 ---
 <Base titulo={titulo}>
   <main class="entrada">
-    <div class="entrada-foto"><Foto nome={foto} alt={alt} sizes="(max-width: 860px) 100vw, 55vw" prioridade /></div>
-    <div class="entrada-lado"><a class="marca" href="/">{marca.nome}</a><div class="entrada-meio"><slot /></div></div>
+    <Logo />
+    <div class="entrada-foto"><Foto nome={foto} alt={alt} sizes="(max-width: 860px) 44vw, 45vw" prioridade /></div>
+    <div class="entrada-meio"><slot /></div>
   </main>
 </Base>

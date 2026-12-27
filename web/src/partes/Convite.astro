@@ -1,0 +1,20 @@
+---
+import Foto from './Foto.astro';
+import Aparelho from '../ilhas/Aparelho.jsx';
+---
+<section class="convite no-ouro" id="convite">
+  <div class="convite-texto">
+    <h2>O convidado responde sem criar conta<i class="pt">.</i></h2>
+    <p class="chamada">Vocês mandam pelo WhatsApp um link só daquela família. Ela abre, marca quem vai e pronto.</p>
+    <dl>
+      <div><dt>Vai ou não vai</dt><dd>A resposta entra na lista e no custo do jantar na mesma hora.</dd></div>
+      <div><dt>Não come camarão</dt><dd>As restrições já saem separadas por mesa, prontas para o buffet.</dd></div>
+      <div><dt>Quer dar um presente</dt><dd>Escolhe quanto e em que mês. Só vira dinheiro na conta de vocês quando chega.</dd></div>
+    </dl>
+    <a class="botao" href="/casamento">Abrir um convite de exemplo</a>
+  </div>
+  <div class="convite-cena">
+    <Foto nome="avo-abraco" alt="Avó abraçando os noivos com força" sizes="(max-width: 860px) 90vw, 45vw" />
+    <div class="convite-aparelho"><Aparelho client:visible /></div>
+  </div>
+</section>

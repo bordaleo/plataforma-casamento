@@ -1,19 +1,20 @@
 ---
 import { planos } from '../lib/marca.js';
-const pct = (n) => n.toLocaleString('pt-BR') + '%';
 const duvidas = [
-  ['Vocês ficam com o nosso dinheiro?', 'Não. Ele continua no banco de vocês. Aqui vocês só anotam quanto já guardaram. Os presentes também: por enquanto, o convidado manda direto para vocês.'],
-  ['E se a gente guardou pouco?', 'Melhor ainda começar agora. Com R$ 1.500, no exemplo, o cartório já cabe. O resto entra na ordem que vocês escolherem.'],
+  ['Vocês ficam com o nosso dinheiro?', 'Não. Ele continua no banco de vocês. Aqui fica só a conta: quanto já guardaram, onde está e quanto rende.'],
+  ['De onde vem o rendimento?', 'Do lugar onde vocês já guardam. Vocês dizem se é poupança ou quanto do CDI o banco paga, e a estimativa usa a taxa do Banco Central, já descontando o maior imposto. É estimativa, não promessa.'],
+  ['E se a gente guardou pouco?', 'Melhor ainda começar agora. Com R$ 1.500, no exemplo, já dá para pagar o cartório. O resto entra na ordem que vocês escolherem.'],
   ['Já assinamos contratos. Dá para usar?', 'Dá. Registrem o valor, a entrada e as parcelas. Contrato assinado passa na frente de tudo na conta.'],
-  ['Os dois usam a mesma conta?', 'Sim, sem pagar a mais. Um chama o outro por um link e os dois veem e mudam os mesmos números.'],
-  ['Vocês emprestam dinheiro?', 'Não. Aqui não tem empréstimo nem crédito. A conta mostra só o que vocês já têm e o que falta.'],
+  ['E o dinheiro dos presentes?', 'Vai direto do convidado para vocês, pelo Pix que vocês informarem. A gente não toca nesse dinheiro nem cobra nada sobre ele.'],
+  ['Os dois usam a mesma conta?', 'Sim, sem pagar a mais. Um chama o outro por um link, e os dois veem e mudam os mesmos números.'],
 ];
 ---
 <section class="planos" id="planos">
-  <div class="cabeca"><h2>Pago uma vez. <em>Sem mensalidade.</em></h2><p>Por enquanto está tudo liberado, sem cartão. Estes são os preços de quando a cobrança começar.</p></div>
+  <h2>Pago uma vez. Sem mensalidade<i class="pt">.</i></h2>
+  <p class="chamada">Por enquanto está tudo liberado, sem cartão. Estes são os preços de quando a cobrança começar.</p>
   <div class="ofertas">
-    <article><h3>Grátis</h3><p class="preco">R$ 0</p><p>Meta para guardar juntos, site do casamento, lista de convidados e presentes.</p><p class="taxa">Taxa por presente: {pct(planos.pixGratis)} no Pix, {pct(planos.cartao)} no cartão.</p><a class="elo" href="/criar-conta">Começar no grátis</a></article>
-    <article class="cheio"><h3>Completo</h3><p class="preco">R$ {planos.completo}</p><ul><li>A festa que já cabe, atualizada a cada depósito</li><li>A resposta antes de assinar cada contrato</li><li>Parcelas e vencimentos dos dois, no mesmo lugar</li></ul><p class="taxa">Taxa por presente: {pct(planos.pixCompleto)} no Pix, {pct(planos.cartao)} no cartão.</p><a class="botao claro" href="/criar-conta">Criar nossa conta</a><img class="na-borda" src="/fotos/salto-recorte-720.webp" width="720" height="800" loading="lazy" alt="" /></article>
+    <article><h3>Grátis</h3><p class="preco">R$ 0</p><p>Meta para guardar juntos, convite com confirmação, lista de convidados e presentes.</p><a class="elo" href="/criar-conta">Começar no grátis</a></article>
+    <article class="cheio no-vinho"><h3>Completo</h3><p class="preco">R$ {planos.completo}</p><p>Mais o mapa de mesas, o que o dinheiro de vocês já cobre e a resposta antes de assinar cada contrato.</p><a class="botao ouro" href="/criar-conta">Criar nossa conta</a></article>
   </div>
-  <div class="duvidas"><h2>Antes de vocês perguntarem</h2><div>{duvidas.map(([p, r]) => <details><summary>{p}</summary><p>{r}</p></details>)}</div></div>
+  <div class="duvidas"><h3>Antes de vocês perguntarem</h3><div>{duvidas.map(([p, r]) => <details><summary>{p}</summary><p>{r}</p></details>)}</div></div>
 </section>

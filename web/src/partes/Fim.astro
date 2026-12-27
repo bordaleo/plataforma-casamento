@@ -1,9 +1,10 @@
 ---
+import Foto from './Foto.astro';
 import { marca } from '../lib/marca.js';
 ---
-<footer class="fim">
-  <h2><span>Vamos</span> <em>valsar?</em></h2>
-  <div class="ultimo"><p>Em um minuto vocês veem o que já cabe. Não precisa de cadastro.</p><a class="botao claro" href="#nossos-numeros">Ver o que já cabe</a></div>
-  <img class="noivos-do-fim" src="/fotos/capa-recorte-1100.webp" srcset="/fotos/capa-recorte-720.webp 720w, /fotos/capa-recorte-1100.webp 1100w, /fotos/capa-recorte-1700.webp 1700w" sizes="(max-width: 860px) 100vw, 60vw" width="2538" height="2577" loading="lazy" alt="Casal abraçado, ela sorrindo com o buquê" />
-  <p class="assinatura"><span>{marca.nome}</span><span>Fotos: Unsplash. As pessoas das fotos não são clientes.</span><a href="/entrar">Entrar</a></p>
+<footer class="fim no-vinho">
+  <p class="fim-logo" role="img" aria-label={marca.nome}><span aria-hidden="true">sim e</span><Foto nome="estrelinha" sizes="(max-width: 860px) 60vw, 32vw" /></p>
+  <div class="fim-chamada"><p>Em um minuto vocês veem o que já dá para pagar. Sem cadastro.</p><a class="botao ouro" href="/#quanto-ja-da">Ver quanto já dá</a></div>
+  <nav class="fim-elos" aria-label="Rodapé"><a href="/#quanto-ja-da">Quanto já dá</a><a href="/#mesas">Mesas</a><a href="/#convite">Convite</a><a href="/#planos">Planos e dúvidas</a><a href="/casamento">Convite de exemplo</a><a href="/painel?exemplo">Painel de exemplo</a><a href="/privacidade">Privacidade</a><a href="/entrar">Entrar</a></nav>
+  <p class="assinatura"><span>Fotos: Unsplash. As pessoas das fotos não são clientes.</span></p>
 </footer>

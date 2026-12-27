@@ -1,0 +1,15 @@
+---
+import '../estilos/sistema.css';
+import Base from '../layouts/Base.astro';
+import Logo from './Logo.astro';
+const { titulo, texto } = Astro.props;
+---
+<Base titulo={titulo}>
+  <main class="primeiro">
+    <Logo />
+    <div class="cadeira-vazia" aria-hidden="true"></div>
+    <h1>{titulo}<span class="pt">.</span></h1>
+    <p>{texto}</p>
+    <div class="botoes"><a class="botao" href="/">Ir para o início</a><a class="quieto" href="/painel">Abrir o painel</a></div>
+  </main>
+</Base>

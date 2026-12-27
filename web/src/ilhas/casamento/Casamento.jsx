@@ -5,6 +5,7 @@ import { conviteDeExemplo } from '../../lib/painel-exemplo.js';
 import { mesComAno, mesesParaDar, nomeDoMes, semPrefixo } from '../../lib/festa.js';
 import { diaLongo, juntar } from '../../lib/frases.js';
 import { Apagar, Formulario, Janela } from '../painel/Janela.jsx';
+import Lugares from './Lugares.jsx';
 import Site from './Site.jsx';
 
 function Pessoa({ p, sozinha }) {
@@ -31,7 +32,7 @@ function Presenca({ d, agir, desistir }) {
       {(mudando || pendente) && d.aberto ? <>
         <h2>{sozinha ? <>Você <em>vai?</em></> : <>Quem <em>vai?</em></>}</h2>
         {c.confirmarAte && <p>Respondam até {diaLongo(c.confirmarAte)}. Até lá dá para mudar.</p>}
-        <Formulario botao="Mandar a resposta" enviar={async (f) => { await agir('/presenca', f); setMudando(false); document.getElementById('presenca')?.scrollIntoView(); }}>
+        <Formulario botao="Mandar a resposta" enviar={async (f) => { await agir('/presenca', f, 'Resposta enviada ao casal.'); setMudando(false); setTimeout(() => { const t = document.querySelector('#presenca h2'); if (!t) return; t.parentElement.scrollIntoView(); t.tabIndex = -1; t.focus({ preventScroll: true }); }); }}>
           {v.pessoas.map((p) => <Pessoa key={p.id} p={p} sozinha={sozinha} />)}
           <label>Um recado para o casal<textarea name="recado" rows="3" maxLength="500" defaultValue={v.recado ?? ''} placeholder="Opcional" /></label>
         </Formulario>
@@ -77,9 +78,27 @@ export default function Casamento() {
   if (erro) return <main className="primeiro"><h1>{erro === 'fora' ? <>Este convite <em>não abriu.</em></> : 'Não deu para abrir.'}</h1><p>{erro === 'fora' ? 'O link pode ter mudado ou o site ainda não está no ar. Peça o link de novo ao casal.' : 'Pode ser a conexão.'}</p>{erro !== 'fora' && <button className="botao" onClick={() => carregar()}>Tentar de novo</button>}</main>;
   if (!d) return <p className="abrindo">Abrindo o convite</p>;
   const agir = async (rota, campos, recado) => {
-    if (exemplo) throw new Error('Este é um convite de exemplo: nada é gravado.');
+    if (exemplo) {   // responder e sentar funcionam no exemplo, só nesta tela
+      const [, dado] = /^\/presentes\/(.+)$/.exec(rota) ?? [], [, largado] = /^\/promessas\/(.+)\/desistir$/.exec(rota) ?? [];
+      if (dado) {
+        const p = d.presentes.find((x) => x.id === dado), partes = Math.floor(Number(campos.partes));
+        if (!(partes >= 1 && partes <= p.livres)) throw new Error('Confira a quantidade de partes.');
+        setD({ ...d, presentes: d.presentes.map((x) => (x === p ? { ...x, livres: x.livres - partes } : x)), convite: { ...d.convite, promessas: [...d.convite.promessas, { id: `x${Date.now()}`, presenteId: p.id, presente: p.nome, partes, valor: p.valor * partes, mes: `${campos.mes}-01`, recebida: false }] } });
+        return setAviso('Combinado. No convite de verdade, a promessa aparece no painel do casal.');
+      }
+      if (largado) {
+        const x = d.convite.promessas.find((y) => y.id === largado);
+        setD({ ...d, presentes: d.presentes.map((p) => (p.id === x.presenteId ? { ...p, livres: p.livres + x.partes } : p)), convite: { ...d.convite, promessas: d.convite.promessas.filter((y) => y !== x) } });
+        return setAviso(recado);
+      }
+      const muda = rota === '/presenca' ? (p) => ({ ...p, resposta: campos[`r_${p.id}`], restricao: campos[`c_${p.id}`] || null, ...(campos[`r_${p.id}`] === 'NaoVai' && { mesaId: null, cadeira: null }) })
+        : rota === '/lugares' ? (p) => { const l = campos[`l_${p.id}`]; return l == null ? p : { ...p, mesaId: l.split(':')[0] || null, cadeira: l ? Number(l.split(':')[1]) : null }; } : null;
+      if (!muda) throw new Error('Este é um convite de exemplo: nada é gravado.');
+      setD({ ...d, convite: { ...d.convite, respondido: true, pessoas: d.convite.pessoas.map(muda) } });
+      return recado && setAviso(recado);
+    }
     try { await enviar(caminho + rota, campos); }
-    catch (x) { if (['mudou', 'acabou', 'prazo'].includes(x.codigo)) pedir(caminho).then(setD, () => {}); throw x; }
+    catch (x) { if (['mudou', 'acabou', 'prazo', 'lugar', 'escolha'].includes(x.codigo)) pedir(caminho).then(setD, () => {}); throw x; }
     if (recado) setAviso(recado);
     await carregar(true);
   };
@@ -87,7 +106,7 @@ export default function Casamento() {
   return (
     <main>
       {(exemplo || !d.casamento.publicado) && <p className="so-o-casal">{exemplo ? 'Convite de exemplo, com um casal inventado.' : 'Só vocês veem esta página. Ela ainda não está no ar.'}</p>}
-      <Site dados={d} dar={daParaDar ? setPresente : undefined} presenca={d.convite && <Presenca d={d} agir={agir} desistir={(id) => agir(`/promessas/${id}/desistir`, {}, 'O presente voltou para a lista.')} />} />
+      <Site dados={d} lugares={d.salao && d.convite && <Lugares d={d} agir={agir} avisar={setAviso} />} dar={daParaDar ? setPresente : undefined} presenca={d.convite && <Presenca d={d} agir={agir} desistir={(id) => agir(`/promessas/${id}/desistir`, {}, 'O presente voltou para a lista.')} />} />
       {presente && <Janela titulo={presente.nome} fechar={() => setPresente(null)}><Dar d={d} p={presente} enviarPresente={async (f) => { await agir(`/presentes/${presente.id}`, f, 'Combinado. A promessa já está no painel do casal.'); setPresente(null); }} /></Janela>}
       <p className="recado" role="status" data-visivel={aviso ? '' : undefined}>{aviso}</p>
     </main>

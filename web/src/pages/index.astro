@@ -3,13 +3,10 @@ import '../estilos/site.css';
 import Base from '../layouts/Base.astro';
 import Menu from '../partes/Menu.astro';
 import Capa from '../partes/Capa.astro';
-import Manifesto from '../partes/Manifesto.astro';
-import SeFosseHoje from '../partes/SeFosseHoje.astro';
-import NossosNumeros from '../ilhas/NossosNumeros.jsx';
+import QuantoJaDa from '../ilhas/QuantoJaDa.jsx';
 import PodemosFechar from '../ilhas/PodemosFechar.jsx';
-import Convidados from '../partes/Convidados.astro';
-import EstaFoto from '../partes/EstaFoto.astro';
-import Sumario from '../partes/Sumario.astro';
+import SalaoDoSite from '../ilhas/SalaoDoSite.jsx';
+import Convite from '../partes/Convite.astro';
 import Planos from '../partes/Planos.astro';
 import Fim from '../partes/Fim.astro';
 ---
@@ -17,15 +14,11 @@ import Fim from '../partes/Fim.astro';
   <Menu />
   <main>
     <Capa />
-    <Manifesto />
-    <SeFosseHoje />
-    <NossosNumeros client:visible />
+    <QuantoJaDa client:visible />
+    <SalaoDoSite client:visible />
     <PodemosFechar client:visible />
-    <Convidados />
-    <EstaFoto />
-    <Sumario />
+    <Convite />
     <Planos />
   </main>
   <Fim />
 </Base>
-<script>import '../scripts/movimento.js';</script>

@@ -1,7 +1,7 @@
 ---
 import '../estilos/base.css';
 import { marca } from '../lib/marca.js';
-const { titulo, inteiro, descricao = 'Vejam a festa que o dinheiro de vocês já paga, mês a mês, e casem sem dívida.' } = Astro.props;
+const { titulo, inteiro, corpo, descricao = 'Vejam quanto já guardaram, quanto rende e o que esse dinheiro já cobre na festa.' } = Astro.props;
 ---
 <!doctype html>
 <html lang="pt-BR">
@@ -14,5 +14,5 @@ const { titulo, inteiro, descricao = 'Vejam a festa que o dinheiro de vocês já
     <link rel="icon" href="/icone.svg" type="image/svg+xml" />
     <slot name="cabeca" />
   </head>
-  <body><slot /></body>
+  <body class={corpo}><slot /></body>
 </html>
