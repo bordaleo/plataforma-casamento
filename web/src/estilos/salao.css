@@ -1,0 +1,42 @@
+/* O mapa das mesas: maquete, cartão da mesa, botões e a mesma coisa em lista. */
+.salao { --altura: clamp(400px, 72vh, 720px); position: relative; container-type: inline-size; display: grid; gap: 12px; }
+.salao-palco { position: relative; height: var(--altura); border-radius: var(--raio); overflow: clip; isolation: isolate; }
+/* À noite, e para quem está sentado à mesa, a maquete ganha um céu. */
+.salao-palco::before, .salao-palco::after { content: ''; position: absolute; inset: 0; z-index: -1; opacity: 0; transition: opacity .7s; }
+.salao-palco::before { background: linear-gradient(#f6b9a2, #ffd9a8 38%, #fff0cf 58%); } .salao-palco::after { background: radial-gradient(90% 80% at 50% 42%, #6a1b36, var(--vinho) 60%, var(--tinta)); }
+.salao[data-sentado] .salao-palco::before, .salao[data-noite] .salao-palco::after { opacity: 1; }
+.salao-tela { position: absolute; inset: 0; opacity: 0; transition: opacity .5s; touch-action: pan-y; user-select: none; -webkit-user-select: none; } .salao-tela[data-fase=pronto] { opacity: 1; }
+.salao-tela canvas { display: block; width: 100%; height: 100%; touch-action: pan-y; cursor: grab; outline: 0; } .salao-tela:focus-visible { outline-offset: -4px; border-radius: var(--raio); }
+.salao-espera { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 14px; font-weight: 600; } .salao-espera i { width: 28px; height: 28px; border-radius: 50%; background: var(--ouro); animation: salao-ponto 1s var(--sai) infinite alternate; }
+@keyframes salao-ponto { from { transform: scale(.6); } }
+
+.salao-cartao { position: absolute; left: 0; top: 0; z-index: 1; display: grid; gap: 4px; width: max-content; max-width: min(300px, calc(100% - 24px)); padding: 14px 18px; border-radius: 18px; background: var(--branco); color: var(--tinta); box-shadow: 0 1px 2px #2c0a1626, 0 14px 34px #2c0a1633; font-size: 16px; line-height: 1.35; pointer-events: none; transform: translate(calc(var(--x, 0px) - 50%), calc(var(--y, 0px) - 100%)); animation: salao-surge .25s var(--sai); }
+/* Da mesa em foco, o cartão fica no canto: em cima dela taparia a pista e as vizinhas. */
+.salao-cartao[data-fixo] { inset: auto auto 14px 14px; transform: none; pointer-events: auto; } :is(.salao-cartao, .salao-ficha) strong { font-size: 20px; letter-spacing: -.02em; line-height: 1.1; }
+@keyframes salao-surge { from { opacity: 0; } }
+
+.salao-volta { position: absolute; left: 14px; top: 14px; z-index: 2; display: flex; flex-wrap: wrap; gap: 8px; }
+.salao-volta button { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 18px 0 12px; border: 0; border-radius: 99px; background: var(--branco); color: var(--tinta); font-size: 16px; font-weight: 650; box-shadow: 0 4px 16px #2c0a1629; } .salao-volta .ouro { padding: 0 18px; background: var(--ouro); }
+.salao svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.salao-botoes { position: absolute; right: 14px; top: calc(var(--altura) - 14px); translate: 0 -100%; z-index: 2; display: flex; padding: 4px; border-radius: 99px; background: var(--branco); color: var(--tinta); box-shadow: 0 4px 16px #2c0a1629; }
+.salao-botoes button { display: grid; place-items: center; width: 44px; height: 44px; border: 0; border-radius: 50%; background: none; transition: background-color .2s; } .salao-botoes [aria-pressed=true] { background: var(--ouro); }
+/* de cima não dá para tocar nas cadeiras: enquanto alguém procura lugar, a vista fica de lado */ .salao-botoes button:disabled { opacity: .4; }
+@media (hover: hover) { .salao-botoes button:not(:disabled):hover { background: var(--ouro); } }
+
+.salao-aviso { font-weight: 600; } .salao-dica { min-height: 44px; align-content: center; font-size: 16px; }
+.salao-mover { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; } .salao-ficha { display: grid; gap: 4px; margin-right: 12px; font-size: 16px; line-height: 1.35; } .salao-mover button { min-height: 44px; padding: 0 16px; border: 1.5px solid var(--borda); border-radius: 99px; background: none; font-size: 16px; font-weight: 600; }
+.salao-lista summary { display: inline-flex; align-items: center; min-height: 44px; font-weight: 650; text-decoration: underline 2px var(--ouro); text-underline-offset: 5px; cursor: pointer; }
+.salao-lista > ul { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); gap: 28px 32px; padding-top: 14px; }
+.salao-mesa { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 12px; width: 100%; min-height: 44px; padding: 8px 0; border: 0; background: none; text-align: left; font-size: 16px; } .salao-mesa strong { font-size: 20px; } .salao-mesa[aria-pressed=true] strong { text-decoration: underline 3px var(--ouro); text-underline-offset: 5px; }
+.salao-lista ol { display: flex; flex-wrap: wrap; gap: 8px; } .salao-lista [data-estado] { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 14px 0 10px; border: 1.5px solid var(--borda); border-radius: 99px; background: none; font-size: 16px; font-variant-numeric: tabular-nums; } .salao-lista b { font-weight: 600; }
+.salao-lista [data-estado] i { width: 18px; height: 18px; border: 2px solid var(--borda); border-radius: 50%; } .salao-lista :is([data-estado=reservada], [data-estado=chamada]) i { border-color: #ffc422; background: #ffc422; } /* o mesmo dourado da maquete, também no convite */
+.salao-lista :is([data-estado=reservada], [data-estado=confirmada]) { border-color: transparent; background: var(--nevoa); } .salao-lista [data-estado=chamada] { box-shadow: 0 0 0 3px #ffc422; }
+.salao-lista :is([data-estado=confirmada], [data-estado=escolhida]) i { border-color: var(--vai); background: radial-gradient(circle, var(--branco) 3px, var(--vai) 3.5px); } .salao-lista [data-estado=escolhida] { border-color: var(--vai); box-shadow: 0 0 0 3px var(--ouro); }
+
+/* Tela estreita: botões embaixo da maquete e cartão preso no pé dela. */
+@container (max-width: 600px) {
+  .salao-palco { height: min(var(--altura), 125cqi); }
+  .salao-botoes { position: static; translate: none; justify-self: center; box-shadow: none; background: var(--nevoa); }
+  .salao-cartao, .salao-cartao[data-fixo] { inset: auto 12px 12px; width: auto; max-width: none; transform: none; } .salao-volta { left: 10px; top: 10px; }
+  .salao-mover { display: grid; grid-template-columns: 1fr 1fr; }
+}
