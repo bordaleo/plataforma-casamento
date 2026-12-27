@@ -1,14 +1,12 @@
 ---
 const telas = [
-  ['inicio', '/painel?exemplo', 'O dia chegando', 'Quantos meses faltam e a única coisa para resolver hoje.', 'Abrir o painel'],
-  ['fornecedores', '/painel?exemplo#fornecedores', 'Fornecedores', 'Quem procurar primeiro, propostas lado a lado e as perguntas da reunião prontas.', 'Ver os fornecedores'],
-  ['festa', '/painel?exemplo#festa', 'A festa', 'Mudem o preço ali mesmo e subam o que importa mais.', 'Mexer na festa'],
-  ['convidados', '/painel?exemplo#convidados', 'Convidados', 'Quem vai, quem falta responder e quem já tem lugar.', 'Ver a lista'],
+  ['festa', '/painel?exemplo#festa', 'A festa', 'O que já está pago, o que falta fechar e quando vence cada parcela.', 'Mexer na festa'],
+  ['convidados', '/painel?exemplo#convidados', 'Convidados', 'Quem vai, quem falta responder e o que avisar ao buffet.', 'Ver a lista'],
   ['presentes', '/painel?exemplo#presentes', 'Presentes', 'Com foto, preço de loja e Pix direto na conta de vocês.', 'Ver os presentes'],
 ];
 ---
 <section class="exemplos" id="exemplos">
-  <h2>Entrem e mexam em tudo<i class="pt">.</i></h2>
-  <p class="chamada">Sem criar conta. O casal é inventado, os botões funcionam e nada fica gravado.</p>
-  <ul>{telas.map(([foto, para, nome, texto, botao]) => <li><a href={para}><picture><source media="(max-width: 860px)" srcset={`/telas/${foto}-cel.webp`} width="780" height="660" /><img src={`/telas/${foto}.webp`} alt="" width="1280" height="800" loading="lazy" decoding="async" /></picture><span class="exemplo-texto"><strong>{nome}</strong><span>{texto}</span></span><span class="botao">{botao}</span></a></li>)}</ul>
+  <header><h2>Entrem e mexam em tudo<i class="pt">.</i></h2>
+    <p class="chamada">Sem criar conta. O casal é inventado, os botões funcionam e nada fica gravado.</p></header>
+  <ul>{telas.map(([foto, para, nome, texto, botao]) => <li><a href={para}><picture><source media="(max-width: 860px)" srcset={`/telas/${foto}-cel.webp`} width="780" height="660" /><img src={`/telas/${foto}.webp`} alt="" width="1040" height="780" loading="lazy" decoding="async" /></picture><span class="exemplo-texto"><strong>{nome}</strong><span>{texto}</span></span><span class="botao">{botao}</span></a></li>)}</ul>
 </section>

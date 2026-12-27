@@ -13,8 +13,8 @@ const FOTOS = { cartorio: 'maos-dadas', dj: 'pista-2', jantar: 'mesa-varal', fot
 
 /** Cada parte da festa é uma foto. A cor entra com o que já dá hoje; o ouro, com o que ainda vai dar até o dia. */
 function Parte({ hoje, dia }) {
-  const parte = (c) => c.usado / c.item.valor, ref = useVar('--parte', parte(hoje)), dentro = useVar('--dia', parte(dia)), { id, nome, valor, unidades } = hoje.item;
-  const quando = hoje.estado === 'coberto' ? 'já dá' : hoje.estado === 'em-parte' ? `já dá para ${hoje.cobertas} de ${unidades}` : dia.estado === 'coberto' ? 'até o dia' : dia.estado === 'em-parte' ? `${dia.cobertas} de ${unidades} até o dia` : 'ainda falta';
+  const parte = (c) => c.usado / c.item.valor, ref = useVar('--parte', parte(hoje)), dentro = useVar('--dia', parte(dia)), { id, nome, valor } = hoje.item;
+  const quando = hoje.estado === 'coberto' ? 'Dá para pagar hoje' : hoje.estado === 'em-parte' ? `Paga ${hoje.cobertas} convidados` : dia.estado === 'coberto' ? 'Vai dar até a festa' : dia.estado === 'em-parte' ? `Vai pagar ${dia.cobertas} convidados` : 'Vai faltar dinheiro';
   const foto = `/fotos/${FOTOS[id]}-640.webp`;
   return <li data-estado={hoje.estado === 'coberto' ? 'hoje' : hoje.usado ? 'em-parte' : dia.usado ? 'dia' : 'falta'} data-foto={id} ref={dentro}><div ref={ref} aria-hidden="true"><img src={foto} alt="" loading="lazy" /><img className="no-dia" src={foto} alt="" loading="lazy" /><img className="acesa" src={foto} alt="" loading="lazy" /></div><strong>{nome}</strong><small>{reais(valor)}</small><span>{quando}</span></li>;
 }
@@ -28,7 +28,7 @@ export default function QuantoJaDa() {
   const hoje = seFosseHoje(guardado, itens), festa = seFosseHoje(dia.junto, itens), falta = total - dia.junto;
   const levar = () => { try { localStorage.conta = JSON.stringify({ guardado, porMes, meses, itens: itens.map(({ nome, valor, unidades }) => ({ nome, valor, unidades })) }); } catch { /* navegador sem armazenamento */ } };
   return (
-    <section className="quanto no-ouro" id="quanto-ja-da">
+    <section className="quanto" id="quanto-ja-da">
       <h2>Arrastem e vejam a festa acender<Pt /></h2>
       <div className="quanto-reguas">
         <Regua nome="Já guardamos" valor={guardado / 100} min={0} max={60000} passo={100} mostrar={(v) => reais(v * 100)} mudar={(v) => mudar({ guardado: v * 100 })} />

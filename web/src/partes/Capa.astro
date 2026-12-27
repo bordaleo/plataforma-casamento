@@ -1,13 +1,12 @@
 ---
-import CapaConta from '../ilhas/CapaConta.jsx';
+import { marca } from '../lib/marca.js';
 ---
 <section class="capa">
-  <div class="capa-sol"></div>
   <h1><em>Casem</em> <span>sem <span class="quebra">dívida</span></span></h1>
   <img class="capa-casal" src="/fotos/salto-recorte-1100.webp" srcset="/fotos/salto-recorte-720.webp 720w, /fotos/salto-recorte-1100.webp 1100w, /fotos/salto-recorte-1700.webp 1700w"
     sizes="(max-width: 860px) 100vw, 75vh" width="2305" height="2562" fetchpriority="high" alt="Casal de mãos dadas, pulando e rindo: ela de vestido lilás com o buquê, ele de suspensório vermelho" />
   <div class="capa-pe">
-    <CapaConta client:load />
+    <div class="capa-texto"><p>O {marca.nome} mostra o que o dinheiro guardado já paga, o que vence este mês e o que ainda pode esperar.</p><a class="botao ouro" href="/criar-conta">Começar de graça</a></div>
     <div class="capa-portas"><p>Ou entrem sem criar conta:</p>
       <a href="/painel?exemplo"><img src="/fotos/mirante-640.webp" alt="" width="64" height="64" />Painel de exemplo</a>
       <a href="/casamento"><img src="/fotos/porta-perto-640.webp" alt="" width="64" height="64" />Convite de exemplo</a></div>

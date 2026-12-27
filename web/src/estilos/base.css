@@ -1,4 +1,4 @@
-/* Sim e Ponto: cores, letra, espaços e peças do site e do sistema. Só aqui. */
+/* Cores, letra, espaços e peças do site e do sistema. Só aqui. */
 @import '@fontsource-variable/gabarito/wght.css';
 
 :root {
@@ -37,9 +37,9 @@ h1, h2, h3 { font-weight: 700; line-height: 1; letter-spacing: -.04em; text-wrap
 ::selection { background: var(--ouro); color: var(--tinta); }
 .so-leitor { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
-/* O logo se lê "sim e ponto": o ponto é desenhado. */
-.logo { display: inline-flex; align-items: baseline; gap: .1em; font-size: 34px; font-weight: 700; line-height: 1; letter-spacing: -.05em; white-space: nowrap; color: inherit; text-decoration: none; }
-.logo i { width: .5em; height: .5em; border-radius: 50%; background: var(--ouro); }
+/* O logo: o pingo do "i" de dia é o ponto de ouro. */
+.logo { display: inline-flex; align-items: baseline; font-size: 27px; font-weight: 700; line-height: 1; letter-spacing: -.05em; white-space: nowrap; color: inherit; text-decoration: none; }
+.logo i { position: relative; font-style: normal; } .logo i::before { content: ''; position: absolute; left: 50%; top: .13em; width: .25em; height: .25em; border-radius: 50%; background: var(--ouro); translate: -50% 0; }
 /* O ponto que fecha os títulos: é texto, então nunca cai sozinho na linha de baixo. */
 .pt { font-style: normal; color: var(--ouro); } .no-ouro .pt { color: var(--branco); }
 

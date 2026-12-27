@@ -1,10 +1,17 @@
 ---
 import Foto from './Foto.astro';
-import { marca } from '../lib/marca.js';
+import Logo from './Logo.astro';
+const grupos = [
+  ['Conheçam', [['/#mesas', 'Mesas'], ['/#podemos-fechar', 'Contratos'], ['/#planos', 'Planos'], ['/#duvidas', 'Dúvidas']]],
+  ['Vejam por dentro', [['/painel?exemplo', 'Painel de exemplo'], ['/casamento', 'Convite de exemplo']]],
+  ['Conta', [['/criar-conta', 'Criar conta'], ['/entrar', 'Entrar'], ['/privacidade', 'Privacidade']]],
+];
 ---
+<section class="final no-vinho">
+  <Foto nome="pista-3" />
+  <div><h2>A festa é de vocês.<br />A dívida não precisa ser.</h2><a class="botao ouro" href="/criar-conta">Criar a nossa conta</a></div>
+</section>
 <footer class="fim no-vinho">
-  <p class="fim-logo" role="img" aria-label={marca.nome}><span aria-hidden="true">sim e</span><Foto nome="estrelinha" sizes="(max-width: 860px) 60vw, 32vw" /></p>
-  <div class="fim-chamada"><p>Comecem com o que já têm guardado. Criar a conta é de graça e não pede cartão.</p><a class="botao ouro" href="/criar-conta">Criar a nossa conta</a></div>
-  <nav class="fim-elos" aria-label="Rodapé"><a href="/#quanto-ja-da">Quanto já dá</a><a href="/#mesas">Mesas</a><a href="/#convite">Convite</a><a href="/#podemos-fechar">Contratos</a><a href="/#planos">Planos</a><a href="/#duvidas">Dúvidas</a><a href="/casamento">Convite de exemplo</a><a href="/painel?exemplo">Painel de exemplo</a><a href="/privacidade">Privacidade</a><a href="/entrar">Entrar</a></nav>
-  <p class="assinatura"><span>Fotos: Unsplash. As pessoas das fotos não são clientes.</span></p>
+  <div class="fim-marca"><Logo /><p>As pessoas das fotos não são clientes.</p></div>
+  <nav aria-label="Rodapé">{grupos.map(([titulo, elos]) => <div><h3>{titulo}</h3><ul>{elos.map(([para, nome]) => <li><a href={para}>{nome}</a></li>)}</ul></div>)}</nav>
 </footer>
