@@ -18,6 +18,7 @@ public class AppDb(DbContextOptions<AppDb> opcoes) : IdentityUserContext<Usuario
     public DbSet<Aporte> Aportes => Set<Aporte>();
     public DbSet<ItemOrcamento> Itens => Set<ItemOrcamento>();
     public DbSet<Parcela> Parcelas => Set<Parcela>();
+    public DbSet<Fornecedor> Fornecedores => Set<Fornecedor>();
     public DbSet<Convite> Convites => Set<Convite>();
     public DbSet<Convidado> Convidados => Set<Convidado>();
     public DbSet<Peca> Pecas => Set<Peca>();
@@ -37,6 +38,7 @@ public class AppDb(DbContextOptions<AppDb> opcoes) : IdentityUserContext<Usuario
     {
         c.Properties<decimal>().HavePrecision(14, 2);
         c.Properties<TipoEvento>().HaveConversion<string>().HaveMaxLength(20);
+        c.Properties<SituacaoDoFornecedor>().HaveConversion<string>().HaveMaxLength(20);
         c.Properties<Resposta>().HaveConversion<string>().HaveMaxLength(20);
         c.Properties<TipoDePeca>().HaveConversion<string>().HaveMaxLength(20);
         c.Properties<TipoAporte>().HaveConversion<string>().HaveMaxLength(20);
@@ -98,6 +100,19 @@ public class AppDb(DbContextOptions<AppDb> opcoes) : IdentityUserContext<Usuario
                 .HasForeignKey(x => new { x.EventoId, x.ItemId })
                 .HasPrincipalKey(x => new { x.EventoId, x.Id });
             e.HasIndex(x => new { x.ItemId, x.Numero }).IsUnique();
+        });
+        m.Entity<Fornecedor>(e =>
+        {
+            DoEvento(e);
+            // Tirar o item da festa leva junto quem estava sendo avaliado para ele.
+            e.HasOne(x => x.Item).WithMany().OnDelete(DeleteBehavior.Cascade)
+                .HasForeignKey(x => new { x.EventoId, x.ItemId }).HasPrincipalKey(x => new { x.EventoId, x.Id });
+            e.Property(x => x.Tipo).HasMaxLength(20);
+            e.Property(x => x.Nome).HasMaxLength(120);
+            e.Property(x => x.Contato).HasMaxLength(120);
+            e.Property(x => x.Cnpj).HasMaxLength(14);
+            e.Property(x => x.Nota).HasMaxLength(2000);
+            e.ToTable(t => t.HasCheckConstraint("CK_Fornecedores_Preco", "(\"Preco\" is null or \"Preco\" > 0) and \"PorFora\" >= 0"));
         });
         m.Entity<Convite>(e =>
         {

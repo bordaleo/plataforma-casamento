@@ -30,7 +30,7 @@ public static class Painel
                 if (!HttpMethods.IsGet(http.Request.Method) && !HttpMethods.IsHead(http.Request.Method)) return proximo();
                 // Endereços da versão antiga levam ao painel novo.
                 var partes = p.Split('/', StringSplitOptions.RemoveEmptyEntries);
-                if (partes is ["eventos", ..] || partes is ["e", _, ..] && partes is not [_, _, "foto"] and not [_, _, "presentes", _, "foto"])
+                if (partes is ["eventos", ..] || partes is ["e", _, ..] && partes is not [_, _, "foto"] and not [_, _, "presentes", _, "foto"] and not [_, _, "fornecedores", _, "reuniao.ics"])
                 {
                     var evento = partes is ["e", var g, ..] && Guid.TryParse(g, out var id) ? $"?e={id}" : "";
                     var entrou = evento != "" && http.Request.Query["aviso"] == "entrou" ? "&aviso=entrou" : "";
@@ -123,6 +123,7 @@ public static class Painel
             string[] lista = [.. convites.SelectMany(c => c.Convidados.OrderBy(p => p.Ordem).ThenBy(p => p.Id)).Where(p => p.Resposta != Resposta.NaoVai).Select(p => p.Nome)];
             var dePresente = presentes.SelectMany(p => p.Promessas).Where(p => p.AporteId is not null).Select(p => p.AporteId!.Value).ToHashSet();
             var itens = await db.Itens.AsNoTracking().Include(i => i.Parcelas).OrderBy(i => i.Ordem).ThenBy(i => i.Id).ToListAsync();
+            var fornecedores = await db.Fornecedores.AsNoTracking().OrderBy(f => f.CriadoEm).ThenBy(f => f.Id).ToListAsync();
             return Results.Json(new
             {
                 relogio.Hoje,
@@ -131,10 +132,11 @@ public static class Painel
                 Aportes = aportes.Select(a => new { a.Id, Tipo = a.Tipo.ToString(), a.Quem, Valor = Centavos(a.Valor), a.Data, a.Nota, Presente = dePresente.Contains(a.Id) }),
                 Itens = itens.Select(i => new
                 {
-                    i.Id, Nome = i.Descricao, i.Categoria, i.Fornecedor, i.Contato, Previsto = Centavos(i.PorPessoa * lista.Length ?? i.Previsto), PorPessoa = i.PorPessoa is { } pp ? Centavos(pp) : (long?)null,
+                    i.Id, Nome = i.Descricao, i.Categoria, i.Fornecedor, i.Contato, Previsto = Centavos(i.PorPessoa is { } cada ? lista.Length > 0 ? cada * lista.Length + i.Fixo : 0 : i.Previsto), PorPessoa = i.PorPessoa is { } pp ? Centavos(pp) : (long?)null, Fixo = Centavos(i.Fixo),
                     Contratado = i.Contratado is { } c ? Centavos(c) : (long?)null, Contratadas = i is { PorPessoa: not null, Contratado: not null } ? i.Unidades : null, Unidades = i.PorPessoa is null ? i.Unidades : lista.Length > 0 ? lista.Length : null, Minimo = i.MinimoDeUnidades, Nomes = i.PorPessoa is null ? [.. i.Nomes] : lista,
                     Parcelas = i.Parcelas.OrderBy(p => p.Numero).Select(p => new { p.Id, p.Numero, Valor = Centavos(p.Valor), p.Vencimento, p.PagoEm }),
                 }),
+                Fornecedores = fornecedores.Select(f => new { f.Id, f.ItemId, f.Tipo, f.Nome, f.Contato, f.Cnpj, Preco = f.Preco is { } preco ? Centavos(preco) : (long?)null, f.PorPessoa, PorFora = Centavos(f.PorFora), Situacao = f.Situacao.ToString(), f.ReuniaoDia, ReuniaoHora = f.ReuniaoHora?.ToString("HH:mm"), f.Nota, Respostas = RotasDosFornecedores.Ler(f.Respostas) }),
                 Convites = convites.Select(c => new
                 {
                     c.Id, c.Nome, c.Codigo, c.Recado, c.RespondidoEm,

@@ -390,6 +390,81 @@ namespace Plataforma.Web.Dados.Migracoes
                     b.ToTable("Eventos");
                 });
 
+            modelBuilder.Entity("Plataforma.Web.Dominio.Fornecedor", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Cnpj")
+                        .HasMaxLength(14)
+                        .HasColumnType("character varying(14)");
+
+                    b.Property<string>("Contato")
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)");
+
+                    b.Property<DateTime>("CriadoEm")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("EventoId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("ItemId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Nome")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)");
+
+                    b.Property<string>("Nota")
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)");
+
+                    b.Property<decimal>("PorFora")
+                        .HasPrecision(14, 2)
+                        .HasColumnType("numeric(14,2)");
+
+                    b.Property<bool>("PorPessoa")
+                        .HasColumnType("boolean");
+
+                    b.Property<decimal?>("Preco")
+                        .HasPrecision(14, 2)
+                        .HasColumnType("numeric(14,2)");
+
+                    b.Property<string>("Respostas")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<DateOnly?>("ReuniaoDia")
+                        .HasColumnType("date");
+
+                    b.Property<TimeOnly?>("ReuniaoHora")
+                        .HasColumnType("time without time zone");
+
+                    b.Property<string>("Situacao")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<string>("Tipo")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("EventoId");
+
+                    b.HasIndex("EventoId", "ItemId");
+
+                    b.ToTable("Fornecedores", t =>
+                        {
+                            t.HasCheckConstraint("CK_Fornecedores_Preco", "(\"Preco\" is null or \"Preco\" > 0) and \"PorFora\" >= 0");
+                        });
+                });
+
             modelBuilder.Entity("Plataforma.Web.Dominio.ItemOrcamento", b =>
                 {
                     b.Property<Guid>("Id")
@@ -416,6 +491,10 @@ namespace Plataforma.Web.Dados.Migracoes
 
                     b.Property<Guid>("EventoId")
                         .HasColumnType("uuid");
+
+                    b.Property<decimal>("Fixo")
+                        .HasPrecision(14, 2)
+                        .HasColumnType("numeric(14,2)");
 
                     b.Property<string>("Fornecedor")
                         .HasMaxLength(120)
@@ -832,6 +911,24 @@ namespace Plataforma.Web.Dados.Migracoes
                         .HasForeignKey("EventoId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+                });
+
+            modelBuilder.Entity("Plataforma.Web.Dominio.Fornecedor", b =>
+                {
+                    b.HasOne("Plataforma.Web.Dominio.Evento", null)
+                        .WithMany()
+                        .HasForeignKey("EventoId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Plataforma.Web.Dominio.ItemOrcamento", "Item")
+                        .WithMany()
+                        .HasForeignKey("EventoId", "ItemId")
+                        .HasPrincipalKey("EventoId", "Id")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Item");
                 });
 
             modelBuilder.Entity("Plataforma.Web.Dominio.ItemOrcamento", b =>

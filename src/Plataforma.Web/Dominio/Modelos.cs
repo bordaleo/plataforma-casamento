@@ -101,6 +101,8 @@ public class ItemOrcamento : IDoEvento
     public int MinimoDeUnidades { get; set; } = 1;
     /// <summary>Preço por convidado da lista. Quando existe, quantidade, nomes e total vêm de Convidados.</summary>
     public decimal? PorPessoa { get; set; }
+    /// <summary>Com PorPessoa, a parte do preço que não muda com a lista: taxa, frete, hora extra.</summary>
+    public decimal Fixo { get; set; }
     /// <summary>Quem ocupa cada lugar, na ordem. Dá nome ao próximo lugar que o dinheiro alcança.</summary>
     public List<string> Nomes { get; set; } = [];
     /// <summary>Nulo enquanto não houver contrato fechado.</summary>
@@ -121,6 +123,34 @@ public class Parcela : IDoEvento
     public decimal Valor { get; set; }
     public DateOnly Vencimento { get; set; }
     public DateOnly? PagoEm { get; set; }
+}
+
+public enum SituacaoDoFornecedor { Pensando, Conversando, Escolhido, Descartado }
+
+/// <summary>Alguém que o casal está avaliando para um item da festa: a proposta, a reunião e o que ele respondeu.</summary>
+public class Fornecedor : IDoEvento
+{
+    public Guid Id { get; set; } = Guid.CreateVersion7();
+    public Guid EventoId { get; set; }
+    public Guid ItemId { get; set; }
+    public ItemOrcamento? Item { get; set; }
+    /// <summary>Qual roteiro de perguntas serve (comida, foto...). As perguntas moram no site.</summary>
+    public required string Tipo { get; set; }
+    public required string Nome { get; set; }
+    public string? Contato { get; set; }
+    public string? Cnpj { get; set; }
+    /// <summary>Nulo enquanto não houver proposta. Com PorPessoa, é o valor de cada convidado.</summary>
+    public decimal? Preco { get; set; }
+    public bool PorPessoa { get; set; }
+    /// <summary>O que não estava no preço e apareceu na conversa: hora extra, taxa, frete.</summary>
+    public decimal PorFora { get; set; }
+    public SituacaoDoFornecedor Situacao { get; set; }
+    public DateOnly? ReuniaoDia { get; set; }
+    public TimeOnly? ReuniaoHora { get; set; }
+    public string? Nota { get; set; }
+    /// <summary>JSON de uma lista de RespostaDoFornecedor, já conferida por RotasDosFornecedores.</summary>
+    public string Respostas { get; set; } = "[]";
+    public DateTime CriadoEm { get; set; } = DateTime.UtcNow;
 }
 
 public enum Resposta { Pendente, Vai, NaoVai }

@@ -24,6 +24,7 @@ public static class RotasDeEvento
         // No contrato por pessoa, a quantidade é a que foi contratada: só um contrato novo muda.
         i.Unidades = porPessoa is null || i.Contratado is null ? unidades : i.PorPessoa is null ? null : i.Unidades;
         i.PorPessoa = porPessoa;
+        i.Fixo = porPessoa is null ? 0 : f.Valor("fixo", aceitaZero: true);
         i.MinimoDeUnidades = f.InteiroOpcional("minimo", 1, 5000) ?? 1;
         i.Nomes = [.. (f.TextoOpcional("nomes", 20_000) ?? "").Split('\n', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries)
             .Select(n => n.Length > 80 ? n[..(char.IsHighSurrogate(n[79]) ? 79 : 80)] : n).Take(5000)];   // quem passa do número de lugares fica na espera, e não some
@@ -126,7 +127,7 @@ public static class RotasDeEvento
             if (!f.Ok) return Voltar($"/e/{eventoId}/aportes", "erro", f.Erro!);
             if (a.Data > relogio.Hoje) return Voltar($"/e/{eventoId}/aportes", "erro", "futuro"); // promessa não é dinheiro guardado
             // O mesmo id é o mesmo envio: se a conexão caiu e a pessoa corrigiu o valor, vale o que está na tela.
-            if (await db.Aportes.FirstOrDefaultAsync(x => x.Id == a.Id) is { } ja) (ja.Tipo, ja.Quem, ja.Valor, ja.Data, ja.Nota) = (a.Tipo, a.Quem, a.Valor, a.Data, a.Nota);
+            if (await db.Aportes.FirstOrDefaultAsync(x => x.Id == a.Id) is { } ja) (ja.Tipo, ja.Quem, ja.Valor, ja.Data, ja.Nota) = (ja.Tipo == TipoAporte.Rendimento ? ja.Tipo : a.Tipo, a.Quem, a.Valor, a.Data, a.Nota);
             else db.Add(a);
             try { await db.SaveChangesAsync(); }
             catch (DbUpdateException) { return Results.Conflict(); }
@@ -270,8 +271,10 @@ public static class RotasDeEvento
             var itens = await db.Itens.OrderBy(x => x.Ordem).ThenBy(x => x.Id).ToListAsync();
             var de = itens.FindIndex(x => x.Id == id);
             if (de < 0) return Results.NotFound();
-            var para = Math.Clamp(de + (campos["para"] == "cima" ? -1 : 1), 0, itens.Count - 1);
-            (itens[de], itens[para]) = (itens[para], itens[de]);
+            var i = itens[de];
+            itens.RemoveAt(de);
+            // Um número é o lugar pedido; sem ele, sobe ou desce um.
+            itens.Insert(int.TryParse(campos["para"], out var lugar) ? Math.Clamp(lugar, 1, itens.Count + 1) - 1 : Math.Clamp(de + (campos["para"] == "cima" ? -1 : 1), 0, itens.Count), i);
             for (var n = 0; n < itens.Count; n++) itens[n].Ordem = n + 1;
             await db.SaveChangesAsync();
             return Results.LocalRedirect($"/e/{eventoId}/orcamento#i-{id}");

@@ -1,0 +1,188 @@
+using System.Net;
+using System.Text.Json;
+using static Plataforma.Testes.PainelNovo;
+
+namespace Plataforma.Testes;
+
+/// <summary>Quem o casal está avaliando: cadastro, escolha, respostas da reunião e o que é só daquele casal.</summary>
+[Collection("site")]
+public class Fornecedores(Site site)
+{
+    private static string S(JsonElement e, string campo) => e.GetProperty(campo).GetString()!;
+    private static Dictionary<string, string> Campos(string nome, string preco = "", string porFora = "", string? item = null) => new() { ["nome"] = nome, ["tipo"] = "musica", ["preco"] = preco, ["porFora"] = porFora, ["item"] = item ?? "", ["novoItem"] = item is null ? "Som" : "" };
+    private static async Task<JsonElement> Um(Navegador n, string e, string nome) => (await Json(n, "/api" + e)).GetProperty("fornecedores").EnumerateArray().Single(x => S(x, "nome") == nome);
+    private static async Task<JsonElement> Item(Navegador n, string e, string nome) => (await Json(n, "/api" + e)).GetProperty("itens").EnumerateArray().Single(x => S(x, "nome") == nome);
+
+    [Fact]
+    public async Task Anotar_cria_o_item_e_repetir_o_envio_nao_duplica()
+    {
+        var (n, e) = await site.Casal("Dona");
+        var c = Campos("Som da Vila", "2.000", "300"); c["id"] = Guid.NewGuid().ToString();
+        Assert.Contains("aviso=salvo", Para(await Mandar(n, e + "/fornecedores", c)));
+        Assert.Contains("aviso=salvo", Para(await Mandar(n, e + "/fornecedores", c)));
+        var d = await Json(n, "/api" + e);
+        Assert.Equal((1, 1), (d.GetProperty("fornecedores").GetArrayLength(), d.GetProperty("itens").GetArrayLength()));
+        var f = d.GetProperty("fornecedores")[0];
+        Assert.Equal((200_000, 30_000), (f.GetProperty("preco").GetInt64(), f.GetProperty("porFora").GetInt64()));
+        Assert.Contains("erro=", Para(await Mandar(n, e + "/fornecedores", Campos(""))));
+        var ruim = Campos("X"); ruim["cnpj"] = "11.111.111/1111-11";
+        Assert.Contains("erro=cnpj", Para(await Mandar(n, e + "/fornecedores", ruim)));
+        ruim = Campos("X"); ruim["reuniaoDia"] = "2089-01-02"; ruim["reuniaoHora"] = "25:00";
+        Assert.Contains("erro=hora", Para(await Mandar(n, e + "/fornecedores", ruim)));
+        Assert.Contains("erro=cnpj", Para(await Mandar(n, e + "/fornecedores/cnpj", new() { ["cnpj"] = "123" })));
+        Assert.Equal(1, (await Json(n, "/api" + e)).GetProperty("itens").GetArrayLength());   // o erro não deixa item solto
+    }
+
+    [Fact]
+    public async Task Escolher_muda_o_valor_e_troca_o_escolhido()
+    {
+        var (n, e) = await site.Casal("Dona");
+        Para(await Mandar(n, e + "/fornecedores", Campos("Som da Vila", "2.000", "300")));
+        var item = S(await Item(n, e, "Som"), "id");
+        Para(await Mandar(n, e + "/fornecedores", Campos("Outro", "1.900", item: item)));
+        var (a, b) = (S(await Um(n, e, "Som da Vila"), "id"), S(await Um(n, e, "Outro"), "id"));
+        Para(await Mandar(n, $"{e}/fornecedores/{a}/escolher", []));
+        Assert.Equal(230_000, (await Item(n, e, "Som")).GetProperty("previsto").GetInt64());
+        Para(await Mandar(n, $"{e}/fornecedores/{b}/escolher", []));
+        Assert.Equal(("Conversando", "Escolhido"), (S(await Um(n, e, "Som da Vila"), "situacao"), S(await Um(n, e, "Outro"), "situacao")));
+        Assert.Contains("erro=", Para(await Mandar(n, $"{e}/fornecedores/{a}/situacao", new() { ["para"] = "Escolhido" })));
+        Para(await Mandar(n, $"{e}/orcamento/{item}/contrato", new() { ["valor"] = "1.900", ["entrada"] = "0", ["parcelas"] = "1", ["primeira"] = "2089-01-31" }));
+        Para(await Mandar(n, $"{e}/fornecedores/{a}/escolher", []));
+        Assert.Equal((190_000, 190_000), ((await Item(n, e, "Som")).GetProperty("contratado").GetInt64(), (await Item(n, e, "Som")).GetProperty("previsto").GetInt64()));
+        Para(await Mandar(n, $"{e}/fornecedores/{a}/excluir", []));
+        Assert.Equal(1, (await Json(n, "/api" + e)).GetProperty("fornecedores").GetArrayLength());
+    }
+
+    [Fact]
+    public async Task Taxa_nao_encolhe_quando_alguem_avisa_que_nao_vai()
+    {
+        var (n, e) = await site.Casal("Dona");
+        Para(await Mandar(n, e + "/orcamento", new() { ["categoria"] = "Festa", ["descricao"] = "Jantar", ["previsto"] = "", ["porPessoa"] = "100" }));
+        Para(await Mandar(n, e + "/convites", new() { ["lista"] = "Vó Dita, Seu Osmar\n\nTia Nice" }));
+        var item = S(await Item(n, e, "Jantar"), "id");
+        var c = Campos("Buffet", "150", "600", item); c["porPessoa"] = "sim";
+        Para(await Mandar(n, e + "/fornecedores", c));
+        Para(await Mandar(n, e + "/fornecedores", Campos("Fechado", "1.000", item: item)));
+        async Task<(long?, long, long)> Conta() { var j = await Item(n, e, "Jantar"); return (j.GetProperty("porPessoa") is { ValueKind: JsonValueKind.Number } p ? p.GetInt64() : null, j.GetProperty("fixo").GetInt64(), j.GetProperty("previsto").GetInt64()); }
+        async Task NaoVai() { var v = (await Json(n, "/api" + e)).GetProperty("convites").EnumerateArray().Single(x => S(x, "nome") == "Tia Nice"); var p = S(v.GetProperty("pessoas")[0], "id"); Para(await Mandar(n, $"{e}/convites/{S(v, "id")}", new() { ["nome"] = "Tia Nice", ["p_" + p] = "Tia Nice", ["r_" + p] = "NaoVai" })); }
+        Para(await Mandar(n, $"{e}/fornecedores/{S(await Um(n, e, "Buffet"), "id")}/escolher", []));
+        Assert.Equal((15_000, 60_000, 105_000), await Conta());
+        await NaoVai();
+        Assert.Equal((15_000, 60_000, 90_000), await Conta());   // só o prato da Tia Nice sai: os R$ 600 continuam
+        Para(await Mandar(n, $"{e}/fornecedores/{S(await Um(n, e, "Fechado"), "id")}/escolher", []));
+        Assert.Equal((null, 0, 100_000), await Conta());
+    }
+
+    [Fact]
+    public async Task Sem_lista_o_preco_por_pessoa_nao_zera_o_item()
+    {
+        var (n, e) = await site.Casal("Dona");
+        Para(await Mandar(n, e + "/orcamento", new() { ["categoria"] = "Festa", ["descricao"] = "Jantar", ["previsto"] = "14.000" }));
+        var c = Campos("Buffet", "150", "600", S(await Item(n, e, "Jantar"), "id")); c["porPessoa"] = "sim";
+        Para(await Mandar(n, e + "/fornecedores", c));
+        var url = $"{e}/fornecedores/{S(await Um(n, e, "Buffet"), "id")}";
+        Para(await Mandar(n, url + "/escolher", []));
+        Assert.Equal((1_400_000, "Buffet"), ((await Item(n, e, "Jantar")).GetProperty("previsto").GetInt64(), S(await Item(n, e, "Jantar"), "fornecedor")));
+        Para(await Mandar(n, e + "/convites", new() { ["lista"] = "Tia Nice, Bia" }));
+        Para(await Mandar(n, url + "/escolher", []));
+        Assert.Equal(90_000, (await Item(n, e, "Jantar")).GetProperty("previsto").GetInt64());
+    }
+
+    [Fact]
+    public async Task Proposta_nova_de_quem_foi_escolhido_muda_a_festa_e_a_escolha_se_desfaz()
+    {
+        var (n, e) = await site.Casal("Dona");
+        Para(await Mandar(n, e + "/fornecedores", Campos("Som da Vila", "2.000", "300")));
+        var url = $"{e}/fornecedores/{S(await Um(n, e, "Som da Vila"), "id")}";
+        async Task<(long, string?)> Conta() { var i = await Item(n, e, "Som"); return (i.GetProperty("previsto").GetInt64(), i.GetProperty("fornecedor").GetString()); }
+        Para(await Mandar(n, url + "/proposta", new() { ["preco"] = "2.100", ["porFora"] = "300" }));
+        Assert.Equal((0, null), await Conta());   // ainda não é o escolhido
+        Para(await Mandar(n, url + "/escolher", []));
+        Para(await Mandar(n, url + "/proposta", new() { ["preco"] = "2.100", ["porFora"] = "500" }));
+        Assert.Equal((260_000, "Som da Vila"), await Conta());
+        var item = S(await Item(n, e, "Som"), "id");
+        Para(await Mandar(n, $"{e}/orcamento/{item}", new() { ["categoria"] = "Festa", ["descricao"] = "Som", ["previsto"] = "2.500", ["fornecedor"] = "Som da Vila" }));
+        Para(await Mandar(n, url + "/proposta", new() { ["preco"] = "2.100", ["porFora"] = "500" }));
+        Assert.Equal((250_000, "Som da Vila"), await Conta());   // a mesma proposta de novo não desfaz o valor escrito à mão
+        var ficha = Campos("Som da Vila Velha", "2.100", "500");
+        Para(await Mandar(n, url, ficha));
+        Assert.Equal((250_000, "Som da Vila Velha"), await Conta());   // mudou só o nome: o valor que o casal escreveu fica
+        Para(await Mandar(n, url + "/situacao", new() { ["para"] = "Conversando" }));
+        Assert.Equal((250_000, null), await Conta());
+        Para(await Mandar(n, url + "/escolher", []));
+        Para(await Mandar(n, url + "/excluir", []));
+        Assert.Equal((260_000, null), await Conta());
+    }
+
+    [Fact]
+    public async Task Corrigir_um_rendimento_nao_vira_dinheiro_guardado()
+    {
+        var (n, e) = await site.Casal("Dona");
+        var hoje = (await Json(n, "/api" + e)).GetProperty("hoje").GetString()!;
+        Para(await Mandar(n, e + "/saldo", new() { ["saldo"] = "100", ["foi"] = "Rendimento", ["quem"] = "Os dois" }));
+        async Task<JsonElement> Aporte() => (await Json(n, "/api" + e)).GetProperty("aportes")[0];
+        var c = new Dictionary<string, string> { ["id"] = S(await Aporte(), "id"), ["tipo"] = "Rendimento", ["quem"] = "Os dois", ["valor"] = "90", ["data"] = hoje, ["nota"] = "" };
+        await Mandar(n, e + "/aportes", c);
+        Assert.Equal(("Rendimento", 9_000), (S(await Aporte(), "tipo"), (await Aporte()).GetProperty("valor").GetInt64()));
+    }
+
+    [Fact]
+    public async Task Item_vai_direto_para_o_lugar_pedido()
+    {
+        var (n, e) = await site.Casal("Dona");
+        foreach (var x in new[] { "A", "B", "C", "D" }) Para(await Mandar(n, e + "/orcamento", new() { ["categoria"] = "Festa", ["descricao"] = x, ["previsto"] = "" }));
+        async Task<string> Ordem() => string.Concat((await Json(n, "/api" + e)).GetProperty("itens").EnumerateArray().Select(x => S(x, "nome")));
+        foreach (var (nome, para, fica) in new[] { ("D", "1", "DABC"), ("D", "99", "ABCD"), ("C", "cima", "ACBD"), ("A", "cima", "ACBD"), ("A", "baixo", "CABD") })
+        {
+            await Mandar(n, $"{e}/orcamento/{S(await Item(n, e, nome), "id")}/mover", new() { ["para"] = para });
+            Assert.Equal(fica, await Ordem());
+        }
+    }
+
+    [Fact]
+    public async Task Respostas_dos_dois_se_somam()
+    {
+        var (n, e) = await site.Casal("Dona");
+        Para(await Mandar(n, e + "/fornecedores", Campos("Som da Vila")));
+        var r = $"{e}/fornecedores/{S(await Um(n, e, "Som da Vila"), "id")}/respostas";
+        Task<HttpResponseMessage> Diz(string json) => Mandar(n, r, new() { ["respostas"] = json });
+        Para(await Diz("""[{"p":"Quantas horas?","r":" Cinco "}]"""));
+        Para(await Diz("""[{"p":"Toca samba?","r":"","minha":true}]"""));
+        var l = (await Um(n, e, "Som da Vila")).GetProperty("respostas");
+        Assert.Equal(["Cinco", ""], l.EnumerateArray().Select(x => S(x, "r")));
+        Para(await Diz("""[{"p":"Quantas horas?","r":""}]"""));
+        Assert.Equal(1, (await Um(n, e, "Som da Vila")).GetProperty("respostas").GetArrayLength());
+        // Os dois escrevem na mesma pergunta: nenhuma resposta some.
+        Para(await Diz("""[{"p":"Horas?","r":"Cinco","antes":""}]"""));
+        Para(await Diz("""[{"p":"Horas?","r":"Até 2h","antes":""}]"""));
+        Para(await Diz("""[{"p":"Horas?","r":"Até 2h da manhã","antes":"Até 2h"}]"""));
+        Assert.Contains("Cinco\nAté 2h da manhã", (await Um(n, e, "Som da Vila")).GetProperty("respostas").EnumerateArray().Select(x => S(x, "r")));
+        foreach (var ruim in new[] { "", "{}", "[]", "[null]", """[{"r":"x"}]""", """[{"p":"x"}]""", "[{\"p\":\"x\",\"r\":\"" + new string('a', 2001) + "\"}]" }) Assert.Contains("erro=", Para(await Diz(ruim)));
+    }
+
+    [Fact]
+    public async Task Outro_casal_nao_ve_nem_mexe()
+    {
+        var (dona, e) = await site.Casal("Dona");
+        var (outra, e2) = await site.Casal("Outra");
+        var c = Campos("Som, da; Vila"); (c["reuniaoDia"], c["reuniaoHora"]) = ("2089-01-02", "19:30");
+        Para(await Mandar(dona, e + "/fornecedores", c));
+        var (id, item) = (S(await Um(dona, e, "Som, da; Vila"), "id"), S(await Item(dona, e, "Som"), "id"));
+        foreach (var fim in new[] { "", "/proposta", "/situacao", "/respostas", "/escolher", "/excluir" })
+            foreach (var casa in new[] { e, e2 })
+            {
+                var x = Campos("Roubo"); (x["para"], x["respostas"]) = ("Descartado", """[{"p":"a","r":"b"}]""");
+                Assert.Equal(HttpStatusCode.NotFound, (await Mandar(outra, $"{casa}/fornecedores/{id}{fim}", x)).StatusCode);
+            }
+        Assert.Contains("erro=mudouitem", Para(await Mandar(outra, e2 + "/fornecedores", Campos("Roubo", item: item))));
+        var mesmo = Campos("Roubo"); mesmo["id"] = id;
+        Assert.Equal(HttpStatusCode.Conflict, (await Mandar(outra, e2 + "/fornecedores", mesmo)).StatusCode);
+        Assert.Equal("Pensando", S(await Um(dona, e, "Som, da; Vila"), "situacao"));
+        var r = await dona.Http.GetAsync($"{e}/fornecedores/{id}/reuniao.ics");
+        Assert.Equal("text/calendar", r.Content.Headers.ContentType!.MediaType);
+        var ics = (await r.Content.ReadAsStringAsync()).Replace("\r\n ", "");
+        Assert.Contains("20890102T193000", ics);
+        Assert.Contains("Som\\, da\\; Vila", ics);
+        foreach (var casa in new[] { e, e2 }) Assert.Equal(HttpStatusCode.NotFound, (await outra.Http.GetAsync($"{casa}/fornecedores/{id}/reuniao.ics")).StatusCode);
+    }
+}

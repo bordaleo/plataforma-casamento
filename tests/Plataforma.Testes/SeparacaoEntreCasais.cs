@@ -55,16 +55,17 @@ public class SeparacaoEntreCasais(Site site)
         var (aporte, parcela) = await site.NoBanco(async db => (
             await db.Aportes.IgnoreQueryFilters().Where(a => a.EventoId == guid).Select(a => a.Id).SingleAsync(),
             await db.Parcelas.IgnoreQueryFilters().Where(a => a.EventoId == guid).Select(a => a.Id).FirstAsync()));
-        var (convite, presente, promessa) = await site.NoBanco(async db =>
+        var (convite, presente, promessa, fornecedor) = await site.NoBanco(async db =>
         {
             db.AbrirEvento(guid);
             var c = new Convite { Nome = "Vó", Codigo = Guid.NewGuid().ToString("N"), Convidados = [new() { Nome = "Vó" }] };
             var p = new Presente { Nome = "Jantar", Valor = 100, Partes = 3 };
             db.AddRange(c, p);
             var x = new Promessa { PresenteId = p.Id, ConviteId = c.Id, Partes = 1, Valor = 100, Mes = new(2027, 5, 1) };
-            db.Add(x);
+            var f = new Fornecedor { Nome = "Som", Tipo = "musica", Preco = 100, ItemId = await db.Itens.Select(i => i.Id).FirstAsync() };
+            db.AddRange(x, f);
             await db.SaveChangesAsync();
-            return (c.Id.ToString(), p.Id.ToString(), x.Id.ToString());
+            return (c.Id.ToString(), p.Id.ToString(), x.Id.ToString(), f.Id.ToString());
         });
         var antes = await Retrato(guid);
 
@@ -81,7 +82,7 @@ public class SeparacaoEntreCasais(Site site)
         };
         foreach (var rota in acoes)
         {
-            var idReal = rota.Contains("aportes") ? aporte.ToString() : rota.Contains("parcelas") ? parcela.ToString() : rota.Contains("convites") ? convite : rota.Contains("presentes") ? presente : rota.Contains("promessas") ? promessa : item.Split('/')[^1];
+            var idReal = rota.Contains("aportes") ? aporte.ToString() : rota.Contains("parcelas") ? parcela.ToString() : rota.Contains("fornecedores") ? fornecedor : rota.Contains("convites") ? convite : rota.Contains("presentes") ? presente : rota.Contains("promessas") ? promessa : item.Split('/')[^1];
             // 1) direto no evento da dona
             var r = await intruso.Enviar(rota.Replace("{eventoId:guid}", Id(evento)).Replace("{id:guid}", idReal), Campos());
             Assert.Equal(HttpStatusCode.NotFound, r.Status);
@@ -102,7 +103,8 @@ public class SeparacaoEntreCasais(Site site)
         var c = await db.Convidados.IgnoreQueryFilters().Where(x => x.EventoId == id).OrderBy(x => x.Id).Select(x => $"{x.Nome}{x.Resposta}").ToListAsync();
         var g = await db.Presentes.IgnoreQueryFilters().Where(x => x.EventoId == id).OrderBy(x => x.Id).Select(x => $"{x.Nome}{x.Valor}").ToListAsync();
         var y = await db.Promessas.IgnoreQueryFilters().Where(x => x.EventoId == id).OrderBy(x => x.Id).Select(x => $"{x.Valor}{x.RecebidaEm}").ToListAsync();
-        return string.Join("|", [.. c, .. g, .. y, e.Nome, $"{e.Endereco}", $"{e.Meta}", $"{e.CodigoConvite}", .. a, .. i, .. p]);
+        var f = await db.Fornecedores.IgnoreQueryFilters().Where(x => x.EventoId == id).OrderBy(x => x.Id).Select(x => $"{x.Nome}{x.Preco}{x.Situacao}{x.Respostas}").ToListAsync();
+        return string.Join("|", [.. c, .. g, .. y, .. f, e.Nome, $"{e.Endereco}", $"{e.Meta}", $"{e.CodigoConvite}", .. a, .. i, .. p]);
     });
 
     [Fact]

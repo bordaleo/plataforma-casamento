@@ -54,6 +54,8 @@ builder.Services.AddHostedService(s => s.GetRequiredService<Taxas>());
 builder.Services.AddScoped<AcessoAoEvento>();
 builder.Services.AddScoped<PixDoCasal>();
 builder.Services.AddHttpClient<LojaPorLink>().ConfigurePrimaryHttpMessageHandler(LojaPorLink.Conexao).RemoveAllLoggers();   // o endereço colado não vai para o registro
+builder.Services.AddHttpClient<EmpresaPorCnpj>(h => { h.BaseAddress = new("https://brasilapi.com.br/"); h.Timeout = TimeSpan.FromSeconds(8); h.MaxResponseContentBufferSize = 512 * 1024; h.DefaultRequestHeaders.UserAgent.ParseAdd("ConsultaDeCnpj/1.0"); })
+    .ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler { AllowAutoRedirect = false, UseCookies = false }).RemoveAllLoggers();
 if (config["Email:Provedor"] == "brevo") builder.Services.AddHttpClient<IEnviaEmail, EmailBrevo>();
 else builder.Services.AddSingleton<IEnviaEmail, EmailEmArquivo>();
 var cloudinary = config["Fotos:Provedor"] == "cloudinary";
@@ -126,6 +128,7 @@ app.MapGet("/saude", async (AppDb db) => await db.Database.CanConnectAsync() ? R
 app.MapConta();
 app.MapEvento();
 app.MapFesta();
+app.MapFornecedores();
 app.MapSalao();
 app.MapPresentes();
 app.MapConvidado();
