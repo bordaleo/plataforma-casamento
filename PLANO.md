@@ -752,3 +752,12 @@ O plano atual de preços, presentes e lançamento fica em um documento separado,
 - **Link da loja:** o servidor só visita endereço https da internet aberta, com limite de tempo e tamanho, e se apresenta como robô. Loja que recusa é respeitada.
 - **Lembrete:** arquivo de agenda gerado aqui, no dia 6 do mês combinado. Não passa pelo Google nem por ninguém.
 - **Soltar presente:** só quem não avisou que pagou, e só pelo casal.
+
+## Sistema por dentro, fornecedores e site (27/12/2026, tarde)
+
+- **"Levem isto para a reunião":** construída, dentro da nova parte Fornecedores. As demais novidades acima continuam só como ideias.
+- **Fornecedores:** o sistema indica o tipo a procurar primeiro e onde, nunca uma empresa. Ninguém paga para aparecer.
+- **CNPJ:** consulta feita pelo servidor em base pública. Mostra se a empresa está ativa e desde quando; não diz se o serviço é bom.
+- **Preço por pessoa com taxa fixa:** a taxa fica separada (campo `Fixo`), para não encolher quando alguém não vai.
+- **Resposta de reunião:** se os dois escrevem na mesma pergunta, as duas respostas ficam. Sem conexão, o texto espera no aparelho.
+- **Planos:** mais de um, ainda sem definição do dono. O site não promete preço.

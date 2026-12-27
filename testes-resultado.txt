@@ -1,12 +1,13 @@
-Testes automáticos em 27/12/2026
+Testes automáticos em 27/12/2026, versão com fornecedores
 
-Servidor (C# com PostgreSQL de verdade): 111 aprovados, 0 com falha
-Contas, mesas e regras do site (JavaScript): 64 aprovados, 0 com falha
-Maquete 3D (navegador): 18 certos, 0 errados
-Caminhos completos no navegador, com contas de teste: 4 de 4
-  1. do site à conta, dinheiro, festa, contrato, segunda pessoa e senha
-  2. lista, mesas, site no ar, resposta do convidado e presente
-  3. saldo do banco com parcela paga, desfazer, salão e exemplo no celular
-  4. contrato por pessoa, janela que não perde o texto e troca de cadeira
+Servidor (C# com PostgreSQL de verdade): 166 aprovados, 0 com falha
+Contas, fornecedores, mesas e regras do site (JavaScript): 93 aprovados, 0 com falha
+Caminhos completos no navegador, com contas de teste: 5 de 5
+  1. conta nova, item da festa, fornecedor com CNPJ, reunião, escolha e convidados
+  2. resposta sem conexão, duas pessoas na mesma pergunta, toque duplo, desfazer com a cadeira
+  3. presente de valor livre, link de loja e lembrete na agenda
+  4. presente parado, soltar
+  5. chave Pix, presente pago e conferido
 
+A maquete 3D não foi testada de novo nesta rodada, só fotografada: nela mudou apenas a cor da lista.
 Não testado: celular simples de verdade, leitor de tela, e-mails e fotos com chaves reais.
