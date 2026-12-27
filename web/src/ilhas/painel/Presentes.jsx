@@ -1,3 +1,4 @@
+import { Pt } from '../Marca.jsx';
 import { reais } from '../../lib/contas.js';
 import { ehComida, mesComAno, nomeDoMes, paraWhatsApp, somaDosPresentes } from '../../lib/festa.js';
 import { Trilha } from './pecas.jsx';
@@ -9,10 +10,10 @@ export default function Presentes({ d, s, abrir, ir, fazer }) {
   const meses = [...new Set(t.abertas.map((x) => x.mes))];
   return (
     <>
-      <header className="cabeca-da-tela"><h1>{t.prometido ? <>{reais(t.prometido)} <em>prometidos.</em></> : t.recebido ? <>{reais(t.recebido)} <em>de presente.</em></> : <>Presente com <em>mês marcado.</em></>}</h1>
+      <header className="cabeca-da-tela"><h1>{t.prometido ? <>{reais(t.prometido)} prometidos<Pt /></> : t.recebido ? <>{reais(t.recebido)} de presente<Pt /></> : <>Presente com mês marcado<Pt /></>}</h1>
         <p>{t.prometido || t.recebido ? `${t.recebido ? `${reais(t.recebido)} já chegaram e estão na conta. ` : ''}${t.prometido ? 'Promessa ainda não é dinheiro guardado: só entra na conta quando vocês marcarem que chegou.' : ''}` : 'O convidado escolhe quanto dar e em que mês. Vocês veem o que vem pela frente e só contam com o que já chegou.'}</p>
         <button className="botao" onClick={() => abrir({ tipo: 'presente' })}>Criar um presente</button></header>
-      {meses.length > 0 && <section className="promessas"><h2>O que vem pela frente</h2><ol>{meses.map((m) => <li key={m} data-agora={m.slice(0, 7) <= d.hoje.slice(0, 7) ? '' : undefined}><h3>{nomeDoMes(m)} <em>{m.slice(0, 4)}</em></h3>
+      {meses.length > 0 && <section className="promessas"><h2>O que vem pela frente</h2><ol>{meses.map((m) => <li key={m} data-agora={m.slice(0, 7) <= d.hoje.slice(0, 7) ? '' : undefined}><h3>{nomeDoMes(m)} {m.slice(0, 4)}</h3>
         <ul className="contas">{t.abertas.filter((x) => x.mes === m).map((x) => { const c = convite(x.conviteId); return <li key={x.id}><button className="abrir" onClick={() => abrir({ tipo: 'promessa', id: x.id })}><strong>{c?.nome}</strong><span>{x.presente}{x.recado && `. “${x.recado}”`}</span></button><b>{reais(x.valor)}</b>
           {m.slice(0, 7) <= d.hoje.slice(0, 7) && <a className="quieto" target="_blank" rel="noreferrer" href={paraWhatsApp(`Oi, ${c?.nome}! ${m.slice(0, 7) < d.hoje.slice(0, 7) ? `O presente “${x.presente}”, de ${reais(x.valor)}, estava marcado para ${nomeDoMes(m)}` : `O presente “${x.presente}”, de ${reais(x.valor)}, ficou marcado para este mês`}. ${d.evento.comoPresentear ? `Para mandar: ${d.evento.comoPresentear}. ` : ''}Se não der agora, tudo bem também.`)}>Lembrar</a>}
           <button className="quieto" onClick={() => fazer(`/promessas/${x.id}`, { recebido: 'sim' })}>Chegou</button></li>; })}</ul></li>)}</ol></section>}

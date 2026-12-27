@@ -2,17 +2,20 @@ import { useEffect, useRef, useState } from 'react';
 
 /** Janela que não perde o que foi escrito: tocar fora ou apertar Esc pergunta antes, e o foco volta para onde estava. */
 export function Janela({ titulo, larga, fechar, children }) {
-  const ref = useRef(null), foraDesde = useRef(false);
+  const ref = useRef(null), foraDesde = useRef(false), liberada = useRef(false);
   useEffect(() => {
     const antes = document.activeElement;
     ref.current.showModal();
     ref.current.querySelector('[data-foco]')?.focus();
     return () => antes?.focus?.();
   }, []);
-  const pode = () => larga || !ref.current.querySelector('form[data-mexeu]') || confirm('Fechar sem salvar o que vocês escreveram?');
+  const mexeu = () => !larga && !!ref.current.querySelector('form[data-mexeu]');
+  const pode = () => (liberada.current = !mexeu() || confirm('Fechar sem salvar o que vocês escreveram?'));
   const tentar = () => pode() && ref.current.close();
+  // O navegador só deixa impedir o segundo Esc seguido se a tecla for tratada antes; no gesto de voltar do celular, a janela reabre.
+  const fechou = () => { if (!liberada.current && mexeu()) ref.current.showModal(); else fechar(); };
   return (
-    <dialog ref={ref} className={larga ? 'janela larga' : 'janela'} onClose={fechar} onInput={(e) => e.target.form?.setAttribute('data-mexeu', '')} onCancel={(e) => { if (!pode()) e.preventDefault(); }}
+    <dialog ref={ref} className={larga ? 'janela larga' : 'janela'} onClose={fechou} onKeyDown={(e) => { if (e.key === 'Escape') { e.preventDefault(); tentar(); } }} onInput={(e) => e.target.form?.setAttribute('data-mexeu', '')} onCancel={(e) => { if (!pode()) e.preventDefault(); }}
       onPointerDown={(e) => { foraDesde.current = e.target === ref.current; }} onClick={(e) => foraDesde.current && e.target === ref.current && tentar()} aria-label={titulo}>
       <div className="janela-dentro">
         <header><h2>{titulo}</h2><button type="button" className="fechar-janela" onClick={tentar} aria-label="Fechar"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="m5 5 10 10M15 5 5 15" /></svg></button></header>

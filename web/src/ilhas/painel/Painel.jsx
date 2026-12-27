@@ -1,64 +1,61 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Component, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { agirNoExemplo } from '../../lib/agir-no-exemplo.js';
 import { enviar, pedir } from '../../lib/api.js';
-import { lerReais, reais, situacao } from '../../lib/contas.js';
+import { reais, situacao } from '../../lib/contas.js';
 import { emReais } from '../../lib/frases.js';
-import { marca } from '../../lib/marca.js';
-import { comLista, painelDeExemplo } from '../../lib/painel-exemplo.js';
+import { painelDeExemplo } from '../../lib/painel-exemplo.js';
+import { Logo, Pt } from '../Marca.jsx';
 import Convidados from './Convidados.jsx';
-import Dinheiro from './Dinheiro.jsx';
-import Festa from './Festa.jsx';
-import Hoje from './Hoje.jsx';
+import { Guardado, Pagar } from './Dinheiro.jsx';
+import { Fechar, Festa } from './Festa.jsx';
+import Inicio from './Inicio.jsx';
 import { Formulario } from './Janela.jsx';
 import Janelas from './Janelas.jsx';
+import Mesas from './Mesas.jsx';
 import NossoSite from './NossoSite.jsx';
 import Presentes from './Presentes.jsx';
 
-const icones = {
-  hoje: <path d="M3 9.5 10 4l7 5.5V17H3z" />, festa: <path d="M3 5h9M3 10h14M3 15h6M15 4l1.5 1.5L15 7" />, dinheiro: <path d="M4 16v-5M8.5 16V8M13 16v-6M17 16V4" />,
-  convidados: <path d="M7.5 9.5a2.8 2.8 0 1 0 0-5.6 2.8 2.8 0 0 0 0 5.6M2.5 16.5c.4-3 2.3-4.5 5-4.5s4.6 1.5 5 4.5M13 4.3a2.6 2.6 0 0 1 0 5M14.8 12.4c1.6.6 2.5 2 2.7 4.1" />,
-  presentes: <path d="M3 8h14v3H3zM4.5 11v6h11v-6M10 8v9M10 8C7 8 5.5 6.8 6 5.2S9 4 10 8c1-4 3.5-4.4 4-2.8S13 8 10 8" />, site: <path d="M6 3h8v14H6zM9 14.5h2" />,
-};
-const telas = { hoje: ['Hoje', Hoje], festa: ['Festa', Festa], dinheiro: ['Dinheiro', Dinheiro], convidados: ['Convidados', Convidados], presentes: ['Presentes', Presentes], site: ['Nosso site', NossoSite] };
-const telaDaUrl = () => (location.hash.slice(1) in telas ? location.hash.slice(1) : 'hoje');
-
-/** No exemplo, só guardar dinheiro, mudar a ordem e receber presente funcionam, e nada é gravado. */
-function agirNoExemplo(d, caminho, c) {
-  if (caminho === '/aportes') {
-    const v = lerReais(c.valor);
-    if (!(v > 0 && v <= 1e11)) throw new Error('Confiram o valor. Vale 1500 ou 1.500,50.');
-    return { ...d, aportes: [{ id: String(Date.now()), quem: c.quem, valor: v, data: c.data, nota: c.nota || null }, ...d.aportes] };
-  }
-  const [, lista, id] = /^\/(orcamento|convites)\/(.+)\/mover$/.exec(caminho) ?? [], chave = lista === 'convites' ? 'convites' : 'itens', n = d[chave].findIndex((i) => i.id === id);
-  if (n > 0) { const l = [...d[chave]]; [l[n - 1], l[n]] = [l[n], l[n - 1]]; return comLista({ ...d, [chave]: l }); }
-  const promessa = /^\/promessas\/([^/]+)$/.exec(caminho)?.[1];
-  if (promessa) {
-    const p = d.presentes.flatMap((x) => x.promessas.map((y) => ({ ...y, presente: x.nome }))).find((x) => x.id === promessa), sim = c.recebido === 'sim';
-    const presentes = d.presentes.map((x) => ({ ...x, promessas: x.promessas.map((y) => (y.id === promessa ? { ...y, recebidaEm: sim ? d.hoje : null } : y)) }));
-    const aportes = d.aportes.filter((a) => a.id !== promessa);
-    return { ...d, presentes, aportes: sim ? [{ id: promessa, quem: d.convites.find((v) => v.id === p.conviteId).nome, valor: p.valor, data: d.hoje, nota: `Presente: ${p.presente}`, presente: true }, ...aportes] : aportes };
-  }
-  throw new Error('Este é só um exemplo. Criem uma conta para guardar as mudanças de vocês.');
-}
+// Cinco lugares no menu; o que é do mesmo assunto fica em abas dentro dele.
+const menu = [
+  { nome: 'Início', icone: <path d="M3 9.5 10 4l7 5.5V17H3z" />, telas: [['inicio', 'Início', Inicio]] },
+  { nome: 'Dinheiro', icone: <><circle cx="10" cy="10" r="7" /><path d="M10 6v8M12.2 7.600c-.5-.7-1.300-1-2.200-1-1.300 0-2.200.6-2.200 1.600 0 2.300 4.500 1.200 4.500 3.500 0 1-1 1.700-2.300 1.700-1 0-1.900-.4-2.400-1.100" /></>, telas: [['dinheiro', 'Guardado', Guardado], ['pagar', 'A pagar', Pagar]] },
+  { nome: 'Festa', icone: <path d="M9 5h8M9 10h8M9 15h8M3.500 5h.1M3.500 10h.1M3.500 15h.1" />, telas: [['festa', 'A lista', Festa], ['fechar', 'Podemos fechar?', Fechar]] },
+  { nome: 'Convidados', icone: <path d="M7.5 9.5a2.8 2.8 0 1 0 0-5.6 2.8 2.8 0 0 0 0 5.6M2.5 16.5c.4-3 2.3-4.5 5-4.5s4.6 1.5 5 4.5M13 4.3a2.6 2.6 0 0 1 0 5M14.800 12.400c1.600.6 2.500 2 2.700 4.100" />, telas: [['convidados', 'Lista', Convidados], ['mesas', 'Mesas', Mesas], ['presentes', 'Presentes', Presentes]] },
+  { nome: 'Convite', icone: <path d="M3 5h14v10H3zM3 6l7 5 7-5" />, telas: [['site', 'Convite', NossoSite]] },
+];
+const telas = Object.fromEntries(menu.flatMap((m) => m.telas.map(([id, , Tela]) => [id, { Tela, grupo: m }])));
+const telaDaUrl = () => (location.hash.slice(1) in telas ? location.hash.slice(1) : 'inicio');
 
 const contaDoSite = () => { try { const c = JSON.parse(localStorage.conta); return Array.isArray(c.itens) && c.guardado >= 0 ? c : null; } catch { return null; } };
 
+/** Uma parte com defeito não pode levar a tela do dinheiro junto. */
+class Amparo extends Component {
+  state = { caiu: false };
+  static getDerivedStateFromError() { return { caiu: true }; }
+  componentDidCatch(erro) { console.error(erro); }
+  render() { return this.state.caiu ? <header className="cabeca-da-tela"><h1>Esta parte não abriu<Pt /></h1><p>O que vocês guardaram continua salvo, e o resto do painel funciona.</p><button className="botao" onClick={() => this.setState({ caiu: false })}>Tentar de novo</button></header> : this.props.children; }
+}
+
 /** Cria o casamento e, se a pessoa quiser, leva os números que ela montou no site. */
 async function comecar({ levar, id, ...campos }, conta, nome) {
-  const evento = await enviar('/eventos', { ...campos, tipo: 'Casamento' });
+  const evento = await enviar('/eventos', { ...campos, id, tipo: 'Casamento' });
+  // Cada valor leva um número próprio, tirado do envio: repetir não grava duas vezes.
+  const parte = (n) => id && id.slice(0, -2) + n.toString(16).padStart(2, '0');
   let recado = 'Pronto. A conta de vocês começou.';
   if (levar && conta) try {
-    if (conta.guardado) await enviar(`${evento}/aportes`, { quem: nome, valor: emReais(conta.guardado), data: new Date().toLocaleDateString('sv-SE'), nota: 'O que já tínhamos' });
-    for (const i of conta.itens) await enviar(`${evento}/orcamento`, { categoria: 'Festa', descricao: i.nome, previsto: emReais(i.valor), unidades: i.unidades ?? '', minimo: 1 });
+    if (conta.guardado) await enviar(`${evento}/aportes`, { id: parte(255), quem: nome, valor: emReais(conta.guardado), data: new Date().toLocaleDateString('sv-SE'), nota: 'O que já tínhamos', tipo: 'Inicial' });
+    if (conta.porMes > 0) await enviar(`${evento}/guardar`, { porMes: emReais(conta.porMes), onde: '', rende: 'NaoInformado' });
+    for (const [n, i] of conta.itens.entries()) await enviar(`${evento}/orcamento`, { id: parte(n), categoria: 'Festa', descricao: i.nome, previsto: emReais(i.valor), unidades: i.unidades ?? '', minimo: 1 });
   } catch { recado = 'A conta começou, mas parte dos números do site não veio. Confiram a lista.'; }
   localStorage.removeItem('conta');
   return recado;
 }
 
 function Primeiro({ nome, pronto }) {
-  const conta = useMemo(contaDoSite, []);
-  return <main className="primeiro"><h1>{nome ? `Oi, ${nome}.` : 'Oi.'} <em>Quem vai casar?</em></h1><Formulario botao="Começar" enviar={async (c) => pronto(await comecar(c, conta, nome))}>
+  const conta = useMemo(contaDoSite, []), dia = useMemo(() => { if (!(conta?.meses > 0)) return ''; const h = new Date(); return new Date(Date.UTC(h.getFullYear(), h.getMonth() + conta.meses, Math.min(h.getDate(), 28))).toISOString().slice(0, 10); }, []);
+  return <main className="primeiro"><h1>{nome ? `Oi, ${nome}.` : 'Oi.'} Quem vai casar?</h1><Formulario botao="Começar" enviar={async (c) => pronto(await comecar(c, conta, nome))}>
     {conta && <label className="marcar"><input type="checkbox" name="levar" defaultChecked /> Levar a conta que montei no site: {reais(conta.guardado)} e {conta.itens.length} itens</label>}
-    <label>Nomes do casal<input name="nome" maxLength="120" placeholder="Marina e Davi" required /></label><label>Data<input name="data" type="date" /><small>Se ainda não sabem, deixem em branco.</small></label>
+    <label>Nomes do casal<input name="nome" maxLength="120" placeholder="Marina e Davi" required /></label><label>Data<input name="data" type="date" defaultValue={dia} /><small>{dia ? 'Um palpite, pelos meses que vocês puseram no site. Troquem ou deixem em branco.' : 'Se ainda não sabem, deixem em branco.'}</small></label>
     <label>Quanto querem juntar<span className="com-cifra">R$<input name="meta" inputMode="decimal" placeholder="38.000" /></span><small>Um chute serve. Dá para mudar quando quiserem.</small></label></Formulario></main>;
 }
 
@@ -68,8 +65,13 @@ export default function Painel() {
   const [falhou, setFalhou] = useState(false);
   const [tela, setTela] = useState(telaDaUrl);
   const [janela, setJanela] = useState(null);
-  const [recado, setRecado] = useState('');
+  const [recado, setRecado] = useState(null);   // { texto, desfazer }
+  const atual = useRef(null); atual.current = d;   // duas ações seguidas no exemplo partem sempre do último estado
   const exemplo = useMemo(() => new URLSearchParams(location.search).has('exemplo'), []);
+
+  // As respostas podem chegar fora de ordem: só vale a última busca, e só a do casamento que está aberto.
+  const vez = useRef(0), evento = useRef(null);
+  const buscar = useCallback(async (id, serve = () => true) => { if (id !== evento.current) return; const n = ++vez.current, x = await pedir(`/e/${id}`); if (n === vez.current && id === evento.current && serve()) setD(x); }, []);
 
   const aberta = useRef(null);
   aberta.current = !exemplo && !janela && d ? d.evento.id : null;
@@ -82,59 +84,63 @@ export default function Painel() {
       setEu(quem);
       const pedido = new URLSearchParams(location.search).get('e');
       const escolhido = id ?? quem.eventos.find((e) => e.id === pedido)?.id ?? quem.eventos.find((e) => e.id === localStorage.evento)?.id ?? quem.eventos[0]?.id;
-      if (escolhido) { localStorage.evento = escolhido; setD(await pedir(`/e/${escolhido}`)); }
+      if (escolhido) { localStorage.evento = evento.current = escolhido; await buscar(escolhido); }
       setFalhou(false);
     } catch { setFalhou(true); }
   }, [exemplo]);
   useEffect(() => {
-    if (new URLSearchParams(location.search).get('aviso') === 'entrou') setRecado('Agora vocês dois cuidam desta conta.');
+    if (new URLSearchParams(location.search).get('aviso') === 'entrou') setRecado({ texto: 'Agora vocês dois cuidam desta conta.' });
     carregar().then(() => { if (!exemplo && location.search) history.replaceState(null, '', '/painel' + location.hash); });
   }, [carregar]);
   // A conta é de duas pessoas: ao voltar para a aba ou trocar de tela, busca o que a outra e os convidados mudaram. E uma página guardada pelo navegador não reaparece depois de sair.
   useEffect(() => {
-    const voltou = () => { const id = aberta.current; if (document.visibilityState === 'visible' && id) pedir(`/e/${id}`).then((x) => aberta.current === id && setD(x), () => {}); };
+    const voltou = () => { const id = aberta.current; if (document.visibilityState === 'visible' && id) buscar(id, () => aberta.current === id).catch(() => {}); };
     const guardada = (e) => { if (e.persisted) location.reload(); };
     document.addEventListener('visibilitychange', voltou); addEventListener('hashchange', voltou); addEventListener('pageshow', guardada);
     return () => { document.removeEventListener('visibilitychange', voltou); removeEventListener('hashchange', voltou); removeEventListener('pageshow', guardada); };
   }, []);
   useEffect(() => { const f = () => { setTela(telaDaUrl()); scrollTo(0, 0); }; addEventListener('hashchange', f); return () => removeEventListener('hashchange', f); }, []);
-  useEffect(() => { if (!recado) return; const t = setTimeout(() => setRecado(''), 4500); return () => clearTimeout(t); }, [recado]);
+  useEffect(() => { if (!recado) return; const t = setTimeout(() => setRecado(null), recado.desfazer ? 9000 : 4500); return () => clearTimeout(t); }, [recado]);
 
   if (falhou) return <main className="primeiro"><h1>Não deu para abrir.</h1><p>Pode ser a conexão. O que vocês guardaram continua salvo.</p><button className="botao" onClick={() => carregar()}>Tentar de novo</button></main>;
-  if (!d) return eu && !eu.eventos.length ? <Primeiro nome={eu.nome} pronto={async (r) => { await carregar(); setRecado(r); }} /> : <p className="abrindo">Abrindo a conta de vocês</p>;
+  if (!d) return eu && !eu.eventos.length ? <Primeiro nome={eu.nome} pronto={async (r) => { await carregar(); setRecado({ texto: r }); }} /> : <p className="abrindo">Abrindo a conta de vocês</p>;
 
-  const s = situacao(d), Tela = telas[tela][1];
-  const agir = async (caminho, campos, manter = false) => {
-    if (exemplo) setD(agirNoExemplo(d, caminho, campos));
-    else await enviar(`/e/${d.evento.id}${caminho}`, campos);
+  const s = situacao(d), { Tela, grupo } = telas[tela];
+  /** `opcoes`: true mantém a janela aberta; { recado, desfazer } troca o aviso, e recado vazio não avisa nada. */
+  const agir = async (caminho, campos, opcoes = {}) => {
+    const daqui = janela, manter = opcoes === true;
+    if (d.evento.id === evento.current) vez.current++;   // uma busca que já estava no ar traria a conta de antes desta mudança
+    if (exemplo) setD(atual.current = agirNoExemplo(atual.current, caminho, campos));
+    else try { await enviar(`/e/${d.evento.id}${caminho}`, campos); }
+    catch (x) { const volta = buscar(d.evento.id).catch(() => {}); if (x.codigo) await volta; throw x; }   // a outra pessoa mexeu: mostra como ficou antes de tentar de novo
     // Daqui para baixo já está gravado: falha ao atualizar a tela não pode parecer falha ao salvar.
-    if (!manter) setJanela(null);
-    setRecado(caminho === '/aportes' || campos?.recebido === 'sim' ? 'Anotado. A conta já mudou.' : caminho.endsWith('/excluir') ? 'Apagado.' : 'Salvo.');
-    if (!exemplo) try { setD(await pedir(`/e/${d.evento.id}`)); } catch { setRecado('Salvo, mas a tela não atualizou. Recarreguem a página.'); }
+    if (!manter) setJanela((j) => (j === daqui ? null : j));   // uma janela aberta depois não fecha por causa desta resposta
+    const pagou = /^\/parcelas\//.test(caminho) && campos.pago === 'sim';
+    if (opcoes.recado !== undefined) setRecado(opcoes.recado ? { texto: opcoes.recado, desfazer: opcoes.desfazer } : null);
+    else setRecado({ desfazer: pagou && !manter ? () => semJanela(agir(caminho, { ...campos, pago: 'nao' })) : null, texto: pagou ? 'Anotado como pago.' : caminho === '/aportes' || campos?.recebido === 'sim' ? 'Anotado. A conta já mudou.' : caminho === '/saldo' ? 'Saldo conferido.' : caminho.endsWith('/excluir') ? 'Apagado.' : 'Salvo.' });
+    if (!exemplo) try { await buscar(d.evento.id); } catch { setRecado({ texto: 'Salvo, mas a tela não atualizou. Recarreguem a página.' }); }
   };
-  const semJanela = (p) => p.catch((x) => setRecado(x.message));
+  const semJanela = (p) => p.catch((x) => setRecado({ texto: x.message }));
   const sair = async () => {
     try { if (!exemplo) await enviar('/conta/sair'); location.href = '/'; }
-    catch { setJanela(null); setRecado('Não deu para sair. Tentem de novo.'); }
+    catch { setJanela(null); setRecado({ texto: 'Não deu para sair. Tentem de novo.' }); }
   };
 
   return (
     <div className="sistema">
-      <aside className="lateral">
-        <a className="marca" href={exemplo ? '/' : '#hoje'}>{marca.nome}</a>
-        <nav aria-label="Partes do painel">{Object.entries(telas).map(([id, [nome]]) => <a key={id} href={`#${id}`} data-tela={id} aria-current={tela === id ? 'page' : undefined} data-dentro={id === 'hoje' && tela === 'festa' ? '' : undefined}><svg viewBox="0 0 20 20" aria-hidden="true">{icones[id]}</svg>{nome}</a>)}</nav>
-        <button className="botao abrir-fechar" onClick={() => setJanela({ tipo: 'fechar' })}>Podemos fechar?</button>
-        <div className="quem">
-          {eu?.eventos.length > 1 ? <select aria-label="Casamento aberto" value={d.evento.id} onChange={(e) => carregar(e.target.value)}>{eu.eventos.map((e) => <option key={e.id} value={e.id}>{e.nome}</option>)}</select> : <strong>{d.evento.nome}</strong>}
-          <button className="elo" onClick={() => setJanela({ tipo: 'ajustes' })}>Ajustes</button>
-        </div>
-      </aside>
+      <header className="topo do-sistema">
+        <Logo href={exemplo ? '/' : '#inicio'} />
+        <nav aria-label="Partes do painel">{menu.map((m) => <a key={m.nome} href={`#${m.telas[0][0]}`} aria-current={grupo === m ? 'page' : undefined}><svg viewBox="0 0 20 20" aria-hidden="true">{m.icone}</svg>{m.nome}</a>)}</nav>
+        <div className="topo-fim">{eu?.eventos.length > 1 && <select aria-label="Casamento aberto" value={d.evento.id} onChange={(e) => carregar(e.target.value)}>{eu.eventos.map((e) => <option key={e.id} value={e.id}>{e.nome}</option>)}</select>}
+          <button className="quieto" onClick={() => setJanela({ tipo: 'ajustes' })}>Ajustes</button></div>
+      </header>
       <main className="conteudo">
-        {exemplo && <p className="faixa">Este é um exemplo, com um casal inventado. Mexam à vontade: nada é gravado. <a className="elo" href="/criar-conta">Criar nossa conta</a></p>}
-        <Tela key={d.evento.id} d={d} s={s} abrir={setJanela} ir={(t) => { location.hash = t; }} agir={agir} fazer={(caminho, campos) => semJanela(agir(caminho, campos))} subir={(id) => semJanela(agir(`/orcamento/${id}/mover`, { para: 'cima' }))} pagar={(id, sim) => semJanela(agir(`/parcelas/${id}`, { pago: sim ? 'sim' : 'nao', voltar: '/painel' }))} />
+        {exemplo && <p className="faixa">Um casal inventado. Podem mexer em tudo: nada é gravado. <a className="elo" href="/criar-conta">Criar a nossa conta</a></p>}
+        {grupo.telas.length > 1 && <nav className="abas" aria-label={grupo.nome}>{grupo.telas.map(([id, nome]) => <a key={id} href={`#${id}`} aria-current={tela === id ? 'page' : undefined}>{nome}</a>)}</nav>}
+        <Amparo key={`${d.evento.id} ${tela}`}><Tela d={d} s={s} abrir={setJanela} ir={(t) => { location.hash = t; }} agir={agir} fazer={(caminho, campos, opcoes) => agir(caminho, campos, opcoes).then(() => true, (x) => { setRecado({ texto: x.message }); return false; })} subir={(id) => semJanela(agir(`/orcamento/${id}/mover`, { para: 'cima' }))} pagar={(id, sim) => semJanela(agir(`/parcelas/${id}`, { pago: sim ? 'sim' : 'nao', voltar: '/painel' }))} /></Amparo>
       </main>
-      <p className="recado" role="status" data-visivel={recado ? '' : undefined}>{recado}</p>
-      <Janelas qual={janela} d={d} s={s} fechar={() => setJanela(null)} agir={agir} sair={sair} />
+      <p className="recado" role="status" data-visivel={recado ? '' : undefined}>{recado?.texto}{recado?.desfazer && <> <button type="button" className="elo" onClick={recado.desfazer}>Desfazer</button></>}</p>
+      <Janelas qual={janela} d={d} s={s} eu={eu?.nome} ir={(t) => { setJanela(null); location.hash = t; }} fechar={() => setJanela(null)} agir={agir} sair={sair} />
     </div>
   );
 }

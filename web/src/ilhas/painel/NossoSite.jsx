@@ -1,3 +1,4 @@
+import { Pt } from '../Marca.jsx';
 import { useEffect, useRef, useState } from 'react';
 import { enderecoSugerido } from '../../lib/festa.js';
 import Site from '../casamento/Site.jsx';
@@ -18,7 +19,7 @@ export default function NossoSite({ d, abrir, agir }) {
   const ler = () => { const f = Object.fromEntries(new FormData(caixa.current.querySelector('form'))); setRascunho(porSalvar[e.id] = { ...f, publicado: f.publicado === 'sim' }); };
   return (
     <>
-      <header className="cabeca-da-tela"><h1>{e.publicado ? <>O site está <em>no ar.</em></> : <>O convite é um site <em>só de vocês.</em></>}</h1>
+      <header className="cabeca-da-tela"><h1>{e.publicado ? <>O site está no ar<Pt /></> : <>O convite é um site só de vocês<Pt /></>}</h1>
         {e.publicado ? <div className="botoes"><a className="botao" href={link} target="_blank" rel="noreferrer">Abrir o site</a><button className="quieto" onClick={() => navigator.clipboard?.writeText(link).then(() => setCopiou(true), () => {})}>{copiou ? 'Link copiado' : 'Copiar o link geral'}</button></div>
           : <p>Preencham o que já souberem. O que ficar em branco não aparece.</p>}
         {e.publicado && <p>Este link é para divulgar. Para responder presença, cada convite tem um link próprio, na tela Convidados.</p>}</header>
