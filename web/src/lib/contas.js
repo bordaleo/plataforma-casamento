@@ -174,7 +174,9 @@ function contar(i) {
 export function situacao({ evento, hoje, aportes, itens, taxas = null }, simulado = null) {
   const soma = (l, f = (x) => x.valor) => l.reduce((s, x) => s + f(x), 0), tipo = (a) => a.tipo ?? 'Guardado';
   const parcelas = itens.flatMap((i) => i.parcelas.map((p) => ({ ...p, item: i.nome, itemId: i.id })));
-  const guardado = soma(aportes), pago = soma(parcelas.filter((p) => p.pagoEm)), caixa = guardado - pago;
+  const guardado = soma(aportes), pago = soma(parcelas.filter((p) => p.pagoEm));
+  // O que foi pago por fora nunca esteve guardado aqui: paga a festa, mas não sai da conta.
+  const porFora = soma(parcelas.filter((p) => p.pagoEm && p.porFora)), pagoDaqui = pago - porFora, caixa = guardado - pagoDaqui;
   const abertas = parcelas.filter((p) => !p.pagoEm).sort((a, b) => a.vencimento.localeCompare(b.vencimento) || a.numero - b.numero);
   const daFesta = itens.map(contar);
   const falta = Math.max(0, evento.meta - guardado), meses = evento.data ? mesesRestantes(hoje, evento.data) : null;
@@ -194,17 +196,17 @@ export function situacao({ evento, hoje, aportes, itens, taxas = null }, simulad
   const projecao = projetar({ guardado, caixa: naConta, porMes: plano, meses: ateLa, depositos: mesesDeCaixa, taxa, contas: outras });
   const orcado = soma(daFesta), noDia = projecao.at(-1).junto;
   const linhas = fluxo(naConta, plano, mesesDeCaixa, [...outras, { mes: ateLa, valor: 0 }]), furo = linhas.find((l) => l.saldo < 0) ?? null, minimo = minimoPorMes(naConta, mesesDeCaixa, outras);
-  const paraTudo = mesesDeCaixa && Number.isFinite(minimo) ? Math.max(minimo, (orcado - guardado - semOrigem) / mesesDeCaixa) : 0;
+  const paraTudo = mesesDeCaixa && Number.isFinite(minimo) ? Math.max(minimo, (orcado - guardado - semOrigem - porFora) / mesesDeCaixa) : 0;
   return {
-    guardado, pago, caixa, falta, meses, ritmo, abertas, orcado, doMes, plano, taxa, projecao, mesesDeCaixa, ateLa, outras,
-    rendeu: soma(aportes.filter((x) => tipo(x) === 'Rendimento')), rendePorMes: taxa == null ? null : Math.floor(Math.max(0, caixa) * taxa), noDia, faltaNoDia: Math.max(0, orcado - noDia - semOrigem),
+    guardado, pago, porFora, pagoDaqui, caixa, falta, meses, ritmo, abertas, orcado, doMes, plano, taxa, projecao, mesesDeCaixa, ateLa, outras,
+    rendeu: soma(aportes.filter((x) => tipo(x) === 'Rendimento')), rendePorMes: taxa == null ? null : Math.floor(Math.max(0, caixa) * taxa), noDia, faltaNoDia: Math.max(0, orcado - noDia - semOrigem - porFora),
     paraAFesta: Math.max(0, Math.ceil(paraTudo / 1000) * 1000),
     linhas, furo, pior: furo && linhas.reduce((a, l) => (l.saldo < a.saldo ? l : a)), semOrigem, naConta,
     semPreco: daFesta.filter((i) => i.valor <= 0).length, foraDoContrato: daFesta.filter((i) => i.aMais > 0), semNumero: daFesta.filter((i) => i.semNumero),
     dias: evento.data ? Math.max(0, Math.round((Date.parse(evento.data) - Date.parse(hoje)) / 864e5)) : null,
     porMes: meses == null || !falta ? 0 : meses ? Math.ceil(falta / meses) : falta,
     percentual: evento.meta > 0 ? Math.max(0, Math.min(100, Math.floor((guardado * 100) / evento.meta))) : 0,
-    festa: seFosseHoje(guardado, daFesta),
+    festa: seFosseHoje(guardado + porFora, daFesta),
     comprometido: soma(abertas),
   };
 }

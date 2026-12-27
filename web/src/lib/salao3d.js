@@ -191,7 +191,7 @@ const deCima = (g, l, p) => { const pos = g.attributes.position; return g.setAtt
 
 /* ---------- O salão ---------- */
 
-export function criarSalao(el, { aoPassar, aoTocarMesa, aoTocarCadeira, aoMover, podeMover = () => !!aoMover, reduzir = false } = {}) {
+export function criarSalao(el, { aoPassar, aoTocarMesa, aoTocarCadeira, aoPegar, podePegar = () => false, aoMover, podeMover = () => !!aoMover, reduzir = false } = {}) {
   const desenho = new WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'low-power' }), tela = desenho.domElement;
   const cena = new Scene(), camera = new PerspectiveCamera(22, 1, 1, 200), limpar = [];
   const guardar = (x) => (limpar.push(x), x), noiteU = { value: 0 };
@@ -314,7 +314,7 @@ export function criarSalao(el, { aoPassar, aoTocarMesa, aoTocarCadeira, aoMover,
     return item;
   };
   function atualizar(dados) {
-    pecas = dados.pecas; acesas = dados.acesas ?? new Set();
+    pecas = dados.pecas; acesas = dados.acesas ?? new Set(); cheias = dados.cheias ?? null;
     const antes = itens; itens = new Map(pecas.map((p) => [p.id, lerItem(p, dados.estados ?? new Map(), antes.get(p.id))]));
     for (const [id, g] of soltas) if (!itens.has(id)) { cena.remove(g); g.userData.propria?.dispose(); soltas.delete(id); }
     for (const [id, i] of itens) if (!i.mesa && !soltas.has(id)) soltas.set(id, peca3d(i.p.tipo));
@@ -338,7 +338,7 @@ export function criarSalao(el, { aoPassar, aoTocarMesa, aoTocarCadeira, aoMover,
     const pista = pecas.find((p) => p.tipo === 'Pista'); esticar(pista?.x ?? 0, pista?.y ?? 0);
     const novas = [...itens.values()].filter((i) => i.cadeiras.some((c) => c.nova));
     if (novas.length) animar('nasce', 520, (t) => novas.forEach((i) => { if (itens.get(i.p.id) !== i) return; i.cadeiras.forEach((c) => { if (c.nova) c.nasce = 1 + 2.7 * (t - 1) ** 3 + 1.7 * (t - 1) ** 2; }); colocar(i); }));
-    if (planta) rotular();
+    if (planta || cheias) rotular();
     if (!arraste) marcar();
     primeira = false; pedir();
   }
@@ -384,7 +384,7 @@ export function criarSalao(el, { aoPassar, aoTocarMesa, aoTocarCadeira, aoMover,
     // Aparelho lento: primeiro baixa a nitidez, depois fica só com as formas simples.
     if (animacoes.size && agora - ultimo < 250) { lentos = agora - ultimo > 42 ? lentos + 1 : 0; if (lentos > 12) { lentos = 0; if (razao > 1) desenho.setPixelRatio(razao = max(1, razao * 0.75)); else simples = true; } } ultimo = agora;
     for (const [nome, a] of [...animacoes]) { a.inicio ||= agora; const t = min(1, (agora - a.inicio) / a.dur); a.passo(t); if (t === 1 && animacoes.get(nome) === a) { animacoes.delete(nome); a.fim?.(); } }
-    apontar(); desenho.render(cena, camera); avisar(); if (animacoes.size) pedir();
+    if (rotulos) { matRotulo.uniforms.solto.value = planta ? 0 : 32 / pxPorMetro(); rotulos.visible = planta ? !arraste?.andou : !!cheias && !sentado; } apontar(); desenho.render(cena, camera); avisar(); if (animacoes.size) pedir();
   }
 
   /* Câmera: um alvo, dois giros, quanto cabe na altura da tela (meia) e a lente. Trocar a lente mantém o tamanho. */
@@ -438,7 +438,7 @@ export function criarSalao(el, { aoPassar, aoTocarMesa, aoTocarCadeira, aoMover,
     const lente = emPe() ? 74 : 56, antes = v.lente; v.lente = lente; const para = sentar(Math.atan2(px - ax, pz - az), -0.03, 1.2 * tan((lente * rad) / 2)); v.lente = antes;
     voar(para, 1500); colocar(i);
   }
-  function porPlanta(sim, voa = true) { if (sim === planta) return; levantar(); passar(null); planta = sim; if (sim) rotular(); else if (rotulos) rotulos.visible = false; geral = tudo(v.az, v.el).meia; marcar(); if (voa) { if (foco && !sim) focar(foco); else voar(inicio(), 1000); } }
+  function porPlanta(sim, voa = true) { if (sim === planta) return; levantar(); passar(null); planta = sim; if (sim) rotular(); else if (cheias) rotular(); geral = tudo(v.az, v.el).meia; marcar(); if (voa) { if (foco && !sim) focar(foco); else voar(inicio(), 1000); } }
   function anoitecer(sim) {
     const de = noiteU.value, ate = sim ? 1 : 0, c = (a, b, t) => C.set(a).lerp(C2.set(b), t); if (de === ate && !animacoes.has('noite')) return;
     animar('noite', 700, (t) => {
@@ -451,13 +451,14 @@ export function criarSalao(el, { aoPassar, aoTocarMesa, aoTocarCadeira, aoMover,
   }
 
   /* Nomes por cima das peças, só na vista de cima */
-  let rotulos = null, folhaDeNomes = null, nomesAntes = '';
-  const matRotulo = guardar(new ShaderMaterial({ transparent: true, depthTest: false, uniforms: { mapa: { value: null }, giro: { value: 0 } }, vertexShader: 'attribute vec4 casa; varying vec2 u; uniform float giro; void main(){ u=vec2((casa.z+uv.x)/6.,1.-(casa.w+1.-uv.y)/14.); vec2 p=position.xy*vec2(3.3,.98); vec2 q=vec2(p.x*cos(giro)-p.y*sin(giro),-p.x*sin(giro)-p.y*cos(giro)); gl_Position=projectionMatrix*viewMatrix*vec4(casa.x+q.x,1.6,casa.y+q.y,1.); }', fragmentShader: 'uniform sampler2D mapa; varying vec2 u; void main(){ gl_FragColor=texture2D(mapa,u); if(gl_FragColor.a<.02) discard; }' }));
+  let rotulos = null, folhaDeNomes = null, nomesAntes = '', cheias = null;   // `cheias`: com ela, os números também aparecem na maquete, de frente para quem olha
+  const matRotulo = guardar(new ShaderMaterial({ transparent: true, depthTest: false, uniforms: { mapa: { value: null }, giro: { value: 0 }, solto: { value: 0 } }, vertexShader: 'attribute vec4 casa; varying vec2 u; uniform float giro; uniform float solto; void main(){ u=vec2((casa.z+uv.x)/6.,1.-(casa.w+1.-uv.y)/14.); vec2 p=position.xy*vec2(3.3,.98); if(solto>0.){ vec4 c=viewMatrix*vec4(casa.x,.9,casa.y,1.); c.xy+=p*solto; gl_Position=projectionMatrix*c; return; } vec2 q=vec2(p.x*cos(giro)-p.y*sin(giro),-p.x*sin(giro)-p.y*cos(giro)); gl_Position=projectionMatrix*viewMatrix*vec4(casa.x+q.x,1.6,casa.y+q.y,1.); }', fragmentShader: 'uniform sampler2D mapa; varying vec2 u; void main(){ gl_FragColor=texture2D(mapa,u); if(gl_FragColor.a<.02) discard; }' }));
   function rotular() {
-    const lista = [...itens.values()].slice(0, 84), nomes = lista.map((i) => i.p.nome).join('|');
+    const lista = [...itens.values()].filter((i) => planta || i.mesa).slice(0, 84), apagada = (i) => !planta && cheias?.has(i.p.id), nomes = lista.map((i) => `${i.p.nome}${apagada(i) ? '*' : ''}`).join('|');
     if (nomes !== nomesAntes) {
       nomesAntes = nomes; folhaDeNomes?.dispose();
-      folhaDeNomes = textura(1536, 1064, (c) => lista.forEach(({ p, mesa }, i) => {
+      folhaDeNomes = textura(1536, 1064, (c) => lista.forEach((item, i) => {
+        const { p, mesa } = item; c.globalAlpha = apagada(item) ? 0.42 : 1;
         const x = (i % 6) * 256 + 128, y = Math.floor(i / 6) * 76 + 38, curto = p.nome.match(/^mesa\s+(\d+)$/i)?.[1] ?? p.nome; let t = 40;
         c.textAlign = 'center'; c.textBaseline = 'middle'; do c.font = `650 ${t}px "Gabarito Variable", sans-serif`; while (c.measureText(curto).width > 216 && (t -= 3) > 17);
         const l = min(240, max(60, c.measureText(curto).width + 34)); c.fillStyle = mesa ? '#fff' : VINHO; c.beginPath(); c.roundRect(x - l / 2, y - 30, l, 60, 30); c.fill(); c.fillStyle = mesa ? VINHO : '#fff'; c.fillText(curto, x, y + 3, 224);
@@ -482,6 +483,8 @@ export function criarSalao(el, { aoPassar, aoTocarMesa, aoTocarCadeira, aoMover,
     }
     return melhor;
   }
+  /** Do ponto no chão até a borda da mesa; a comprida conta como retângulo, para não pegar o que está longe dos lados dela. */
+  const distancia = (i, c) => { const m = medidas(i.p), dx = c.x - i.x, dz = c.z - i.z; if (m.raio) return hypot(dx, dz) - m.raio; const g = (i.p.giro ?? 0) * rad, a = dx * cos(g) + dz * sin(g), b = dz * cos(g) - dx * sin(g); return hypot(max(0, abs(a) - m.l), max(0, abs(b) - m.p)); };
   const pxPorMetro = () => A0 / (2 * v.meia);
 
   /* Mesa em destaque: a que está em foco ou, sem foco, a que está embaixo do mouse. O cartão da tela vai junto com ela. */
@@ -496,7 +499,7 @@ export function criarSalao(el, { aoPassar, aoTocarMesa, aoTocarCadeira, aoMover,
   function passar(id) { if (!serve(itens.get(id))) id = null; if (id === passando) return; if (passando) erguer(passando, 0); passando = id; if (itens.get(id)?.mesa) erguer(id, longeDaMesa ? 0.16 : 0.06); tela.style.cursor = id ? 'pointer' : ''; pedir(); }
 
   /* Dedo, mouse e roda. Um dedo na vertical continua rolando a página; dois dedos aproximam e arrastam. */
-  const dedos = new Map(); let arraste = null, pinca = null, andou = 0;
+  const dedos = new Map(); let pegando = null, arraste = null, pinca = null, andou = 0;
   const alvo = guardar(new MeshBasicMaterial({ color: OURO, transparent: true, opacity: 0.75, depthWrite: false })), marcas = { raio: malha(new CircleGeometry(1, 48).rotateX(-PI / 2), alvo, cena, false), reta: malha(plano(), alvo, cena, false) }; marcas.raio.visible = marcas.reta.visible = false;
   const local = (e) => { const r = tela.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
   const parar = () => { if (animacoes.delete('voo')) aberta = null; };
@@ -511,7 +514,9 @@ export function criarSalao(el, { aoPassar, aoTocarMesa, aoTocarCadeira, aoMover,
 
   const ouvir = (alvoDoEvento, nome, f, opc) => { alvoDoEvento.addEventListener(nome, f, opc); limpar.push({ dispose: () => alvoDoEvento.removeEventListener(nome, f, opc) }); };
   ouvir(tela, 'pointerdown', (e) => {
-    const [x, y] = local(e); dedos.set(e.pointerId, { x, y, x0: x, y0: y, botao: e.button }); tela.setPointerCapture(e.pointerId); andou = dedos.size > 1 ? 99 : 0;
+    const [x, y] = local(e); dedos.set(e.pointerId, { x, y, x0: x, y0: y, botao: e.button }); tela.setPointerCapture(e.pointerId); andou = dedos.size > 1 ? 99 : 0; pegando = null;
+    // Com o mouse, quem já está sentado se arrasta pela própria cadeira.
+    if (!planta && !sentado && e.pointerType === 'mouse' && e.button === 0 && pxPorMetro() > 22) { const h = acertar(x, y); if (h?.cadeira != null && podePegar(h.id, h.cadeira)) pegando = h; }
     if (dedos.size === 2) { if (arraste) soltar(false); const [a, b] = [...dedos.values()]; pinca = { d: hypot(a.x - b.x, a.y - b.y), x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }; return; }
     // Com o dedo, só anda a peça já escolhida: quem desliza por cima das outras está rolando a página.
     if (planta && podeMover() && e.button === 0) { const h = acertar(x, y), c = h && noPlano(0); if (h && (e.pointerType === 'mouse' || h.id === foco)) { const i = itens.get(h.id); arraste = { id: h.id, dx: i.x - c.x, dz: i.z - c.z, x: i.x, z: i.z, andou: false }; } }
@@ -522,6 +527,7 @@ export function criarSalao(el, { aoPassar, aoTocarMesa, aoTocarCadeira, aoMover,
     const dx = x - d.x, dy = y - d.y; d.x = x; d.y = y; andou = max(andou, hypot(x - d.x0, y - d.y0));
     if (pinca && dedos.size === 2) { const [a, b] = [...dedos.values()], n = { d: hypot(a.x - b.x, a.y - b.y), x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }; aproximar(pinca.d / max(20, n.d), false); deslizar(n.x - pinca.x, n.y - pinca.y); pinca = n; return; }
     if (andou < 6) return;
+    if (pegando) { if (!pegando.foi) { pegando.foi = true; passar(null); aoPegar?.(pegando.id, pegando.cadeira, e); } return; }
     if (arraste) {
       const i = itens.get(arraste.id); raio(x, y); const c = noPlano(0); if (!i || !c) return;
       if (!arraste.andou) { arraste.andou = true; passar(null); erguer(arraste.id, 0.3); tela.style.cursor = 'grabbing'; if (rotulos) rotulos.visible = false; }
@@ -535,6 +541,7 @@ export function criarSalao(el, { aoPassar, aoTocarMesa, aoTocarCadeira, aoMover,
   }
   const largar = (e, valeu) => {
     const d = dedos.get(e.pointerId); if (!d) return; dedos.delete(e.pointerId); if (dedos.size < 2) pinca = null;
+    const levou = pegando?.foi; pegando = null; if (levou) return;
     if (arraste && soltar(valeu)) return; if (!valeu || andou >= 6 || dedos.size || d.botao > 0) return;
     const h = acertar(d.x, d.y); if (sentado && h?.cadeira == null) return;
     // De longe a cadeira é pequena demais para o dedo: o primeiro toque só aproxima a mesa.
@@ -561,6 +568,15 @@ export function criarSalao(el, { aoPassar, aoTocarMesa, aoTocarCadeira, aoMover,
 
   return {
     atualizar, focar, verDaqui, planta: porPlanta, noite: anoitecer, girar: (dx, dy = 0) => { const de = { ...v }; if (sentado) return girar(dx, dy); const az = de.az + dx, el = prende(de.el + dy, 0.2, 1.35); if (!planta) voar(aberta?.(az, el) ?? { az, el }, 320); }, aproximar, mover,
+    /** O que está embaixo de um ponto da janela: a mesa, a cadeira quando dá para mirar nela, e o lugar no chão. */
+    apontado(cx, cy) {
+      const r = tela.getBoundingClientRect(), x = cx - r.left, y = cy - r.top; if (x < 0 || y < 0 || x > L0 || y > A0) return null;
+      const h = acertar(x, y), chao = noPlano(0); let id = itens.get(h?.id)?.mesa ? h.id : null;
+      // Entre as cadeiras ainda é a mesa: soltar perto dela já vale.
+      if (!id && chao) { let perto = max(0.3, 40 / pxPorMetro()); for (const [k, i] of itens) if (i.mesa) { const d = distancia(i, chao); if (d < perto) { perto = d; id = k; } } }
+      return { mesaId: id, cadeira: id && h?.cadeira != null && pxPorMetro() > 34 ? h.cadeira : null, x: chao?.x, y: chao?.z };
+    },
+    realcar(id) { const i = itens.get(id); if (i) { mostrarAlvo(i, { x: i.x, y: i.z }, 1.14); pedir(); } else { marcar(); pedir(); } },
     passo: (dx, dy) => passoNaTela(dx, dy, planta && emPe() ? PI / 2 : planta ? 0 : v.az),
     destruir() {
       cancelAnimationFrame(quadro); quadro = -1; olheiro.disconnect(); animacoes.clear(); for (const m of varal.children) { m.geometry.dispose(); m.dispose?.(); } folhaDeNomes?.dispose(); rotulos?.dispose(); for (const g of soltas.values()) g.userData.propria?.dispose(); for (const x of limpar) x.dispose(); sol.shadow.map?.dispose(); desenho.dispose(); desenho.forceContextLoss(); tela.remove();

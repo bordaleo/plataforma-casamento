@@ -68,16 +68,17 @@ export const cabeNoSalao = (p) => { const [l, a] = caixa(p); return Math.abs(p.x
 /** Dentro do salão e sem subir em outra peça. */
 export const cabe = (peca, pecas) => cabeNoSalao(peca) && !pecas.some((o) => o.id !== peca.id && encosta(peca, o));
 
-/** O lugar livre mais perto de x,y, de 25 em 25 cm, sem sair do salão nem subir em outra peça. */
-export function encaixar(peca, x, y, pecas) {
+/** O lugar livre mais perto de x,y, de 25 em 25 cm, sem sair do salão nem subir em outra peça. Procura até 4 m em volta; com `longe`, no salão inteiro. */
+export function encaixar(peca, x, y, pecas, longe = false) {
   const [l, a] = caixa(peca), passo = 0.25, outras = pecas.filter((o) => o.id !== peca.id);
   const prende = (v, m) => limitar(Math.round(v / passo) * passo, Math.max(0, Math.floor(m / passo) * passo));
   const livre = (px, py) => { const p = { ...peca, x: px, y: py }; return !outras.some((o) => encosta(p, o)); };
   const cx = prende(x, SALAO.x - l), cy = prende(y, SALAO.y - a);
   if (livre(cx, cy)) return { x: cx, y: cy };
   let melhor = null;
-  for (let i = -16; i <= 16; i++) for (let j = -16; j <= 16; j++) {
-    const px = prende(cx + i * passo, SALAO.x - l), py = prende(cy + j * passo, SALAO.y - a), d = Math.hypot(px - x, py - y);
+  const salto = longe ? passo * 2 : passo, ate = longe ? Math.ceil((2 * SALAO.x) / salto) : 16;
+  for (let i = -ate; i <= ate; i++) for (let j = -ate; j <= ate; j++) {
+    const px = prende(cx + i * salto, SALAO.x - l), py = prende(cy + j * salto, SALAO.y - a), d = Math.hypot(px - x, py - y);
     if ((!melhor || d < melhor.d) && livre(px, py)) melhor = { x: px, y: py, d };
   }
   return melhor ? { x: melhor.x, y: melhor.y } : { x: peca.x, y: peca.y };
@@ -152,14 +153,14 @@ function juntas(livres, n, k, perto) {
   return melhor;
 }
 
-/** Dá lugar a quem ainda não tem, convite por convite: todos na mesma mesa e lado a lado sempre que couber. */
-export function sentarTodos(convites, pecas) {
-  const cheias = new Set(ocupacao(convites, pecas).keys()), mesas = pecas.filter(temLugares), saida = {};
+/** Dá lugar a quem ainda não tem, convite por convite: todos na mesma mesa e lado a lado sempre que couber. Com `estes` e `mesa`, só essas pessoas, e só nessa mesa. */
+export function sentarTodos(convites, pecas, { mesa = null, estes = null } = {}) {
+  const cheias = new Set(ocupacao(convites, pecas).keys()), mesas = pecas.filter((p) => temLugares(p) && (!mesa || p.id === mesa)), saida = {};
   const livresDe = (m) => Array.from({ length: m.lugares }, (_, i) => i).filter((i) => !cheias.has(chaveDe(m.id, i)));
   for (const { pessoas } of convites) {
-    const jaTem = (p) => p.mesaId != null && p.cadeira != null && cheias.has(chaveDe(p.mesaId, p.cadeira));
+    const jaTem = (p) => !estes?.has(p.id) && p.mesaId != null && p.cadeira != null && cheias.has(chaveDe(p.mesaId, p.cadeira));
     const vem = pessoas.filter((p) => p.resposta !== 'NaoVai'), sentados = vem.filter(jaTem);
-    let faltam = vem.filter((p) => !jaTem(p));
+    let faltam = vem.filter((p) => (estes ? estes.has(p.id) : !jaTem(p)));
     const perto = (m) => sentados.filter((p) => p.mesaId === m.id).map((p) => p.cadeira);
     while (faltam.length) {
       const k = faltam.length, opcoes = mesas.map((mesa) => ({ mesa, livres: livresDe(mesa), perto: perto(mesa) })).filter((o) => o.livres.length);

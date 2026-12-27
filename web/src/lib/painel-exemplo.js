@@ -34,8 +34,10 @@ export function mesasNoExemplo(d, caminho, c) {
   if (caminho === '/lugares') return { ...d, convites: sentarNoExemplo(d.convites, d.salao, ...['l_', 'de_'].map((x) => Object.fromEntries(Object.entries(c).filter(([k]) => k.startsWith(x)).map(([k, v]) => [k.slice(x.length), v])))) };
   const [, id, tirar] = /^\/salao\/([^/]+)(\/excluir)?$/.exec(caminho) ?? [];
   if (!id) return null;
-  const salao = tirar ? d.salao.filter((p) => p.id !== id) : d.salao.map((p) => (p.id === id ? { ...p, ...c, lugares: Number(c.lugares ?? p.lugares), x: Number(c.x ?? p.x), y: Number(c.y ?? p.y) } : p)), lugares = new Map(salao.map((p) => [p.id, p.lugares]));
-  return { ...d, salao, convites: d.convites.map((v) => ({ ...v, pessoas: v.pessoas.map((p) => (p.mesaId && !(p.cadeira < lugares.get(p.mesaId)) ? { ...p, mesaId: null, cadeira: null } : p)) })) };
+  const salao = tirar ? d.salao.filter((p) => p.id !== id) : d.salao.map((p) => (p.id === id ? { ...p, ...c, lugares: Number(c.lugares ?? p.lugares), giro: Number(c.giro ?? p.giro ?? 0), x: Number(c.x ?? p.x), y: Number(c.y ?? p.y) } : p)), lugares = new Map(salao.map((p) => [p.id, p.lugares]));
+  // Mesa menor: quem estava nas últimas cadeiras passa para uma livre da mesma mesa.
+  const usadas = new Set(d.convites.flatMap((v) => v.pessoas).filter((p) => p.mesaId === id).map((p) => p.cadeira)), vagas = Array.from({ length: lugares.get(id) ?? 0 }, (_, k) => k).filter((k) => !usadas.has(k));
+  return { ...d, salao, convites: d.convites.map((v) => ({ ...v, pessoas: v.pessoas.map((p) => (!p.mesaId || p.cadeira < lugares.get(p.mesaId) ? p : vagas.length ? { ...p, cadeira: vagas.shift() } : { ...p, mesaId: null, cadeira: null })) })) };
 }
 
 /** Painel de demonstração: mesmo formato que o servidor devolve, sem precisar de cadastro. */
@@ -75,9 +77,9 @@ export function painelDeExemplo() {
       { id: 'a7', quem: 'Davi', valor: 72000, data: maisMeses(-4, 6), nota: null }, { id: 'a5', quem: 'Os dois', valor: 212000, data: maisMeses(-5, 12), nota: 'O que já tínhamos', tipo: 'Inicial' },
     ],
     itens: itens.map((i) => ({
-      id: i.id, nome: i.nome, categoria: 'Festa', fornecedor: null, contato: null, previsto: i.valor, contratado: i.contratado ? i.valor : null,
-      unidades: i.unidades ?? null, minimo: 1, nomes: [], porPessoa: i.id === 'jantar' ? 16000 : null,
-      parcelas: i.contratado ? parcelasDoCartorio.map((p, n) => ({ id: `p${n}`, numero: n + 1, valor: p.valor, vencimento: maisMeses(p.mes), pagoEm: null })) : [],
+      id: i.id, nome: i.nome, categoria: 'Festa', fornecedor: null, contato: null, previsto: i.valor, contratado: i.contratado || i.id === 'dj' ? i.valor : null,
+      unidades: i.unidades ?? null, minimo: 1, nomes: [], porPessoa: i.id === 'jantar' ? 16000 : null, forma: { cartorio: 'Cartao', dj: 'Boleto' }[i.id] ?? null, aVista: null,
+      parcelas: i.contratado ? parcelasDoCartorio.map((p, n) => ({ id: `p${n}`, numero: n + 1, valor: p.valor, vencimento: maisMeses(p.mes), pagoEm: null, porFora: false })) : i.id === 'dj' ? [0, 1, 2, 3].map((n) => ({ id: `dj${n}`, numero: n + 1, valor: i.valor / 4, vencimento: maisMeses(n, 5), pagoEm: n ? null : maisMeses(0, 1), porFora: false })) : [],
     })),
   });
 }

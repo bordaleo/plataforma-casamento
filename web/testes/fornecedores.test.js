@@ -5,7 +5,9 @@ import { agora } from '../src/lib/agora.js';
 import { caminhoAte, contagemDoDia, sabadosAte } from '../src/lib/caminho.js';
 import { situacao } from '../src/lib/contas.js';
 import { efeito, escolher, falarCom, fotoDoItem, frasesDoEfeito, juntarRespostas, pessoasNaConta, quemProcurar, roteiro, semResposta, tipoDe, tipos, totalDe } from '../src/lib/fornecedores.js';
-import { painelDeExemplo } from '../src/lib/painel-exemplo.js';
+import { painelDeExemplo as doExemplo } from '../src/lib/painel-exemplo.js';
+/** O exemplo com o DJ ainda por contratar. */
+const painelDeExemplo = () => agir(agir(doExemplo(), '/parcelas/dj0', { pago: 'nao' }), '/orcamento/dj/contrato/excluir');
 import { perguntas } from '../src/lib/perguntas.js';
 
 const novo = (d, campos) => { const n = agir(d, '/fornecedores', { nome: 'Som da Vila', tipo: 'musica', preco: '', porFora: '', ...campos }); return [n, n.fornecedores.at(-1)]; };

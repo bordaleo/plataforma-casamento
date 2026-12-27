@@ -10,7 +10,7 @@ export const erros = {
   precomudou: 'O casal acabou de mudar o valor deste presente. Confira o novo valor antes de continuar.', trocamudou: 'Esta troca mudou ou já está valendo. Fechem a janela e confiram de novo.', novato: 'Quem entrou na conta há menos de 24 horas ainda não pode confirmar. A troca vale sozinha no prazo.',
   senha: 'A senha não confere.', senhatravada: 'Muitas senhas erradas. Esperem dez minutos.', chavepix: 'Esta chave não existe. Confiram o tipo e os números.', outrapessoa: 'Quem pediu a troca não pode confirmar. Precisa ser a outra pessoa do casal.',
   valor: 'Confiram o valor. Vale 1500 ou 1.500,50.', data: 'Confiram a data.', texto: 'Preencham os campos obrigatórios.',
-  futuro: 'Aqui só entra dinheiro que já chegou. Escolham uma data até hoje.', pago: 'Este contrato já tem parcela paga e não pode ser trocado nem apagado.',
-  parcelas: 'Usem de 1 a 60 parcelas.', quantidade: 'Confiram a quantidade.', login: 'E-mail ou senha não conferem.',
+  futuro: 'Aqui só entra dinheiro que já chegou. Escolham uma data até hoje.', pago: 'Este contrato já tem parcela paga. Para apagar, desfaçam antes o pagamento.',
+  parcelas: 'Usem de 1 a 60 parcelas, todas com valor e data.', mudoupagamento: 'Uma parcela daqui foi marcada ou desmarcada agora mesmo. Fechem esta janela, confiram e tentem de novo.', quantidade: 'Confiram a quantidade.', login: 'E-mail ou senha não conferem.',
   cadastro: 'Não deu para criar a conta com esses dados. Se você já tem conta, tente entrar.', link: 'Este link não vale mais.', foto: 'Usem uma foto JPG, PNG ou WebP de até 5 MB.',
 };
