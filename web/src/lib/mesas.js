@@ -41,7 +41,8 @@ export function emPartes(lugares, de, porVez = 400) {
 /** Os campos novos de uma peça, a partir de como ela está agora, sem subir nas vizinhas. `muda(m, s)` diz o que muda; nulo não muda nada. */
 export function mudarPeca(s, id, muda) {
   const m = s.peca(id), campos = m && muda(m, s); if (!campos) return null;
-  const nova = { ...m, ...campos }, onde = cabe(nova, s.pecas) ? { x: nova.x, y: nova.y } : encaixar(nova, nova.x, nova.y, s.pecas), depois = { ...campos, ...onde };
+  // O lugar só vai no envio se mudou: o outro pode ter acabado de mover esta peça, e girar não a traz de volta.
+  const nova = { ...m, ...campos }, onde = cabe(nova, s.pecas) ? {} : encaixar(nova, nova.x, nova.y, s.pecas), depois = { ...campos, ...onde };
   if (!cabe({ ...nova, ...onde }, s.pecas)) return { m };
   return { m, campos: depois, antes: Object.fromEntries(Object.keys(depois).map((k) => [k, m[k] ?? 0])) };
 }
@@ -59,6 +60,14 @@ export function cabimento(s, ids, mesaId) {
   const vao = ids.filter((id) => !s.cadeiraDe(id).startsWith(`${mesaId}:`)).length, livres = s.livresEm(mesaId); if (!vao) return null;
   if (livres >= vao) return { cabem: 'todos', curto: '✓', texto: vao > 1 ? `Cabem os ${vao}` : 'Tem lugar' };
   return livres ? { cabem: 'parte', curto: `só ${livres}`, texto: `${livres === 1 ? 'Cabe' : 'Cabem'} só ${livres} dos ${vao}` } : { cabem: 'cheia', curto: 'cheia', texto: 'Cheia' };
+}
+
+/** O que pedir a quem escolheu um nome. Só fala no ✓ quando alguma mesa tem. */
+export function ondeSentar(s, ids) {
+  const cabem = s.pecas.filter(temLugares).map((m) => cabimento(s, ids, m.id)).filter(Boolean), n = ids.length;
+  if (cabem.some((c) => c.cabem === 'todos')) return n > 1 ? `Toquem em uma mesa com ✓: nela cabem os ${n}.` : 'Toquem em uma mesa com ✓: nela tem lugar.';
+  if (cabem.some((c) => c.cabem === 'parte')) return `Nenhuma mesa tem lugar para os ${n} juntos. Escolham um nome por vez, ou ponham mais uma mesa em “Arrumar o salão”.`;
+  return 'Não há cadeira livre em outra mesa. Ponham mais uma em “Arrumar o salão”.';
 }
 
 /** As cadeiras livres mais juntas da mesa para estas pessoas. { aviso } se não couberem; nulo se não há o que mudar. */

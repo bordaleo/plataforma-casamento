@@ -36,9 +36,8 @@ export function Formulario({ enviar, botao, rodape, mudou, children }) {
   const [erro, setErro] = useState('');
   const [indo, setIndo] = useState(false);
   const id = useRef(null);
-  // O erro fala do que estava escrito: mudou algo, por campo ou por botão, ele sai.
+  // O erro fala do que estava escrito: quando a pessoa muda algo, por campo ou por botão, ele sai. Tela que se atualiza sozinha não o tira.
   const limpar = () => setErro('');
-  useEffect(limpar, [botao, mudou]);
   async function mandar(e) {
     e.preventDefault();
     const form = e.currentTarget;

@@ -5,9 +5,11 @@ export const ehConvite = (caminho) => doConvite.test(caminho ?? '');
 /** Para onde ir depois de entrar: o que o endereço pede, ou o convite que ficou esperando a troca da senha. */
 export const paraOnde = (pedido, esperando) => pedido || (ehConvite(esperando) ? esperando : '/painel');
 
+/** Espera 2 horas, o mesmo que vale o link da senha. Depois disso, quem entrar neste aparelho pode ser outra pessoa. */
+const PRAZO = 2 * 60 * 60 * 1000;
 export const conviteEsperando = {
-  ler: () => { try { return localStorage.getItem('convite'); } catch { return null; } },
-  por: (caminho) => { try { if (ehConvite(caminho)) localStorage.setItem('convite', caminho); else localStorage.removeItem('convite'); } catch { /* navegador sem armazenamento */ } },
+  ler: (agora = Date.now()) => { try { const { caminho, desde } = JSON.parse(localStorage.getItem('convite')); return agora >= desde && agora - desde < PRAZO ? caminho : null; } catch { return null; } },
+  por: (caminho, agora = Date.now()) => { try { if (ehConvite(caminho)) localStorage.setItem('convite', JSON.stringify({ caminho, desde: agora })); else localStorage.removeItem('convite'); } catch { /* navegador sem armazenamento */ } },
 };
 
 /** Os links de entrar, criar conta e trocar a senha levam junto o lugar para onde a pessoa ia. */

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { cabimento, criarFila, emPartes, escolhidos, girar, lerSalao, maisLugares, mudarPeca, sentarNaMesa, sentarQuemFalta, voltarPeca } from '../src/lib/mesas.js';
+import { cabimento, criarFila, emPartes, escolhidos, girar, lerSalao, maisLugares, mudarPeca, ondeSentar, sentarNaMesa, sentarQuemFalta, voltarPeca } from '../src/lib/mesas.js';
 import { mesasNoExemplo } from '../src/lib/painel-exemplo.js';
 import { cabe } from '../src/lib/salao.js';
 
@@ -46,9 +46,25 @@ test('a mesa que não cabe não vai para cima da vizinha', () => {
   const r = mudarPeca(lerSalao(salao([...cheio, mesa('p', 1, -9.2, -5.15)])), 'p', () => ({ lugares: 20 }));
   assert.ok(r.m && !r.campos);
 });
+test('girar, "+" e "−" não trazem de volta a mesa que o outro moveu', () => {
+  const tela = salao([mesa('1', 8), mesa('2', 8, 6, 0)]), noServidor = mesasNoExemplo(tela, '/salao/1', { x: -5, y: 3 });   // esta tela ainda não sabe
+  for (const muda of [girar, maisLugares(1), maisLugares(-1)]) { const m = mesasNoExemplo(noServidor, '/salao/1', mudarPeca(lerSalao(tela), '1', muda).campos).salao[0]; assert.deepEqual([m.x, m.y], [-5, 3]); }
+  const apertada = salao([mesa('1', 8), mesa('2', 8, 2.6, 0)]), r = mudarPeca(lerSalao(apertada), '1', maisLugares(12)); assert.ok(r.campos.x != null && cabe({ ...apertada.salao[0], ...r.campos }, apertada.salao), 'se não cabe onde está, o lugar novo vai junto');
+});
+test('depois de tirar uma mesa, sentar todos já conta sem ela', async () => {
+  const fila = criarFila(); fila.ver(salao([mesa('1', 2), mesa('2', 2, 6, 0)], convite('a', '1:0', '1:1')));
+  await fila.naVez(() => fila.mandar(async () => true, '/salao/1/excluir', undefined));
+  const r = await fila.naVez(() => sentarQuemFalta(fila.salao())); assert.equal(r.n, 2); assert.ok(Object.values(r.lugares).every((l) => l.startsWith('2:')));
+});
+test('só pede uma mesa com ✓ quando alguma tem', () => {
+  const s = (...l) => lerSalao(salao([mesa('1', 2), mesa('2', 2, 6, 0)], ...l));
+  assert.match(ondeSentar(s(convite('a', '', '')), ['a0', 'a1']), /com ✓: nela cabem os 2/); assert.match(ondeSentar(s(convite('a', '')), ['a0']), /com ✓: nela tem lugar/);
+  assert.match(ondeSentar(s(convite('a', '', ''), convite('b', '1:0'), convite('c', '2:0')), ['a0', 'a1']), /^Nenhuma mesa tem lugar para os 2 juntos/);
+  assert.match(ondeSentar(s(convite('a', ''), convite('b', '1:0', '1:1', '2:0', '2:1')), ['a0']), /^Não há cadeira livre/);
+});
 test('desfazer a mesa só vale enquanto ela está como ficou', () => {
   const d = salao([mesa('1', 8, 0.13, 0.07), mesa('2', 8, 6, 0)]), r = mudarPeca(lerSalao(d), '1', maisLugares(1)), depois = mesasNoExemplo(d, '/salao/1', r.campos);
-  assert.deepEqual(mudarPeca(lerSalao(depois), '1', voltarPeca(r.campos, r.antes)).campos, { lugares: 8, x: 0.13, y: 0.07 });
+  assert.deepEqual(mudarPeca(lerSalao(depois), '1', voltarPeca(r.campos, r.antes)).campos, { lugares: 8 });
   assert.equal(mudarPeca(lerSalao(mesasNoExemplo(depois, '/salao/1', { lugares: 12 })), '1', voltarPeca(r.campos, r.antes)), null);
 });
 test('sentar todos só diz "cada família junta" quando é verdade', () => {
