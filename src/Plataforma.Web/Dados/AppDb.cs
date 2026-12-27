@@ -23,6 +23,7 @@ public class AppDb(DbContextOptions<AppDb> opcoes) : IdentityUserContext<Usuario
     public DbSet<Peca> Pecas => Set<Peca>();
     public DbSet<Presente> Presentes => Set<Presente>();
     public DbSet<Promessa> Promessas => Set<Promessa>();
+    public DbSet<ContaPix> ContasPix => Set<ContaPix>();
     public DbSet<DataProtectionKey> DataProtectionKeys => Set<DataProtectionKey>();
 
     public void AbrirEvento(Guid id)
@@ -41,6 +42,7 @@ public class AppDb(DbContextOptions<AppDb> opcoes) : IdentityUserContext<Usuario
         c.Properties<TipoAporte>().HaveConversion<string>().HaveMaxLength(20);
         c.Properties<Rende>().HaveConversion<string>().HaveMaxLength(20);
         c.Properties<Papel>().HaveConversion<string>().HaveMaxLength(20);
+        c.Properties<Plataforma.Nucleo.TipoDeChave>().HaveConversion<string>().HaveMaxLength(20);
     }
 
     protected override void OnModelCreating(ModelBuilder m)
@@ -131,7 +133,15 @@ public class AppDb(DbContextOptions<AppDb> opcoes) : IdentityUserContext<Usuario
             e.HasAlternateKey(x => new { x.EventoId, x.Id });
             e.Property(x => x.Nome).HasMaxLength(120);
             e.Property(x => x.Descricao).HasMaxLength(200);
+            e.Property(x => x.Foto).HasMaxLength(300);
             e.ToTable(t => t.HasCheckConstraint("CK_Presentes_Valor", "\"Valor\" > 0 and \"Partes\" > 0"));
+            e.ToTable(t => t.HasCheckConstraint("CK_Presentes_Loja", "(\"LojaDe\" is null and \"LojaAte\" is null and \"LojaVistoEm\" is null) or (\"LojaDe\" > 0 and \"LojaAte\" >= \"LojaDe\" and \"LojaVistoEm\" is not null)"));
+        });
+        m.Entity<ContaPix>(e =>
+        {
+            DoEvento(e);
+            e.Property(x => x.Chave).HasMaxLength(1000);
+            e.Property(x => x.Nome).HasMaxLength(80);
         });
         m.Entity<Promessa>(e =>
         {
@@ -143,6 +153,7 @@ public class AppDb(DbContextOptions<AppDb> opcoes) : IdentityUserContext<Usuario
                 .HasForeignKey(x => new { x.EventoId, x.ConviteId }).HasPrincipalKey(x => new { x.EventoId, x.Id });
             e.HasIndex(x => x.AporteId).IsUnique();
             e.Property(x => x.Recado).HasMaxLength(500);
+            e.Ignore(x => x.Codigo);
             e.ToTable(t => t.HasCheckConstraint("CK_Promessas_Valor", "\"Valor\" > 0 and \"Partes\" > 0"));
         });
     }

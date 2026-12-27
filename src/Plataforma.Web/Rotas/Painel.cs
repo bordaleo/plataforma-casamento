@@ -30,7 +30,7 @@ public static class Painel
                 if (!HttpMethods.IsGet(http.Request.Method) && !HttpMethods.IsHead(http.Request.Method)) return proximo();
                 // Endereços da versão antiga levam ao painel novo.
                 var partes = p.Split('/', StringSplitOptions.RemoveEmptyEntries);
-                if (partes is ["eventos", ..] || partes is ["e", _, ..] && partes is not [_, _, "foto"])
+                if (partes is ["eventos", ..] || partes is ["e", _, ..] && partes is not [_, _, "foto"] and not [_, _, "presentes", _, "foto"])
                 {
                     var evento = partes is ["e", var g, ..] && Guid.TryParse(g, out var id) ? $"?e={id}" : "";
                     var entrou = evento != "" && http.Request.Query["aviso"] == "entrou" ? "&aviso=entrou" : "";
@@ -108,10 +108,12 @@ public static class Painel
             return c is null ? Results.NotFound() : Results.Json(c);
         }).RequireAuthorization();
 
-        app.MapGet("/api/e/{eventoId:guid}", async (HttpContext http, AcessoAoEvento acesso, AppDb db, Relogio relogio, Taxas taxas) =>
+        app.MapGet("/api/e/{eventoId:guid}", async (HttpContext http, AcessoAoEvento acesso, AppDb db, Relogio relogio, Taxas taxas, PixDoCasal pix) =>
         {
             http.Response.Headers.CacheControl = "no-store";
             var e = acesso.Evento!;
+            var (vale, espera) = await pix.Ler();
+            object? Pix(ChaveAberta? c) => c is null ? null : new { c.Conta.Nome, Tipo = c.Conta.Tipo.ToString(), Chave = Plataforma.Nucleo.Pix.Mascara(c.Chave), c.Conta.ValeEm, Quem = e.Membros.FirstOrDefault(m => m.UsuarioId == c.Conta.PostaPor)?.Usuario!.Nome, Minha = c.Conta.PostaPor == http.User.Id() };
             var aportes = await db.Aportes.AsNoTracking().OrderByDescending(a => a.Data).ThenByDescending(a => a.Id).ToListAsync();
             var pecas = await RotasDoSalao.Pecas(db);
             var convites = await db.Convites.AsNoTracking().Include(c => c.Convidados).OrderBy(c => c.Ordem).ThenBy(c => c.Id).ToListAsync();
@@ -124,7 +126,7 @@ public static class Painel
             {
                 relogio.Hoje,
                 Taxas = taxas.Atuais,
-                Evento = new { e.Id, e.Nome, e.Data, Meta = Centavos(e.Meta), PorMes = Centavos(e.PorMes), e.OndeGuarda, Rende = e.Rende.ToString(), e.PorcentoDoCdi, e.ConferidoEm, e.Foto, e.Endereco, e.Publicado, Hora = e.Hora?.ToString("HH:mm"), e.Local, e.EnderecoDoLocal, e.Traje, e.Recado, e.ComoPresentear, e.ConfirmarAte, e.EscolherLugar, e.MostrarNomes, Convite = e.CodigoConvite, Pessoas = e.Membros.OrderBy(m => m.Usuario!.Nome).ThenBy(m => m.UsuarioId).Select(m => m.Usuario!.Nome) },
+                Evento = new { e.Id, e.Nome, e.Data, Meta = Centavos(e.Meta), PorMes = Centavos(e.PorMes), e.OndeGuarda, Rende = e.Rende.ToString(), e.PorcentoDoCdi, e.ConferidoEm, e.Foto, e.Endereco, e.Publicado, Hora = e.Hora?.ToString("HH:mm"), e.Local, e.EnderecoDoLocal, e.Traje, e.Recado, e.ComoPresentear, Pix = Pix(vale), PixNovo = Pix(espera), e.ConfirmarAte, e.EscolherLugar, e.MostrarNomes, Convite = e.CodigoConvite, Pessoas = e.Membros.OrderBy(m => m.Usuario!.Nome).ThenBy(m => m.UsuarioId).Select(m => m.Usuario!.Nome) },
                 Aportes = aportes.Select(a => new { a.Id, Tipo = a.Tipo.ToString(), a.Quem, Valor = Centavos(a.Valor), a.Data, a.Nota, Presente = dePresente.Contains(a.Id) }),
                 Itens = itens.Select(i => new
                 {
@@ -140,8 +142,8 @@ public static class Painel
                 Salao = pecas,
                 Presentes = presentes.Select(p => new
                 {
-                    p.Id, p.Nome, p.Descricao, Valor = Centavos(p.Valor), p.Partes,
-                    Promessas = p.Promessas.OrderBy(x => x.Mes).ThenBy(x => x.Id).Select(x => new { x.Id, x.ConviteId, x.Partes, Valor = Centavos(x.Valor), x.Mes, x.Recado, x.RecebidaEm }),
+                    p.Id, p.Nome, p.Descricao, Valor = Centavos(p.Valor), p.Partes, p.Foto, Loja = RotasDosPresentes.Loja(p),
+                    Promessas = p.Promessas.OrderBy(x => x.Mes).ThenBy(x => x.Id).Select(x => new { x.Id, x.ConviteId, x.Partes, Valor = Centavos(x.Valor), x.Mes, x.Recado, x.Codigo, x.AvisadaEm, x.RecebidaEm }),
                 }),
             });
         }).RequireAuthorization().AddEndpointFilter<SomenteMembros>();

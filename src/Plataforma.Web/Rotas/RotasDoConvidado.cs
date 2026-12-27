@@ -12,7 +12,7 @@ namespace Plataforma.Web.Rotas;
 public static class RotasDoConvidado
 {
     /// <summary>Abre o casamento pelo endereço. Fora do ar, só quem cuida dele enxerga.</summary>
-    private static async Task<Evento?> Abrir(AppDb db, HttpContext http, string endereco)
+    internal static async Task<Evento?> Abrir(AppDb db, HttpContext http, string endereco)
     {
         var usuario = http.User.Id();
         var e = await db.Eventos.FirstOrDefaultAsync(x => (x.Endereco == endereco || x.EnderecosAntigos.Contains(endereco)) && (x.Publicado || x.Membros.Any(m => m.UsuarioId == usuario)));
@@ -72,25 +72,27 @@ public static class RotasDoConvidado
             return Results.Bytes(bytes, tipo);
         });
 
-        app.MapGet("/api/c/{endereco}/{codigo?}", async (string endereco, string? codigo, HttpContext http, AppDb db, Relogio relogio) =>
+        app.MapGet("/api/c/{endereco}/{codigo?}", async (string endereco, string? codigo, HttpContext http, AppDb db, Relogio relogio, PixDoCasal pix) =>
         {
             http.Response.Headers.CacheControl = "no-store";
             if (await Abrir(db, http, endereco) is not { } e) return Results.NotFound();
             var convite = codigo is null ? null : await Achar(db, codigo);
             if (codigo is not null && convite is null) return Results.NotFound();
             var presentes = await db.Presentes.AsNoTracking().Include(p => p.Promessas).OrderBy(p => p.Ordem).ThenBy(p => p.Id).ToListAsync();
+            var conta = convite is null ? null : (await pix.Ler()).Vale;   // a chave só sai para quem tem o link de um convite
             var pecas = convite is null ? [] : await RotasDoSalao.Pecas(db);
             var ocupadas = pecas.Any(p => p.Lugares > 0) ? await db.Convidados.AsNoTracking().Where(p => p.ConviteId != convite!.Id && p.MesaId != null).ToListAsync() : null;
             return Results.Json(new
             {
                 relogio.Hoje, Aberto = Aberto(e, relogio.Hoje),
                 Casamento = new { e.Nome, e.Data, Hora = e.Hora?.ToString("HH:mm"), e.Local, e.EnderecoDoLocal, e.Traje, e.Recado, e.ConfirmarAte, Foto = Foto(e), e.Publicado },
-                Presentes = presentes.Select(p => new { p.Id, p.Nome, p.Descricao, Valor = Painel.Centavos(p.Valor), p.Partes, Livres = p.Partes - p.Promessas.Sum(x => x.Partes) }),
+                Presentes = presentes.Select(p => new { p.Id, p.Nome, p.Descricao, Valor = Painel.Centavos(p.Valor), p.Partes, Foto = p.Foto?.StartsWith("/e/") == true ? $"/c/{e.Endereco}/presentes/{p.Id}/foto{p.Foto[p.Foto.IndexOf('?')..]}" : p.Foto, Loja = RotasDosPresentes.Loja(p), Livres = p.Partes - p.Promessas.Sum(x => x.Partes) }),
                 Convite = convite is null ? null : new
                 {
-                    convite.Nome, convite.Recado, e.ComoPresentear, Respondido = convite.RespondidoEm is not null,
+                    convite.Nome, convite.Recado, ComoPresentear = conta is null ? e.ComoPresentear : null, Pix = conta is null ? null : new { conta.Conta.Nome }, Respondido = convite.RespondidoEm is not null,
                     Pessoas = convite.Convidados.OrderBy(p => p.Ordem).ThenBy(p => p.Id).Select(p => new { p.Id, p.Nome, Resposta = p.Resposta.ToString(), p.Restricao, p.MesaId, p.Cadeira }),
-                    Promessas = presentes.SelectMany(p => p.Promessas.Where(x => x.ConviteId == convite.Id).Select(x => new { x.Id, Presente = p.Nome, Valor = Painel.Centavos(x.Valor), x.Mes, Recebida = x.RecebidaEm is not null })),
+                    Promessas = presentes.SelectMany(p => p.Promessas.Where(x => x.ConviteId == convite.Id).Select(x => new { x.Id, Presente = p.Nome, Valor = Painel.Centavos(x.Valor), x.Mes, x.PresenteId, x.Codigo, Foto = p.Foto?.StartsWith("/e/") == true ? $"/c/{e.Endereco}/presentes/{p.Id}/foto{p.Foto[p.Foto.IndexOf('?')..]}" : p.Foto,
+                        Avisada = x.AvisadaEm is not null, Recebida = x.RecebidaEm is not null, CopiaECola = conta is null || x.RecebidaEm is not null ? null : Plataforma.Nucleo.Pix.CopiaECola(conta.Chave, conta.Conta.Nome, x.Valor, x.Codigo) })),
                 },
                 Salao = ocupadas is null ? null : new
                 {
@@ -160,7 +162,7 @@ public static class RotasDoConvidado
             if (p is null) return Results.NotFound();
             // O mesmo envio repetido fica com o que está na tela agora, a menos que o casal já tenha recebido.
             var ja = p.Promessas.FirstOrDefault(x => x.Id == envio && x.ConviteId == c.Id);
-            if (ja?.RecebidaEm is not null) return Voltar(pagina, "aviso", "prometido");
+            if (ja?.RecebidaEm is not null || ja?.AvisadaEm is not null) return Voltar(pagina, "aviso", "prometido");
             if (p.Promessas.Where(x => x != ja).Sum(x => x.Partes) + partes > p.Partes) return Voltar(pagina, "erro", "acabou");
             if (ja is not null) (ja.Partes, ja.Valor, ja.Mes, ja.Recado) = (partes, p.Valor * partes, mes, recado);
             else db.Add(new Promessa { Id = envio, PresenteId = id, ConviteId = c.Id, Partes = partes, Valor = p.Valor * partes, Mes = mes, Recado = recado });
@@ -173,7 +175,18 @@ public static class RotasDoConvidado
         g.MapPost("/promessas/{id:guid}/desistir", async (string endereco, string codigo, Guid id, IFormCollection _, HttpContext http, AppDb db) =>
         {
             if (await Abrir(db, http, endereco) is null || await Achar(db, codigo) is not { } c || !await db.Promessas.AnyAsync(p => p.Id == id && p.ConviteId == c.Id)) return Results.NotFound();
-            return await RotasDaFesta.Apagar(db, id) ? Voltar($"/c/{endereco}/{codigo}", "aviso", "desfeito") : Voltar($"/c/{endereco}/{codigo}", "erro", "recebido");
+            // Quem disse que já pagou precisa desdizer antes: o casal pode estar procurando o valor no banco.
+            return await db.Promessas.Where(p => p.Id == id && p.RecebidaEm == null && p.AvisadaEm == null).ExecuteDeleteAsync() == 1
+                ? Voltar($"/c/{endereco}/{codigo}", "aviso", "desfeito") : Voltar($"/c/{endereco}/{codigo}", "erro", "recebido");
+        });
+
+        // Aviso do convidado, nunca prova: o valor só entra na conta quando o casal confirma.
+        g.MapPost("/promessas/{id:guid}/paguei", async (string endereco, string codigo, Guid id, IFormCollection campos, HttpContext http, AppDb db) =>
+        {
+            if (await Abrir(db, http, endereco) is null || await Achar(db, codigo) is not { } c || !await db.Promessas.AnyAsync(p => p.Id == id && p.ConviteId == c.Id)) return Results.NotFound();
+            DateTime? quando = campos["paguei"] == "sim" ? DateTime.UtcNow : null;
+            await db.Promessas.Where(p => p.Id == id && p.RecebidaEm == null && (quando == null || p.AvisadaEm == null)).ExecuteUpdateAsync(s => s.SetProperty(p => p.AvisadaEm, quando));
+            return Voltar($"/c/{endereco}/{codigo}", "aviso", "avisado");
         });
     }
 }

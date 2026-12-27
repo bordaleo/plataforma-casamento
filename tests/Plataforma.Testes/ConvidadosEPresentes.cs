@@ -7,7 +7,7 @@ namespace Plataforma.Testes;
 
 /// <summary>Do convite à resposta e do presente prometido ao dinheiro guardado, pelos dois lados.</summary>
 [Collection("site")]
-public class ConvidadosEPresentes(Site site)
+public partial class ConvidadosEPresentes(Site site)
 {
     private static string S(JsonElement e, string campo) => e.GetProperty(campo).GetString()!;
 

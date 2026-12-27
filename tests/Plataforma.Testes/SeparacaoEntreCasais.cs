@@ -30,7 +30,7 @@ public class SeparacaoEntreCasais(Site site)
         // Descobre as leituras pelo próprio site: uma rota nova entra no teste sozinha.
         var leituras = site.Services.GetRequiredService<EndpointDataSource>().Endpoints.OfType<RouteEndpoint>()
             .Where(e => e.RoutePattern.RawText!.Contains("e/{eventoId", StringComparison.OrdinalIgnoreCase) && e.Metadata.GetMetadata<HttpMethodMetadata>()?.HttpMethods.Contains("GET") == true)
-            .Select(e => "/" + e.RoutePattern.RawText!.TrimStart('/').Replace("{eventoId:guid}", Id(evento))).Distinct().ToList();
+            .Select(e => "/" + e.RoutePattern.RawText!.TrimStart('/').Replace("{eventoId:guid}", Id(evento)).Replace("{id:guid}", Guid.NewGuid().ToString())).Distinct().ToList();
         Assert.True(leituras.Count >= 2, $"Achei só {leituras.Count} leituras");
         foreach (var p in leituras)
         {

@@ -145,53 +145,6 @@ public static partial class RotasDaFesta
             return Salvo(eventoId);
         });
 
-        static void LerPresente(Formulario f, Presente p) =>
-            (p.Nome, p.Descricao, p.Valor, p.Partes) = (f.Texto("nome", 120), f.TextoOpcional("descricao", 200), f.Valor("valor"), f.Inteiro("partes", 1, 500, "quantidade"));
-
-        g.MapPost("/presentes", async (Guid eventoId, IFormCollection campos, AppDb db) =>
-        {
-            var f = new Formulario(campos);
-            var p = new Presente { Id = IdDoEnvio(campos), Nome = "", Ordem = (await db.Presentes.MaxAsync(x => (int?)x.Ordem) ?? 0) + 1 };
-            LerPresente(f, p);
-            if (!f.Ok) return Erro(eventoId, f.Erro!);
-            if (await db.Presentes.Include(x => x.Promessas).FirstOrDefaultAsync(x => x.Id == p.Id) is { } ja)
-            {
-                if (p.Partes < ja.Promessas.Sum(x => x.Partes)) return Erro(eventoId, "partes");
-                (ja.Nome, ja.Descricao, ja.Valor, ja.Partes) = (p.Nome, p.Descricao, p.Valor, p.Partes);
-            }
-            else if (await db.Presentes.CountAsync() >= 200) return Erro(eventoId, "muitos");
-            else db.Add(p);
-            try { await db.SaveChangesAsync(); }
-            catch (DbUpdateException) { return Results.Conflict(); }
-            return Salvo(eventoId);
-        });
-
-        g.MapPost("/presentes/{id:guid}", async (Guid eventoId, Guid id, IFormCollection campos, AppDb db) =>
-        {
-            await using var t = await db.Database.BeginTransactionAsync();
-            await Travar(db, id);
-            var p = await db.Presentes.Include(x => x.Promessas).FirstOrDefaultAsync(x => x.Id == id);
-            if (p is null) return Results.NotFound();
-            var f = new Formulario(campos);
-            LerPresente(f, p);
-            if (!f.Ok) return Erro(eventoId, f.Erro!);
-            if (p.Partes < p.Promessas.Sum(x => x.Partes)) return Erro(eventoId, "partes");
-            await db.SaveChangesAsync();
-            await t.CommitAsync();
-            return Salvo(eventoId);
-        });
-
-        g.MapPost("/presentes/{id:guid}/excluir", async (Guid eventoId, Guid id, IFormCollection _, AppDb db) =>
-        {
-            var p = await db.Presentes.FirstOrDefaultAsync(x => x.Id == id);
-            if (p is null) return Results.NotFound();
-            if (await db.Promessas.AnyAsync(x => x.PresenteId == id)) return Erro(eventoId, "promessa");
-            db.Remove(p);
-            try { await db.SaveChangesAsync(); }
-            catch (DbUpdateException) { return Erro(eventoId, "promessa"); }
-            return Salvo(eventoId);
-        });
-
         // Só aqui a promessa vira dinheiro guardado. Desfazer tira o aporte criado por ela.
         g.MapPost("/promessas/{id:guid}", async (Guid eventoId, Guid id, IFormCollection campos, AppDb db, Relogio relogio) =>
         {
@@ -209,6 +162,10 @@ public static partial class RotasDaFesta
             {
                 if (await db.Aportes.FirstOrDefaultAsync(a => a.Id == p.AporteId) is { } a) db.Remove(a);
                 (p.RecebidaEm, p.AporteId) = (null, null);
+            }
+            else if (campos["recebido"] == "procurar" && p.RecebidaEm is null)
+            {
+                p.AvisadaEm = null;   // o casal olhou no banco e não achou: volta a esperar
             }
             try { await db.SaveChangesAsync(); }
             catch (DbUpdateConcurrencyException) { return Results.Conflict(); }   // o aporte foi apagado neste instante

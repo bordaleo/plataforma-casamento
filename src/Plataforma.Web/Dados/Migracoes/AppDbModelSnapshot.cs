@@ -148,6 +148,50 @@ namespace Plataforma.Web.Dados.Migracoes
                         });
                 });
 
+            modelBuilder.Entity("Plataforma.Web.Dominio.ContaPix", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Chave")
+                        .IsRequired()
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)");
+
+                    b.Property<DateTime>("CriadaEm")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("EventoId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Nome")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)");
+
+                    b.Property<string>("PostaPor")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<DateTime?>("SaiuEm")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Tipo")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<DateTime>("ValeEm")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("EventoId");
+
+                    b.ToTable("ContasPix");
+                });
+
             modelBuilder.Entity("Plataforma.Web.Dominio.Convidado", b =>
                 {
                     b.Property<Guid>("Id")
@@ -523,6 +567,21 @@ namespace Plataforma.Web.Dados.Migracoes
                     b.Property<Guid>("EventoId")
                         .HasColumnType("uuid");
 
+                    b.Property<string>("Foto")
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)");
+
+                    b.Property<decimal?>("LojaAte")
+                        .HasPrecision(14, 2)
+                        .HasColumnType("numeric(14,2)");
+
+                    b.Property<decimal?>("LojaDe")
+                        .HasPrecision(14, 2)
+                        .HasColumnType("numeric(14,2)");
+
+                    b.Property<DateOnly?>("LojaVistoEm")
+                        .HasColumnType("date");
+
                     b.Property<string>("Nome")
                         .IsRequired()
                         .HasMaxLength(120)
@@ -544,6 +603,8 @@ namespace Plataforma.Web.Dados.Migracoes
 
                     b.ToTable("Presentes", t =>
                         {
+                            t.HasCheckConstraint("CK_Presentes_Loja", "(\"LojaDe\" is null and \"LojaAte\" is null and \"LojaVistoEm\" is null) or (\"LojaDe\" > 0 and \"LojaAte\" >= \"LojaDe\" and \"LojaVistoEm\" is not null)");
+
                             t.HasCheckConstraint("CK_Presentes_Valor", "\"Valor\" > 0 and \"Partes\" > 0");
                         });
                 });
@@ -556,6 +617,9 @@ namespace Plataforma.Web.Dados.Migracoes
 
                     b.Property<Guid?>("AporteId")
                         .HasColumnType("uuid");
+
+                    b.Property<DateTime?>("AvisadaEm")
+                        .HasColumnType("timestamp with time zone");
 
                     b.Property<Guid>("ConviteId")
                         .HasColumnType("uuid");
@@ -704,6 +768,15 @@ namespace Plataforma.Web.Dados.Migracoes
                 });
 
             modelBuilder.Entity("Plataforma.Web.Dominio.Aporte", b =>
+                {
+                    b.HasOne("Plataforma.Web.Dominio.Evento", null)
+                        .WithMany()
+                        .HasForeignKey("EventoId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Plataforma.Web.Dominio.ContaPix", b =>
                 {
                     b.HasOne("Plataforma.Web.Dominio.Evento", null)
                         .WithMany()

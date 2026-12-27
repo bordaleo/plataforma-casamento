@@ -188,6 +188,12 @@ public class Presente : IDoEvento
     public string? Descricao { get; set; }
     public decimal Valor { get; set; }
     public int Partes { get; set; } = 1;
+    /// <summary>Uma foto do catálogo (/presentes/panelas.webp) ou a que o casal mandou.</summary>
+    public string? Foto { get; set; }
+    /// <summary>Quanto um parecido custa nas lojas, para o convidado comparar. Sempre com o dia em que alguém viu o preço.</summary>
+    public decimal? LojaDe { get; set; }
+    public decimal? LojaAte { get; set; }
+    public DateOnly? LojaVistoEm { get; set; }
     public int Ordem { get; set; }
     public List<Promessa> Promessas { get; set; } = [];
 }
@@ -207,6 +213,27 @@ public class Promessa : IDoEvento
     /// <summary>Sempre o dia 1 do mês escolhido.</summary>
     public DateOnly Mes { get; set; }
     public string? Recado { get; set; }
+    /// <summary>O convidado disse que mandou o Pix. Só o casal, olhando o banco, diz que chegou.</summary>
+    public DateTime? AvisadaEm { get; set; }
     public DateOnly? RecebidaEm { get; set; }
     public Guid? AporteId { get; set; }
+
+    /// <summary>Vai no Pix e aparece no extrato: é assim que o casal sabe de quem é cada valor. Sempre o mesmo para a mesma promessa.</summary>
+    public string Codigo => "PRESENTE" + string.Concat(System.Security.Cryptography.SHA256.HashData(Id.ToByteArray()).Take(6).Select(b => "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"[b % 32]));
+}
+
+/// <summary>Uma chave Pix que o casal pôs. Nenhuma linha é apagada: a lista é também o histórico de trocas.</summary>
+public class ContaPix : IDoEvento
+{
+    public Guid Id { get; set; } = Guid.CreateVersion7();
+    public Guid EventoId { get; set; }
+    public Plataforma.Nucleo.TipoDeChave Tipo { get; set; }
+    /// <summary>Embaralhada por PixDoCasal.</summary>
+    public required string Chave { get; set; }
+    /// <summary>O nome que o banco mostra para quem paga.</summary>
+    public required string Nome { get; set; }
+    public required string PostaPor { get; set; }
+    public DateTime CriadaEm { get; set; }
+    public DateTime ValeEm { get; set; }
+    public DateTime? SaiuEm { get; set; }
 }

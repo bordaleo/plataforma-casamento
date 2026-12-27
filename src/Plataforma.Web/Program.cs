@@ -52,6 +52,7 @@ builder.Services.AddSingleton<Relogio>();
 builder.Services.AddSingleton<Taxas>();
 builder.Services.AddHostedService(s => s.GetRequiredService<Taxas>());
 builder.Services.AddScoped<AcessoAoEvento>();
+builder.Services.AddScoped<PixDoCasal>();
 if (config["Email:Provedor"] == "brevo") builder.Services.AddHttpClient<IEnviaEmail, EmailBrevo>();
 else builder.Services.AddSingleton<IEnviaEmail, EmailEmArquivo>();
 var cloudinary = config["Fotos:Provedor"] == "cloudinary";
@@ -123,6 +124,7 @@ app.MapConta();
 app.MapEvento();
 app.MapFesta();
 app.MapSalao();
+app.MapPresentes();
 app.MapConvidado();
 app.MapPainel();
 app.MapGet("/api/taxas", (Taxas t) => Results.Json(new { taxas = t.Atuais }));   // o simulador do site usa a mesma taxa do painel
