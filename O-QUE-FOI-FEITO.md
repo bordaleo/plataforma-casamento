@@ -1,6 +1,6 @@
 # O que foi feito
 
-**Sim e Ponto** (nome proposto, ainda não registrado): o casal guarda dinheiro, vê o que ele já paga e confere cada contrato antes de assinar. A frase do site é "Casem sem dever nada a ninguém."
+**Sim e Ponto** (nome provisório, você já pediu para trocar): o casal guarda dinheiro, vê o que ele já paga e confere cada contrato antes de assinar. A frase do site é "Casem sem dever nada a ninguém."
 
 Prints de 27/12/2026. Casal, convidados, fornecedores e valores são inventados.
 
@@ -27,7 +27,8 @@ O login só existe neste computador. Pode mexer à vontade.
 | Podemos fechar? | Funciona |
 | Convidados, convite por família e respostas | Funciona. O convidado não cria conta |
 | Mapa de mesas em 3D | Funciona, com versão em lista |
-| Presentes | O convidado **promete** um valor e um mês. Nada é cobrado |
+| Presentes | Funciona. O convidado escolhe e paga por Pix direto na conta do casal, que confere no banco e confirma. Ainda não testado com dinheiro de verdade |
+| Link de uma loja | Funciona nas lojas que deixam. Algumas, como a Amazon, recusam, e o casal preenche à mão |
 | Planos pagos e Mercado Pago | Ainda não existem. Está tudo liberado |
 | Publicação na internet | Configuração escrita, nunca testada |
 
@@ -70,8 +71,17 @@ A lista em ordem de importância. O dinheiro paga de cima para baixo, e as setas
 ![Mapa de mesas](prints/09-mesas.jpg)
 ![Uma mesa de perto](prints/10-mesa-de-perto.jpg)
 
+### Presentes
+- Montar a lista de uma vez, com fotos e a faixa de preço das lojas.
+- **Colar o link de um produto:** o sistema busca nome, foto e preço.
+- **Valor livre:** um presente em que cada pessoa escolhe quanto dar.
+- **Presentes parados:** se o mês combinado passou e ninguém avisou que pagou, o casal pode lembrar ou soltar. Nada é solto sozinho.
+- **Ver como o convidado vê:** abre o convite do casal sem gravar nada.
+
+![Lista de presentes](prints/16-presentes.jpg)
+
 ### Convite
-Continua com o visual que você aprovou. O convidado responde, vê a cadeira dele e pode prometer um presente.
+Continua com o visual que você aprovou. O convidado responde, vê a cadeira dele, dá um presente por Pix e pode pôr um lembrete na agenda se combinou para outro mês.
 
 ![Convite](prints/11-convite.jpg)
 
