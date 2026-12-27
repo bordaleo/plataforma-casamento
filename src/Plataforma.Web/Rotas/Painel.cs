@@ -133,8 +133,8 @@ public static class Painel
                 Itens = itens.Select(i => new
                 {
                     i.Id, Nome = i.Descricao, i.Categoria, i.Fornecedor, i.Contato, Previsto = Centavos(i.PorPessoa is { } cada ? lista.Length > 0 ? cada * lista.Length + i.Fixo : 0 : i.Previsto), PorPessoa = i.PorPessoa is { } pp ? Centavos(pp) : (long?)null, Fixo = Centavos(i.Fixo),
-                    Contratado = i.Contratado is { } c ? Centavos(c) : (long?)null, Contratadas = i is { PorPessoa: not null, Contratado: not null } ? i.Unidades : null, Unidades = i.PorPessoa is null ? i.Unidades : lista.Length > 0 ? lista.Length : null, Minimo = i.MinimoDeUnidades, Nomes = i.PorPessoa is null ? [.. i.Nomes] : lista,
-                    Parcelas = i.Parcelas.OrderBy(p => p.Numero).Select(p => new { p.Id, p.Numero, Valor = Centavos(p.Valor), p.Vencimento, p.PagoEm }),
+                    Contratado = i.Contratado is { } c ? Centavos(c) : (long?)null, Contratadas = i is { PorPessoa: not null, Contratado: not null } ? i.Unidades : null, Unidades = i.PorPessoa is null ? i.Unidades : lista.Length > 0 ? lista.Length : null, Minimo = i.MinimoDeUnidades, Forma = i.Forma?.ToString(), AVista = i.AVista is { } av ? Centavos(av) : (long?)null, Nomes = i.PorPessoa is null ? [.. i.Nomes] : lista,
+                    Parcelas = i.Parcelas.OrderBy(p => p.Numero).Select(p => new { p.Id, p.Numero, Valor = Centavos(p.Valor), p.Vencimento, p.PagoEm, p.PorFora }),
                 }),
                 Fornecedores = fornecedores.Select(f => new { f.Id, f.ItemId, f.Tipo, f.Nome, f.Contato, f.Cnpj, Preco = f.Preco is { } preco ? Centavos(preco) : (long?)null, f.PorPessoa, PorFora = Centavos(f.PorFora), Situacao = f.Situacao.ToString(), f.ReuniaoDia, ReuniaoHora = f.ReuniaoHora?.ToString("HH:mm"), f.Nota, Respostas = RotasDosFornecedores.Ler(f.Respostas) }),
                 Convites = convites.Select(c => new

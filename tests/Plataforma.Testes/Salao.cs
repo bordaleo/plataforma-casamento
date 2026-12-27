@@ -125,11 +125,13 @@ public class Salao(Site site)
     }
 
     [Fact]
-    public async Task Tirar_lugares_ou_a_mesa_levanta_so_quem_perdeu_a_cadeira()
+    public async Task Tirar_lugares_ou_a_mesa_levanta_so_quem_nao_couber()
     {
         var (n, e, _, p, m) = await Festa();
         Para(await Mandar(n, e + "/lugares", Lugares((p[0], m[0] + ":0"), (p[1], m[0] + ":3"), (p[2], m[1] + ":7"))));
-        Assert.Equal("aviso=salvo", await Pede(n, $"{e}/salao/{m[0]}", new() { ["lugares"] = "3" }));
+        Assert.Equal("aviso=salvo", await Pede(n, $"{e}/salao/{m[0]}", new() { ["lugares"] = "3" }));   // sobra cadeira: ele muda para a 1, na mesma mesa
+        Assert.Equal([m[0] + ":0", m[0] + ":1", m[1] + ":7"], await Sentados(n, e));
+        Assert.Equal("aviso=salvo", await Pede(n, $"{e}/salao/{m[0]}", new() { ["lugares"] = "1" }));
         Assert.Equal([m[0] + ":0", "", m[1] + ":7"], await Sentados(n, e));
         Assert.Equal("aviso=salvo", await Pede(n, $"{e}/salao/{m[1]}/excluir", []));
         Assert.Equal([m[0] + ":0", "", ""], await Sentados(n, e));
@@ -224,7 +226,11 @@ public class Salao(Site site)
             await Responder(c[1], (p[2], "Vai"));
             await Task.WhenAll(Pede(n, $"{e}/salao/{m[0]}", new() { ["lugares"] = "2" }), Pede(n, e + "/lugares", Lugares((p[0], m[0] + ":3"))),
                 Pede(n, e + "/lugares", Lugares((p[2], m[1] + ":5"))), Responder(c[1], (p[2], "NaoVai")));
-            Assert.Equal(["", "", ""], await Sentados(n, e));
+            // Quem sentou antes de a mesa diminuir passa para uma cadeira que ficou; quem chegou depois não acha a cadeira.
+            var ficou = await Sentados(n, e);
+            Assert.Contains(ficou[0], new[] { "", m[0] + ":0", m[0] + ":1" });
+            Assert.Equal(["", ""], ficou[1..]);
+            Para(await Mandar(n, e + "/lugares", Lugares((p[0], ""))));
         }
     }
 

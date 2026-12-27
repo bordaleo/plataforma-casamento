@@ -1,4 +1,5 @@
 using System.Security.Cryptography;
+using System.Text.Json;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.WebUtilities;
 using Microsoft.EntityFrameworkCore;
@@ -11,8 +12,27 @@ using static Plataforma.Web.Rotas.RotasDeConta;
 
 namespace Plataforma.Web.Rotas;
 
+/// <summary>Uma parcela como a tela manda: valor em centavos, vencimento em "aaaa-mm-dd" e, quando ela já existia, o id. <c>PagoEm</c> é o dia do pagamento.</summary>
+public record ParcelaEnviada(Guid? Id, long Centavos, string? Vence, bool Pago, bool PorFora, string? PagoEm = null);
+
 public static class RotasDeEvento
 {
+    /// <summary>De 1 a 60 parcelas, todas com valor e data. Nulo se alguma não der para entender.</summary>
+    private static List<(Guid? Id, decimal Valor, DateOnly Vence, bool Pago, bool PorFora, DateOnly? PagoEm)>? LerParcelas(string json)
+    {
+        List<ParcelaEnviada?>? lidas;
+        try { lidas = json.Length > 20_000 ? null : JsonSerializer.Deserialize<List<ParcelaEnviada?>>(json, JsonSerializerOptions.Web); }
+        catch (JsonException) { return null; }
+        if (lidas is not { Count: >= 1 and <= 60 }) return null;
+        var lista = new List<(Guid?, decimal, DateOnly, bool, bool, DateOnly?)>();
+        foreach (var p in lidas)
+        {
+            if (p is null || p.Centavos is <= 0 or > 100_000_000_000 || !Datas.Ler(p.Vence, out var vence)) return null;
+            lista.Add((p.Id, p.Centavos / 100m, vence, p.Pago, p.PorFora, p.Pago && Datas.Ler(p.PagoEm, out var quando) ? quando : null));
+        }
+        return lista.Sum(p => p.Item2) <= 1_000_000_000 ? lista : null;
+    }
+
     public static string NovoSegredo() => WebEncoders.Base64UrlEncode(RandomNumberGenerator.GetBytes(24));
 
     /// <summary>O formulário manda um id próprio: se a conexão cair e a pessoa tocar de novo, nada entra duas vezes.</summary>
@@ -158,7 +178,7 @@ public static class RotasDeEvento
             // Trava o evento: se os dois conferirem juntos, a diferença entra uma vez só.
             await db.Database.ExecuteSqlAsync($"select 1 from \"Eventos\" where \"Id\" = {eventoId} for update");
             var id = IdDoEnvio(campos);
-            var antes = await db.Aportes.SumAsync(a => a.Valor) - await db.Parcelas.Where(p => p.PagoEm != null).SumAsync(p => p.Valor);
+            var antes = await db.Aportes.SumAsync(a => a.Valor) - await db.Parcelas.Where(p => p.PagoEm != null && !p.PorFora).SumAsync(p => p.Valor);
             // O mesmo envio repetido com o mesmo saldo não muda nada; com o saldo corrigido, acerta o que já tinha entrado.
             var ja = await db.Aportes.FirstOrDefaultAsync(a => a.Id == id);
             var mudou = saldo - antes + (ja?.Valor ?? 0);
@@ -226,7 +246,8 @@ public static class RotasDeEvento
             return Voltar(pagina, "aviso", "salvo");
         });
 
-        g.MapPost("/orcamento/{id:guid}/contrato", async (Guid eventoId, Guid id, IFormCollection campos, AppDb db) =>
+        // Vem com as parcelas uma a uma (`lista`), cada uma com sua data, ou só com o total e o número de vezes.
+        g.MapPost("/orcamento/{id:guid}/contrato", async (Guid eventoId, Guid id, IFormCollection campos, AppDb db, Relogio relogio) =>
         {
             var pagina = $"/e/{eventoId}/orcamento/{id}";
             await using var t = await db.Database.BeginTransactionAsync();
@@ -236,6 +257,39 @@ public static class RotasDeEvento
             if (i is null) return Results.NotFound();
             var f = new Formulario(campos);
             var pessoas = f.InteiroOpcional("pessoas", 1, 5000);
+            FormaDePagamento? forma = null;
+            if (campos["forma"].ToString() is { Length: > 0 } comoPaga)
+            {
+                if (!Enum.GetNames<FormaDePagamento>().Contains(comoPaga)) return Voltar(pagina, "erro", "texto");
+                forma = Enum.Parse<FormaDePagamento>(comoPaga);
+            }
+            var aVista = f.ValorOpcional("avista");
+            if (campos.ContainsKey("lista"))
+            {
+                if (!f.Ok) return Voltar(pagina, "erro", f.Erro!);
+                if (LerParcelas(campos["lista"].ToString()) is not { } lista) return Voltar(pagina, "erro", "parcelas");
+                // O dia que o casal disse, se não for depois de hoje; senão o que já estava anotado, o do vencimento ou hoje.
+                DateOnly? Quando((Guid? Id, decimal Valor, DateOnly Vence, bool Pago, bool PorFora, DateOnly? PagoEm) p, DateOnly? antes) =>
+                    !p.Pago ? null : p.PagoEm is { } dito && dito <= relogio.Hoje ? dito : antes ?? (p.Vence < relogio.Hoje ? p.Vence : relogio.Hoje);
+                // O mesmo envio, repetido porque a conexão caiu, já está gravado.
+                if (i.Contratado == lista.Sum(p => p.Valor) && i.Forma == forma && i.AVista == aVista && (i.PorPessoa is null || pessoas is null || i.Unidades == pessoas)
+                    && i.Parcelas.OrderBy(p => p.Numero).Select((p, n) => (p.Valor, p.Vencimento, p.PagoEm, p.PagoEm is not null && p.PorFora)).SequenceEqual(lista.Select((p, n) => (p.Valor, p.Vence, Quando(p, i.Parcelas.FirstOrDefault(x => x.Numero == n + 1)?.PagoEm), p.Pago && p.PorFora)))) return Voltar(pagina, "aviso", "salvo");
+                // A outra pessoa marcou ou desmarcou uma parcela enquanto esta janela estava aberta: nada se perde calado.
+                if (campos["pagasAntes"] != i.Parcelas.Count(p => p.PagoEm is not null).ToString()) return Voltar(pagina, "erro", "mudoupagamento");
+                var pagasEm = i.Parcelas.Where(p => p.PagoEm is not null).ToDictionary(p => p.Id, p => p.PagoEm!.Value);
+                db.RemoveRange(i.Parcelas);
+                await db.SaveChangesAsync();
+                if (i.PorPessoa is not null) i.Unidades = pessoas ?? (i.Contratado is null ? null : i.Unidades);
+                (i.Contratado, i.Forma, i.AVista) = (lista.Sum(p => p.Valor), forma, aVista);
+                db.AddRange(lista.Select((p, n) => new Parcela
+                {
+                    ItemId = id, Numero = n + 1, Valor = p.Valor, Vencimento = p.Vence, PorFora = p.Pago && p.PorFora,
+                    PagoEm = Quando(p, p.Id is { } antiga && pagasEm.TryGetValue(antiga, out var quando) ? quando : null),
+                }));
+                await db.SaveChangesAsync();
+                await t.CommitAsync();
+                return Voltar(pagina, "aviso", "salvo");
+            }
             var (valor, entrada, vezes, primeira) = (f.Valor("valor"), f.Valor("entrada", aceitaZero: true),
                 f.Inteiro("parcelas", 1, 60, "parcelas"), f.Data("primeira"));
             if (entrada > valor) return Voltar(pagina, "erro", "valor");
@@ -245,9 +299,26 @@ public static class RotasDeEvento
             await db.SaveChangesAsync();
             // Para quantas pessoas é o contrato, só o casal sabe: sem resposta fica a que já havia, ou nenhuma, e a tela pergunta.
             if (i.PorPessoa is not null) i.Unidades = pessoas ?? (i.Contratado is null ? null : i.Unidades);
-            i.Contratado = valor;
+            (i.Contratado, i.Forma, i.AVista) = (valor, forma, aVista);
             db.AddRange(Contrato.Pagamentos(valor, entrada, vezes, primeira)
                 .Select((p, n) => new Parcela { ItemId = id, Numero = n + 1, Valor = p.Valor, Vencimento = p.Vencimento }));
+            await db.SaveChangesAsync();
+            await t.CommitAsync();
+            return Voltar(pagina, "aviso", "salvo");
+        });
+
+        // Registraram por engano, ou desistiram antes de pagar: o item volta a ser só um plano.
+        g.MapPost("/orcamento/{id:guid}/contrato/excluir", async (Guid eventoId, Guid id, IFormCollection _, AppDb db) =>
+        {
+            var pagina = $"/e/{eventoId}/orcamento/{id}";
+            await using var t = await db.Database.BeginTransactionAsync();
+            await db.Database.ExecuteSqlAsync($"select 1 from \"Itens\" where \"Id\" = {id} for update");
+            var i = await db.Itens.Include(x => x.Parcelas).FirstOrDefaultAsync(x => x.Id == id);
+            if (i is null) return Results.NotFound();
+            if (i.Parcelas.Any(p => p.PagoEm is not null)) return Voltar(pagina, "erro", "pago");
+            db.RemoveRange(i.Parcelas);
+            if (i.PorPessoa is not null) i.Unidades = null;
+            (i.Contratado, i.Forma, i.AVista) = (null, null, null);
             await db.SaveChangesAsync();
             await t.CommitAsync();
             return Voltar(pagina, "aviso", "salvo");
@@ -301,7 +372,9 @@ public static class RotasDeEvento
             await db.Database.ExecuteSqlAsync($"select 1 from \"Itens\" where \"Id\" = {itemId} for update");
             var p = await db.Parcelas.FirstOrDefaultAsync(x => x.Id == id);
             if (p is null) return Results.NotFound();
-            p.PagoEm = campos["pago"] == "sim" ? p.PagoEm ?? relogio.Hoje : null;
+            // Desfazer devolve o dia que estava anotado. E desmarcar não esquece que o dinheiro veio de outro lugar: tocar de novo volta igual.
+            p.PagoEm = campos["pago"] != "sim" ? null : Datas.Ler(campos["pagoEm"], out var dito) && dito <= relogio.Hoje ? dito : p.PagoEm ?? relogio.Hoje;
+            if (campos.ContainsKey("porFora")) p.PorFora = campos["porFora"] == "sim";
             await db.SaveChangesAsync();
             await t.CommitAsync();
             return Voltar(Destino(campos["voltar"]), "aviso", "salvo");

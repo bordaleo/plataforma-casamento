@@ -471,6 +471,10 @@ namespace Plataforma.Web.Dados.Migracoes
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
 
+                    b.Property<decimal?>("AVista")
+                        .HasPrecision(14, 2)
+                        .HasColumnType("numeric(14,2)");
+
                     b.Property<string>("Categoria")
                         .IsRequired()
                         .HasMaxLength(60)
@@ -495,6 +499,10 @@ namespace Plataforma.Web.Dados.Migracoes
                     b.Property<decimal>("Fixo")
                         .HasPrecision(14, 2)
                         .HasColumnType("numeric(14,2)");
+
+                    b.Property<string>("Forma")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
 
                     b.Property<string>("Fornecedor")
                         .HasMaxLength(120)
@@ -570,6 +578,9 @@ namespace Plataforma.Web.Dados.Migracoes
 
                     b.Property<DateOnly?>("PagoEm")
                         .HasColumnType("date");
+
+                    b.Property<bool>("PorFora")
+                        .HasColumnType("boolean");
 
                     b.Property<decimal>("Valor")
                         .HasPrecision(14, 2)

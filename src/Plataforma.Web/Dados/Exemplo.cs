@@ -38,16 +38,16 @@ public static class Exemplo
             db.Add(new Aporte { Quem = i % 2 == 0 ? "Marina" : "Davi", Valor = valores[i], Data = hoje.AddDays(-14 * (valores.Length - i)) });
 
         var ordem = 0;
-        void Item(string categoria, string descricao, decimal previsto, decimal? fechado = null, decimal entrada = 0, int vezes = 1, int pagas = 0, string? fornecedor = null, int? unidades = null, string[]? nomes = null)
+        void Item(string categoria, string descricao, decimal previsto, decimal? fechado = null, decimal entrada = 0, int vezes = 1, int pagas = 0, string? fornecedor = null, int? unidades = null, string[]? nomes = null, FormaDePagamento? forma = null)
         {
-            var item = new ItemOrcamento { Categoria = categoria, Descricao = descricao, Previsto = previsto, Contratado = fechado, Fornecedor = fornecedor, Ordem = ++ordem, Unidades = unidades, Nomes = [.. nomes ?? []] };
+            var item = new ItemOrcamento { Categoria = categoria, Descricao = descricao, Previsto = previsto, Contratado = fechado, Fornecedor = fornecedor, Ordem = ++ordem, Unidades = unidades, Nomes = [.. nomes ?? []], Forma = forma };
             db.Add(item);
             if (fechado is null) return;
             var n = 0;
             foreach (var p in Contrato.Pagamentos(fechado.Value, entrada, vezes, hoje.AddMonths(-pagas).AddDays(9)))
                 db.Add(new Parcela { ItemId = item.Id, Numero = ++n, Valor = p.Valor, Vencimento = p.Vencimento, PagoEm = n <= pagas ? p.Vencimento : null });
         }
-        Item("Cartório e cerimônia", "Cartório e celebrante", 1_600, 1_500, 300, 4, 2, "Juliana Prado, celebrante (fictícia)");
+        Item("Cartório e cerimônia", "Cartório e celebrante", 1_600, 1_500, 300, 4, 2, "Juliana Prado, celebrante (fictícia)", forma: FormaDePagamento.Cartao);
         Item("Música", "DJ e som", 2_200);
         Item("Comida e bebida", "Jantar", 14_400, unidades: 90, nomes: ["Vó Lourdes", "Seu Antônio", "Dona Cida", "Célia", "Osvaldo", "Bia", "Rafa", "Tio Zeca", "Neide",
             "Jorge", "Paula", "Téo", "Iara", "Marcos", "Lúcia", "Dudu", "Sônia", "Beto", "Aline", "Caio", "Rita", "Nando", "Vera", "Prima Tati", "Gustavo", "Lia"]);

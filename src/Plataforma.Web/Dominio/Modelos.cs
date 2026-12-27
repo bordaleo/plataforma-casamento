@@ -108,6 +108,10 @@ public class ItemOrcamento : IDoEvento
     /// <summary>Nulo enquanto não houver contrato fechado.</summary>
     public decimal? Contratado { get; set; }
     public List<Parcela> Parcelas { get; set; } = [];
+    /// <summary>Como o casal paga. Nulo quando ele não contou.</summary>
+    public FormaDePagamento? Forma { get; set; }
+    /// <summary>Quanto custaria pagando tudo de uma vez. A diferença para o contratado é o juro das parcelas.</summary>
+    public decimal? AVista { get; set; }
 
     /// <summary>O valor que vale hoje: o contratado, se houver; senão, o previsto.</summary>
     public decimal Atual => Contratado ?? Previsto;
@@ -123,7 +127,11 @@ public class Parcela : IDoEvento
     public decimal Valor { get; set; }
     public DateOnly Vencimento { get; set; }
     public DateOnly? PagoEm { get; set; }
+    /// <summary>Paga com dinheiro que não estava guardado aqui: antes de abrir a conta, ou por outra pessoa. Não sai do que foi guardado.</summary>
+    public bool PorFora { get; set; }
 }
+
+public enum FormaDePagamento { Pix, Cartao, Boleto, Dinheiro }
 
 public enum SituacaoDoFornecedor { Pensando, Conversando, Escolhido, Descartado }
 

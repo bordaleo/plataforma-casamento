@@ -89,6 +89,7 @@ public class AppDb(DbContextOptions<AppDb> opcoes) : IdentityUserContext<Usuario
             e.HasIndex(x => new { x.EventoId, x.Ordem });
             e.Property(x => x.Categoria).HasMaxLength(60);
             e.Property(x => x.Descricao).HasMaxLength(120);
+            e.Property(x => x.Forma).HasConversion<string>().HasMaxLength(20);
             e.Property(x => x.Fornecedor).HasMaxLength(120);
             e.Property(x => x.Contato).HasMaxLength(120);
         });

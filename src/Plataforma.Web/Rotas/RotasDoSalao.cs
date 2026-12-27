@@ -130,8 +130,12 @@ public static class RotasDoSalao
             if (campos.ContainsKey("nome")) p.Nome = Formulario.Limpo(campos, "nome");
             (p.Lugares, p.X, p.Y, p.Giro) = (Numero(campos, "lugares", p.Lugares), Numero(campos, "x", p.X), Numero(campos, "y", p.Y), Numero(campos, "giro", p.Giro));
             if (Conferir(p) is { } erro) return Erro(eventoId, erro);
-            await LevantarDaMesa(db, id, p.Lugares);
+            // Mesa menor: quem estava nas últimas cadeiras passa para uma livre da mesma mesa. Só levanta quem não couber.
+            var sentados = await db.Convidados.Where(x => x.MesaId == id).OrderBy(x => x.Cadeira).ToListAsync();
+            var livres = new Queue<int>(Enumerable.Range(0, p.Lugares).Where(c => sentados.All(x => x.Cadeira != c)));
+            foreach (var x in sentados.Where(x => x.Cadeira >= p.Lugares)) if (livres.TryDequeue(out var vaga)) x.Sentar(id, vaga);
             await db.SaveChangesAsync();
+            await LevantarDaMesa(db, id, p.Lugares);
             await t.CommitAsync();
             return Salvo(eventoId);
         });
