@@ -2,6 +2,7 @@ using System.Security.Claims;
 using Microsoft.EntityFrameworkCore;
 using Plataforma.Web.Dados;
 using Plataforma.Web.Dominio;
+using Plataforma.Web.Rotas;
 
 namespace Plataforma.Web.Servicos;
 
@@ -9,16 +10,29 @@ namespace Plataforma.Web.Servicos;
 public class AcessoAoEvento(AppDb db)
 {
     public Evento? Evento { get; private set; }
+    private string? usuarioId;
 
     public async Task<Evento?> Abrir(Guid eventoId, ClaimsPrincipal pessoa)
     {
-        var usuarioId = pessoa.FindFirstValue(ClaimTypes.NameIdentifier);
+        usuarioId = pessoa.FindFirstValue(ClaimTypes.NameIdentifier);
         if (usuarioId is null) return null;
         var evento = await db.Eventos.Include(e => e.Membros).ThenInclude(m => m.Usuario)
             .FirstOrDefaultAsync(e => e.Id == eventoId && e.Membros.Any(m => m.UsuarioId == usuarioId));
         if (evento is null) return null;
         db.AbrirEvento(evento.Id);
         return Evento = evento;
+    }
+
+    /// <summary>
+    /// Dentro de uma transação: espera a vez deste casamento e relê o evento, que a outra pessoa pode ter mudado.
+    /// Falso se quem pediu foi tirado da conta enquanto esperava.
+    /// </summary>
+    public async Task<bool> EsperarAVez()
+    {
+        await RotasDaFesta.TravarEvento(db, Evento!.Id);
+        if (!await db.Membros.AnyAsync(m => m.EventoId == Evento.Id && m.UsuarioId == usuarioId)) return false;
+        await db.Entry(Evento).ReloadAsync();
+        return true;
     }
 }
 

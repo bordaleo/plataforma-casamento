@@ -7,12 +7,12 @@ namespace Plataforma.Web.Servicos;
 /// <summary>Eventos de agenda (.ics): o presente combinado para outro mês e a reunião com um fornecedor. Abre na agenda do celular, sem passar por ninguém.</summary>
 public static class Lembrete
 {
-    /// <summary>Dia 6, depois do quinto dia útil da maioria dos salários. Nunca depois da festa nem no passado.</summary>
-    public static DateOnly Dia(DateOnly mes, DateOnly hoje, DateOnly? festa)
+    /// <summary>Dia 6, depois do quinto dia útil da maioria dos salários. Sempre antes da festa e nunca no passado: na véspera, só sobra hoje. Nulo se a festa já chegou.</summary>
+    public static DateOnly? Dia(DateOnly mes, DateOnly hoje, DateOnly? festa)
     {
-        var d = mes.AddDays(5);
-        if (festa is { } f && d >= f) d = f.AddDays(-1);
-        return d <= hoje ? hoje.AddDays(1) : d;
+        if (festa <= hoje) return null;
+        var d = mes.AddDays(5) > hoje ? mes.AddDays(5) : hoje.AddDays(1);
+        return festa is { } f && d >= f ? f.AddDays(-1) : d;
     }
 
     public static string Ics(Promessa x, string casal, string link, DateOnly dia, DateTime agora)

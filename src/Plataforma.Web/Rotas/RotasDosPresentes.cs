@@ -1,3 +1,4 @@
+using System.Security.Cryptography;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using Microsoft.AspNetCore.Identity;
@@ -29,7 +30,10 @@ public static partial class RotasDosPresentes
 
     private static void Ler(Formulario f, IFormCollection campos, Presente p, DateOnly hoje)
     {
+        var (nome, descricao) = (p.Nome, p.Descricao);
         (p.Nome, p.Descricao, p.Valor, p.Partes) = (f.Texto("nome", 120), f.TextoOpcional("descricao", 200), f.Valor("valor"), f.Inteiro("partes", 1, 500, "quantidade"));
+        SemChave(f, nome, p.Nome);
+        SemChave(f, descricao, p.Descricao);
         p.ValorLivre = campos["livre"] == "sim";
         if (p.ValorLivre) p.Partes = PessoasNoLivre;
         if (p.ValorLivre && p.Valor > MaximoNoLivre) f.Falhou("minimolivre");
@@ -51,14 +55,17 @@ public static partial class RotasDosPresentes
         static IResult Erro(Guid eventoId, string erro) => Voltar($"/e/{eventoId}", "erro", erro);
 
         // Um presente ou a lista sugerida inteira. Cada um leva o próprio id: repetir o envio não duplica nada.
-        async Task<IResult> Por(Guid eventoId, List<IFormCollection> novos, AppDb db, Relogio relogio)
+        async Task<IResult> Por(Guid eventoId, List<IFormCollection> novos, AcessoAoEvento acesso, AppDb db, Relogio relogio)
         {
             await using var t = await db.Database.BeginTransactionAsync();
-            await TravarEvento(db, eventoId);
+            if (!await acesso.EsperarAVez()) return Results.NotFound();
             var (ordem, quantos) = (await db.Presentes.MaxAsync(x => (int?)x.Ordem) ?? 0, await db.Presentes.CountAsync());
+            var usados = new HashSet<Guid>();
             foreach (var campos in novos)
             {
                 var (f, id) = (new Formulario(campos), IdDoEnvio(campos));
+                // Dois presentes com o mesmo id no envio são dois presentes. O segundo id sai do primeiro, e repetir o envio acha os mesmos.
+                while (!usados.Add(id)) id = new(SHA256.HashData(id.ToByteArray()).AsSpan(0, 16));
                 var p = await db.Presentes.Include(x => x.Promessas).FirstOrDefaultAsync(x => x.Id == id);
                 if (p is null)
                 {
@@ -75,7 +82,7 @@ public static partial class RotasDosPresentes
             return Salvo(eventoId);
         }
 
-        g.MapPost("/presentes", (Guid eventoId, IFormCollection campos, AppDb db, Relogio relogio) => Por(eventoId, [campos], db, relogio));
+        g.MapPost("/presentes", (Guid eventoId, IFormCollection campos, AcessoAoEvento acesso, AppDb db, Relogio relogio) => Por(eventoId, [campos], acesso, db, relogio));
 
         // Lê a página que o casal colou. Nada é gravado aqui: volta para o formulário, e o casal confere antes de salvar.
         g.MapPost("/presentes/link", async (Guid eventoId, IFormCollection campos, LojaPorLink loja, CancellationToken ct) =>
@@ -85,13 +92,13 @@ public static partial class RotasDosPresentes
             return Results.Json(new { x.Nome, Preco = x.Preco is { } p ? Painel.Centavos(p) : (long?)null, Foto = x.Foto is null ? null : new { Tipo = Imagem.Tipo(x.Foto), Dados = Convert.ToBase64String(x.Foto) } });
         }).RequireRateLimiting("link");
 
-        g.MapPost("/presentes/varios", (Guid eventoId, IFormCollection campos, AppDb db, Relogio relogio) =>
+        g.MapPost("/presentes/varios", (Guid eventoId, IFormCollection campos, AcessoAoEvento acesso, AppDb db, Relogio relogio) =>
         {
             List<Dictionary<string, string>>? lista = null;
             try { lista = JsonSerializer.Deserialize<List<Dictionary<string, string>>>(campos["lista"].ToString()); }
             catch (JsonException) { }
             if (lista is not { Count: > 0 and <= Maximo } || lista.Any(x => x is null)) return Task.FromResult(Erro(eventoId, "texto"));
-            return Por(eventoId, [.. lista.Select(x => new FormCollection(x.ToDictionary(y => y.Key, y => new StringValues(y.Value))))], db, relogio);
+            return Por(eventoId, [.. lista.Select(x => new FormCollection(x.ToDictionary(y => y.Key, y => new StringValues(y.Value))))], acesso, db, relogio);
         });
 
         g.MapPost("/presentes/{id:guid}", async (Guid eventoId, Guid id, IFormCollection campos, AppDb db, Relogio relogio) =>
@@ -120,7 +127,7 @@ public static partial class RotasDosPresentes
             return Salvo(eventoId);
         });
 
-        g.MapPost("/presentes/{id:guid}/foto", async (Guid eventoId, Guid id, IFormCollection campos, AppDb db, IFotos fotos, CancellationToken ct) =>
+        g.MapPost("/presentes/{id:guid}/foto", async (Guid eventoId, Guid id, IFormCollection campos, AppDb db, IFotos fotos, ILogger<IFotos> registro, CancellationToken ct) =>
         {
             var p = await db.Presentes.FirstOrDefaultAsync(x => x.Id == id, ct);
             if (p is null) return Results.NotFound();
@@ -130,9 +137,7 @@ public static partial class RotasDosPresentes
             await arquivo.CopyToAsync(memoria, ct);
             var bytes = memoria.ToArray();
             if (Imagem.Tipo(bytes) is null) return Erro(eventoId, "foto");
-            string foto;
-            try { foto = await fotos.Guardar(eventoId, bytes, id, ct); }
-            catch (HttpRequestException) { return Erro(eventoId, "foto"); }
+            if (await fotos.Tentar(eventoId, bytes, id, registro, ct) is not { } foto) return Erro(eventoId, "fotofora");
             p.Foto = foto;
             await db.SaveChangesAsync(ct);
             return Salvo(eventoId);
@@ -151,21 +156,16 @@ public static partial class RotasDosPresentes
             await RotasDoConvidado.Abrir(db, http, endereco) is null ? Results.NotFound() : await Entregar(id, http, db, fotos, ct));
 
         // Tudo o que pode desviar presente pede a senha de novo. Cancelar uma troca não pede: só devolve a chave que já valia.
-        g.MapPost("/pix", async (Guid eventoId, IFormCollection campos, HttpContext http, AcessoAoEvento acesso, AppDb db, PixDoCasal pix, UserManager<Usuario> usuarios) =>
+        g.MapPost("/pix", async (Guid eventoId, IFormCollection campos, HttpContext http, AcessoAoEvento acesso, AppDb db, PixDoCasal pix, UserManager<Usuario> usuarios, LimiteDaConfirmacao limite) =>
         {
             var (e, acao) = (acesso.Evento!, campos["acao"].ToString());
             var membro = e.Membros.First(m => m.UsuarioId == http.User.Id());
             var eu = membro.Usuario!;
             if (acao is not ("guardar" or "confirmar" or "tirar" or "cancelar")) return Erro(eventoId, "texto");
-            if (acao != "cancelar")
-            {
-                if (await usuarios.IsLockedOutAsync(eu)) return Erro(eventoId, "senhatravada");
-                if (!await usuarios.CheckPasswordAsync(eu, campos["senha"].ToString())) { await usuarios.AccessFailedAsync(eu); return Erro(eventoId, "senha"); }
-                await usuarios.ResetAccessFailedCountAsync(eu);
-            }
+            if (acao != "cancelar" && await ErroDaSenha(usuarios, limite, eu, campos) is { } erro) return Erro(eventoId, erro);
             var f = new Formulario(campos);
             await using var t = await db.Database.BeginTransactionAsync();
-            await TravarEvento(db, eventoId);
+            if (!await acesso.EsperarAVez()) return Results.NotFound();
             var (vale, espera) = await pix.Ler();
             // Confirmar ou cancelar vale para a troca que a pessoa está vendo, não para outra que chegou depois.
             if (acao is "confirmar" or "cancelar" && espera?.Conta.Id.ToString() != campos["conta"]) return Erro(eventoId, "trocamudou");
@@ -176,6 +176,7 @@ public static partial class RotasDosPresentes
                 if (!f.Ok) return Erro(eventoId, f.Erro!);
                 if (Pix.Chave(tipo, campos["chave"].ToString()) is not { } chave) return Erro(eventoId, "chavepix");
                 if (vale is not null && espera is null && vale.Chave == chave && vale.Nome == nome) return Salvo(eventoId);
+                if (await pix.MuitasTrocas(eu.Id)) return Erro(eventoId, "muitastrocas");
                 await pix.Guardar(tipo, chave, nome, eu.Id);
                 aviso = (await pix.Ler()).Espera is null ? vale is null ? "A chave Pix dos presentes de vocês foi cadastrada e já vale." : "A chave Pix dos presentes de vocês foi trocada, e a nova já vale."
                     : "Alguém pediu para trocar a chave Pix dos presentes de vocês. A nova passa a valer em 24 horas, ou antes, se a outra pessoa do casal confirmar.";
@@ -189,11 +190,11 @@ public static partial class RotasDosPresentes
             }
             else
             {
-                await pix.Tirar(soAQueEspera: acao == "cancelar");
+                if (!await pix.Tirar(soAQueEspera: acao == "cancelar")) return Salvo(eventoId);   // já não havia chave: ninguém precisa de aviso
                 aviso = acao == "tirar" ? "A chave Pix dos presentes foi tirada. Os convidados não veem mais o Pix." : "A troca da chave Pix dos presentes foi cancelada. Continua valendo a de antes.";
             }
             await t.CommitAsync();
-            await pix.Avisar(e, aviso);
+            pix.Avisar(e, aviso);
             return Salvo(eventoId);
         }).RequireRateLimiting("conta");
     }

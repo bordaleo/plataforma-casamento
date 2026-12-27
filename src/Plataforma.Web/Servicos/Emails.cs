@@ -1,4 +1,5 @@
 using System.Net.Http.Json;
+using System.Threading.Channels;
 
 namespace Plataforma.Web.Servicos;
 
@@ -6,26 +7,63 @@ public record Email(string Para, string Assunto, string Texto);
 
 public interface IEnviaEmail { Task Enviar(Email email, CancellationToken ct = default); }
 
-public static class AvisosPorEmail
+/// <summary>
+/// Envia os e-mails por trás, um de cada vez: ninguém espera pelo serviço de fora, a falha dele não derruba a página,
+/// e quem pede outra senha não descobre, pela demora, se a conta existe.
+/// </summary>
+public class Correio(IServiceScopeFactory escopos, ILogger<Correio> registro) : BackgroundService
 {
-    /// <summary>Avisos de segurança: a falha com uma pessoa não impede o aviso à outra nem desfaz o que já foi gravado.</summary>
-    public static async Task EnviarATodos(this IEnviaEmail email, IEnumerable<string?> para, string assunto, string texto, ILogger registro)
+    private readonly Channel<(Email Email, Action? SeFalhar)> fila = Channel.CreateBounded<(Email, Action?)>(1000);
+
+    public void Mandar(Email email, Action? seFalhar = null)
     {
-        foreach (var quem in para.OfType<string>())
-            try { await email.Enviar(new(quem, assunto, texto)); }
-            catch (Exception x) when (x is HttpRequestException or TaskCanceledException) { registro.LogError(x, "Falha ao enviar: {Assunto}", assunto); }
+        if (fila.Writer.TryWrite((email, seFalhar))) return;
+        registro.LogError("E-mail não enviado, a fila está cheia: {Assunto}", email.Assunto);
+        seFalhar?.Invoke();
+    }
+
+    public void MandarATodos(IEnumerable<string?> para, string assunto, string texto)
+    {
+        foreach (var quem in para.OfType<string>()) Mandar(new(quem, assunto, texto));
+    }
+
+    protected override async Task ExecuteAsync(CancellationToken ct)
+    {
+        // Sem o `ct`: ao desligar, a fila fecha, e o que já estava nela ainda sai.
+        await foreach (var (email, seFalhar) in fila.Reader.ReadAllAsync(CancellationToken.None))
+            try
+            {
+                using var escopo = escopos.CreateScope();
+                await escopo.ServiceProvider.GetRequiredService<IEnviaEmail>().Enviar(email, CancellationToken.None);
+            }
+            catch (Exception x)
+            {
+                registro.LogError(x, "E-mail não enviado: {Assunto}. {Motivo}", email.Assunto, x.Message);
+                seFalhar?.Invoke();
+            }
+    }
+
+    public override async Task StopAsync(CancellationToken ct)
+    {
+        fila.Writer.TryComplete();
+        try { await (ExecuteTask ?? Task.CompletedTask).WaitAsync(ct); }
+        catch (OperationCanceledException) { registro.LogError("O site desligou com e-mails por enviar."); }
+        await base.StopAsync(ct);
     }
 }
 
 /// <summary>Modo simulado: guarda o e-mail em arquivo, sem enviar nada a ninguém.</summary>
-public class EmailEmArquivo(IConfiguration config, IHostEnvironment ambiente) : IEnviaEmail
+public class EmailEmArquivo(IConfiguration config, IHostEnvironment ambiente, ILogger<EmailEmArquivo> registro) : IEnviaEmail
 {
-    public Task Enviar(Email email, CancellationToken ct = default)
+    public async Task Enviar(Email email, CancellationToken ct = default)
     {
         var pasta = Path.GetFullPath(config["Email:Pasta"] ?? "../../.local/emails", ambiente.ContentRootPath);
+        if (!ambiente.IsDevelopment()) registro.LogWarning("SIMULADO, ninguém recebeu este e-mail: {Assunto}. Falta Email__Provedor=brevo.", email.Assunto);
         Directory.CreateDirectory(pasta);
         var arquivo = Path.Combine(pasta, $"{DateTime.UtcNow:yyyyMMdd-HHmmss-fff}-{Guid.NewGuid():N}.txt");
-        return File.WriteAllTextAsync(arquivo, $"SIMULADO, não enviado\nPara: {email.Para}\nAssunto: {email.Assunto}\n\n{email.Texto}\n", ct);
+        // Escreve com outro nome e troca no fim: quem lê a pasta nunca pega um arquivo pela metade.
+        await File.WriteAllTextAsync(arquivo + ".parte", $"SIMULADO, não enviado\nPara: {email.Para}\nAssunto: {email.Assunto}\n\n{email.Texto}\n", ct);
+        File.Move(arquivo + ".parte", arquivo);
     }
 }
 
@@ -34,6 +72,8 @@ public class EmailBrevo(HttpClient http, IConfiguration config) : IEnviaEmail
 {
     public async Task Enviar(Email email, CancellationToken ct = default)
     {
+        foreach (var nome in new[] { "Brevo:ApiKey", "Email:Remetente" })
+            if (string.IsNullOrWhiteSpace(config[nome])) throw new InvalidOperationException("Falta " + Configuracao.NoServidor(nome));
         using var pedido = new HttpRequestMessage(HttpMethod.Post, "https://api.brevo.com/v3/smtp/email")
         {
             Content = JsonContent.Create(new

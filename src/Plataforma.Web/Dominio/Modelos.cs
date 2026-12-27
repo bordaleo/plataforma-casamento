@@ -61,6 +61,15 @@ public class Evento
     public string? CodigoConvite { get; set; }
     public DateTime CriadoEm { get; set; } = DateTime.UtcNow;
     public List<Membro> Membros { get; set; } = [];
+
+    /// <summary>Quem entrou primeiro. Nulo nas contas antigas, em que os dois têm a mesma data: na dúvida, ninguém ganha poder sobre o outro.</summary>
+    public Membro? QuemCriou() => Membros.OrderBy(m => m.EntrouEm).Take(2).ToList() switch { [var um] => um, [var um, var outro] when um.EntrouEm < outro.EntrouEm => um, _ => null };
+
+    /// <summary>Quem está entre os que entraram primeiro tira quem entrou depois, e nunca alguém tão antigo quanto ele.</summary>
+    public bool PodeTirar(Membro quem, Membro outro) => EDosPrimeiros(quem) && outro.EntrouEm > quem.EntrouEm;
+    public bool EDosPrimeiros(Membro m) => m.EntrouEm == Membros.Min(x => x.EntrouEm);
+    /// <summary>Para os e-mails: quem consegue tirar uma pessoa que acabou de entrar.</summary>
+    public string QuemTira() => QuemCriou() is null ? "quem está na conta desde o começo" : "quem criou a conta do casamento";
 }
 
 public class Membro

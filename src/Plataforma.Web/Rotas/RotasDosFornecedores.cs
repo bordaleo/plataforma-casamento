@@ -41,12 +41,6 @@ public static class RotasDosFornecedores
             (i.PorPessoa, i.Fixo, i.Unidades) = (preco, x.PorFora, null);
     }
 
-    /// <summary>Quando a escolha se desfaz, o item deixa de dizer quem vai fazer. O valor continua.</summary>
-    private static void Soltar(Fornecedor x)
-    {
-        if (x.Situacao == SituacaoDoFornecedor.Escolhido && x.Item is { } i && i.Fornecedor == x.Nome) (i.Fornecedor, i.Contato) = (null, null);
-    }
-
     private static void Preencher(Formulario f, IFormCollection campos, Fornecedor x)
     {
         (x.Nome, x.Contato, x.Nota) = (f.Texto("nome", 120), f.TextoOpcional("contato", 120), f.TextoOpcional("nota", 2000));
@@ -70,10 +64,10 @@ public static class RotasDosFornecedores
         static IResult Erro(Guid eventoId, string erro) => Voltar($"/e/{eventoId}", "erro", erro);
 
         // "item" é o item da festa; sem ele, "novoItem" põe um na lista, ainda sem valor.
-        g.MapPost("", async (Guid eventoId, IFormCollection campos, AppDb db) =>
+        g.MapPost("", async (Guid eventoId, IFormCollection campos, AcessoAoEvento acesso, AppDb db) =>
         {
             await using var t = await db.Database.BeginTransactionAsync();
-            await TravarEvento(db, eventoId);
+            if (!await acesso.EsperarAVez()) return Results.NotFound();
             var (f, id) = (new Formulario(campos), IdDoEnvio(campos));
             // O mesmo envio repetido corrige o que já entrou, em vez de criar outro.
             var ja = await db.Fornecedores.FirstOrDefaultAsync(x => x.Id == id);
@@ -105,10 +99,9 @@ public static class RotasDosFornecedores
         g.MapPost("/{id:guid}", async (Guid eventoId, Guid id, IFormCollection campos, AppDb db) =>
         {
             if (await db.Fornecedores.Include(x => x.Item).FirstOrDefaultAsync(x => x.Id == id) is not { } x) return Results.NotFound();
-            var (f, antes, doItem) = (new Formulario(campos), (x.Preco, x.PorPessoa, x.PorFora), x.Situacao == SituacaoDoFornecedor.Escolhido && x.Item!.Fornecedor == x.Nome);
+            var (f, antes) = (new Formulario(campos), (x.Preco, x.PorPessoa, x.PorFora));
             Preencher(f, campos, x);
             if (!f.Ok) return Erro(eventoId, f.Erro!);
-            if (doItem) (x.Item!.Fornecedor, x.Item.Contato) = (x.Nome, x.Contato);
             // Só uma proposta nova mexe na festa: corrigir o telefone não desfaz um valor que o casal mudou à mão.
             if (x.Situacao == SituacaoDoFornecedor.Escolhido && antes != (x.Preco, x.PorPessoa, x.PorFora)) await Aplicar(db, x, x.Item!);
             await db.SaveChangesAsync();
@@ -129,21 +122,20 @@ public static class RotasDosFornecedores
 
         g.MapPost("/{id:guid}/situacao", async (Guid eventoId, Guid id, IFormCollection campos, AppDb db) =>
         {
-            if (await db.Fornecedores.Include(x => x.Item).FirstOrDefaultAsync(x => x.Id == id) is not { } x) return Results.NotFound();
+            if (await db.Fornecedores.FirstOrDefaultAsync(x => x.Id == id) is not { } x) return Results.NotFound();
             var f = new Formulario(campos);
             var para = f.Opcao<SituacaoDoFornecedor>("para");
             if (!f.Ok || para == SituacaoDoFornecedor.Escolhido) return Erro(eventoId, "texto");   // escolher mexe na festa: tem rota própria
-            Soltar(x);
             x.Situacao = para;
             await db.SaveChangesAsync();
             return Salvo(eventoId);
         });
 
         // Só vêm as perguntas que mudaram: o que a outra pessoa respondeu ao mesmo tempo continua.
-        g.MapPost("/{id:guid}/respostas", async (Guid eventoId, Guid id, IFormCollection campos, AppDb db) =>
+        g.MapPost("/{id:guid}/respostas", async (Guid eventoId, Guid id, IFormCollection campos, AcessoAoEvento acesso, AppDb db) =>
         {
             await using var t = await db.Database.BeginTransactionAsync();
-            await TravarEvento(db, eventoId);
+            if (!await acesso.EsperarAVez()) return Results.NotFound();
             if (await db.Fornecedores.FirstOrDefaultAsync(x => x.Id == id) is not { } x) return Results.NotFound();
             List<RespostaEnviada>? novas = null;
             var texto = campos["respostas"].ToString().Replace("\\u0000", "").Replace("\0", "");
@@ -168,17 +160,17 @@ public static class RotasDosFornecedores
             return Salvo(eventoId);
         });
 
-        // A proposta escolhida vira o valor do item na festa. Contrato assinado não muda.
-        g.MapPost("/{id:guid}/escolher", async (Guid eventoId, Guid id, IFormCollection _, AppDb db) =>
+        // A proposta escolhida vira o valor do item na festa. Contrato assinado não muda. O nome e o contato escritos no item também não:
+        // são do casal, e voltam a aparecer se a escolha se desfizer. Enquanto isso a tela mostra o escolhido por cima (quemFaz).
+        g.MapPost("/{id:guid}/escolher", async (Guid eventoId, Guid id, IFormCollection _, AcessoAoEvento acesso, AppDb db) =>
         {
             await using var t = await db.Database.BeginTransactionAsync();
-            await TravarEvento(db, eventoId);
+            if (!await acesso.EsperarAVez()) return Results.NotFound();
             if (await db.Fornecedores.Include(x => x.Item).FirstOrDefaultAsync(x => x.Id == id) is not { } x) return Results.NotFound();
-            foreach (var outro in await db.Fornecedores.Where(y => y.ItemId == x.ItemId && y.Id != id && y.Situacao == SituacaoDoFornecedor.Escolhido).ToListAsync()) outro.Situacao = SituacaoDoFornecedor.Conversando;
+            foreach (var outro in await db.Fornecedores.Where(y => y.ItemId == x.ItemId && y.Id != id && y.Situacao == SituacaoDoFornecedor.Escolhido).ToListAsync())
+                outro.Situacao = SituacaoDoFornecedor.Conversando;
             x.Situacao = SituacaoDoFornecedor.Escolhido;
-            var i = x.Item!;
-            (i.Fornecedor, i.Contato) = (x.Nome, x.Contato);
-            await Aplicar(db, x, i);
+            await Aplicar(db, x, x.Item!);
             await db.SaveChangesAsync();
             await t.CommitAsync();
             return Salvo(eventoId);
@@ -186,8 +178,7 @@ public static class RotasDosFornecedores
 
         g.MapPost("/{id:guid}/excluir", async (Guid eventoId, Guid id, IFormCollection _, AppDb db) =>
         {
-            if (await db.Fornecedores.Include(x => x.Item).FirstOrDefaultAsync(x => x.Id == id) is not { } x) return Results.NotFound();
-            Soltar(x);
+            if (await db.Fornecedores.FirstOrDefaultAsync(x => x.Id == id) is not { } x) return Results.NotFound();
             db.Remove(x);
             try { await db.SaveChangesAsync(); }
             catch (DbUpdateConcurrencyException) { return Results.Conflict(); }

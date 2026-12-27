@@ -47,7 +47,7 @@ public class DinheiroGuardado(Site site)
         var (n, e) = await site.Casal();
         Para(await Mandar(n, e + "/aportes", new() { ["quem"] = "Lia", ["valor"] = "1.000", ["data"] = "2026-01-01" }));
         var item = Para(await Mandar(n, e + "/orcamento", new() { ["categoria"] = "Festa", ["descricao"] = "DJ", ["previsto"] = "300" })).Split('?')[0];
-        Para(await Mandar(n, item + "/contrato", new() { ["valor"] = "300", ["entrada"] = "0", ["parcelas"] = "1", ["primeira"] = "2027-01-31" }));
+        Para(await Mandar(n, item + "/contrato", Plano(300, 0, 1, "2027-01-31")));
         var parcela = (await Json(n, "/api" + e)).GetProperty("itens")[0].GetProperty("parcelas")[0].GetProperty("id").GetString();
         Para(await Mandar(n, $"{e}/parcelas/{parcela}", new() { ["pago"] = "sim", ["voltar"] = "/painel" }));
         Para(await Mandar(n, e + "/saldo", Saldo("705", "Rendimento")));

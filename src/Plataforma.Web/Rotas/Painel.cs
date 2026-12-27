@@ -91,9 +91,8 @@ public static class Painel
 
         app.MapGet("/api/eu", async (HttpContext http, IAntiforgery anti, AppDb db) =>
         {
-            http.Response.Headers.CacheControl = "no-store";
             var id = http.User.Id();
-            var token = anti.GetAndStoreTokens(http).RequestToken;
+            var token = anti.GetAndStoreTokens(http).RequestToken;   // já manda "no-store"; pôr de novo enche o registro de avisos
             if (id is null) return Results.Json(new { token });
             var nome = await db.Users.Where(u => u.Id == id).Select(u => u.Nome).FirstOrDefaultAsync();
             var eventos = await db.Eventos.Where(e => e.Membros.Any(m => m.UsuarioId == id)).OrderBy(e => e.Data ?? DateOnly.MaxValue)
@@ -112,6 +111,7 @@ public static class Painel
         {
             http.Response.Headers.CacheControl = "no-store";
             var e = acesso.Evento!;
+            var eu = e.Membros.First(m => m.UsuarioId == http.User.Id());
             var (vale, espera) = await pix.Ler();
             var jaTevePix = await db.ContasPix.AnyAsync();
             object? Pix(ChaveAberta? c) => c is null ? null : new { c.Conta.Id, c.Nome, Tipo = c.Conta.Tipo.ToString(), Chave = Plataforma.Nucleo.Pix.Mascara(c.Chave), c.Conta.ValeEm, Quem = e.Membros.FirstOrDefault(m => m.UsuarioId == c.Conta.PostaPor)?.Usuario!.Nome, Minha = c.Conta.PostaPor == http.User.Id() };
@@ -128,7 +128,8 @@ public static class Painel
             {
                 relogio.Hoje,
                 Taxas = taxas.Atuais,
-                Evento = new { e.Id, e.Nome, e.Data, Meta = Centavos(e.Meta), PorMes = Centavos(e.PorMes), e.OndeGuarda, Rende = e.Rende.ToString(), e.PorcentoDoCdi, e.ConferidoEm, e.Foto, e.Endereco, e.Publicado, Hora = e.Hora?.ToString("HH:mm"), e.Local, e.EnderecoDoLocal, e.Traje, e.Recado, e.ComoPresentear, Pix = Pix(vale), PixNovo = Pix(espera), JaTevePix = jaTevePix, e.ConfirmarAte, e.EscolherLugar, e.MostrarNomes, Convite = e.CodigoConvite, Pessoas = e.Membros.OrderBy(m => m.Usuario!.Nome).ThenBy(m => m.UsuarioId).Select(m => m.Usuario!.Nome) },
+                Evento = new { e.Id, e.Nome, e.Data, Meta = Centavos(e.Meta), PorMes = Centavos(e.PorMes), e.OndeGuarda, Rende = e.Rende.ToString(), e.PorcentoDoCdi, e.ConferidoEm, e.Foto, e.Endereco, e.Publicado, Hora = e.Hora?.ToString("HH:mm"), e.Local, e.EnderecoDoLocal, e.Traje, e.Recado, e.ComoPresentear, Pix = Pix(vale), PixNovo = Pix(espera), JaTevePix = jaTevePix, e.ConfirmarAte, e.EscolherLugar, e.MostrarNomes, Convite = e.CodigoConvite, Pessoas = e.Membros.OrderBy(m => m.Usuario!.Nome).ThenBy(m => m.UsuarioId).Select(m => m.Usuario!.Nome),
+                    Membros = e.Membros.OrderBy(m => m.EntrouEm).ThenBy(m => m.UsuarioId).Select(m => new { Id = m.UsuarioId, m.Usuario!.Nome, Criou = m == e.QuemCriou(), PodeTirar = e.PodeTirar(eu, m), Eu = m == eu }) },
                 Aportes = aportes.Select(a => new { a.Id, Tipo = a.Tipo.ToString(), a.Quem, Valor = Centavos(a.Valor), a.Data, a.Nota, Presente = dePresente.Contains(a.Id) }),
                 Itens = itens.Select(i => new
                 {

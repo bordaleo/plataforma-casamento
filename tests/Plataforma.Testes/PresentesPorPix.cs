@@ -37,11 +37,11 @@ public partial class ConvidadosEPresentes
         var visto = d.GetProperty("presentes")[0].GetProperty("promessas")[0];
         Assert.NotEqual(JsonValueKind.Null, visto.GetProperty("avisadaEm").ValueKind);
         Assert.Equal(S(x, "codigo"), S(visto, "codigo"));
-        Assert.Contains("erro=recebido", Para(await Mandar(tio, caminho + "/desistir", [])));
+        Assert.Contains("erro=jaavisou", Para(await Mandar(tio, caminho + "/desistir", [])));
         Para(await Mandar(dona, $"{e}/promessas/{S(x, "id")}", new() { ["recebido"] = "procurar" }));
         Assert.False((await Json(tio, "/api" + pagina)).GetProperty("convite").GetProperty("promessas")[0].GetProperty("avisada").GetBoolean());
         Assert.True((await Json(tio, "/api" + pagina)).GetProperty("convite").GetProperty("promessas")[0].GetProperty("naoAchada").GetBoolean());
-        Assert.Contains("erro=recebido", Para(await Mandar(tio, caminho + "/desistir", [])));   // o Pix pode ter sido pago: a pista não some
+        Assert.Contains("erro=jaavisou", Para(await Mandar(tio, caminho + "/desistir", [])));   // o Pix pode ter sido pago: a pista não some
         Para(await Mandar(dona, $"{e}/promessas/{S(x, "id")}", new() { ["recebido"] = "sim" }));
         Para(await Mandar(tio, caminho + "/paguei", new() { ["paguei"] = "nao" }));
         x = (await Json(tio, "/api" + pagina)).GetProperty("convite").GetProperty("promessas")[0];

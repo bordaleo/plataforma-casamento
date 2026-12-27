@@ -12,6 +12,16 @@ public interface IFotos
     Task<string> Guardar(Guid eventoId, byte[] foto, Guid? presenteId = null, CancellationToken ct = default);
 }
 
+public static class GuardarFoto
+{
+    /// <summary>Nulo se o serviço de fotos falhou, demorou ou não está configurado. O motivo vai para o registro.</summary>
+    public static async Task<string?> Tentar(this IFotos fotos, Guid eventoId, byte[] foto, Guid? presenteId, ILogger registro, CancellationToken ct)
+    {
+        try { return await fotos.Guardar(eventoId, foto, presenteId, ct); }
+        catch (Exception x) when (!ct.IsCancellationRequested) { registro.LogError(x, "Foto não guardada: {Motivo}", x.Message); return null; }
+    }
+}
+
 public static class Imagem
 {
     public const int Maximo = 5 * 1024 * 1024;
@@ -51,6 +61,8 @@ public class FotosCloudinary(HttpClient http, IConfiguration config, TimeProvide
 
     public async Task<string> Guardar(Guid eventoId, byte[] foto, Guid? presenteId = null, CancellationToken ct = default)
     {
+        foreach (var nome in new[] { "Cloudinary:Nuvem", "Cloudinary:Chave", "Cloudinary:Segredo" })
+            if (string.IsNullOrWhiteSpace(config[nome])) throw new InvalidOperationException("Falta " + Configuracao.NoServidor(nome));
         var campos = new SortedDictionary<string, string>(StringComparer.Ordinal)
         {
             ["type"] = "authenticated",   // só abre com endereço assinado

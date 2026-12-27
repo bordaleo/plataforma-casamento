@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Text.RegularExpressions;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
+using Plataforma.Nucleo;
 using Plataforma.Web.Dados;
 using Plataforma.Web.Dominio;
 using Plataforma.Web.Servicos;
@@ -60,10 +61,10 @@ public static partial class RotasDaFesta
         });
 
         // p_{id} muda o nome (vazio tira a pessoa), r_{id} anota a resposta dada por telefone, "novas" acrescenta uma por linha.
-        g.MapPost("/convites/{id:guid}", async (Guid eventoId, Guid id, IFormCollection campos, AppDb db) =>
+        g.MapPost("/convites/{id:guid}", async (Guid eventoId, Guid id, IFormCollection campos, AcessoAoEvento acesso, AppDb db) =>
         {
             await using var t = await db.Database.BeginTransactionAsync();
-            await TravarEvento(db, eventoId);
+            if (!await acesso.EsperarAVez()) return Results.NotFound();
             var c = await db.Convites.Include(x => x.Convidados).FirstOrDefaultAsync(x => x.Id == id);
             if (c is null) return Results.NotFound();
             var f = new Formulario(campos);
@@ -109,10 +110,10 @@ public static partial class RotasDaFesta
             return Salvo(eventoId);
         });
 
-        g.MapPost("/convites/{id:guid}/excluir", async (Guid eventoId, Guid id, IFormCollection _, AppDb db) =>
+        g.MapPost("/convites/{id:guid}/excluir", async (Guid eventoId, Guid id, IFormCollection _, AcessoAoEvento acesso, AppDb db) =>
         {
             await using var t = await db.Database.BeginTransactionAsync();
-            await TravarEvento(db, eventoId);
+            if (!await acesso.EsperarAVez()) return Results.NotFound();
             var c = await db.Convites.FirstOrDefaultAsync(x => x.Id == id);
             if (c is null) return Results.NotFound();
             if (await db.Promessas.AnyAsync(p => p.ConviteId == id)) return Erro(eventoId, "promessa");
@@ -125,23 +126,46 @@ public static partial class RotasDaFesta
 
         g.MapPost("/site", async (Guid eventoId, IFormCollection campos, AcessoAoEvento acesso, AppDb db) =>
         {
+            await using var t = await db.Database.BeginTransactionAsync();
+            if (!await acesso.EsperarAVez()) return Results.NotFound();
             var (f, e) = (new Formulario(campos), acesso.Evento!);
-            var endereco = Formulario.Limpo(campos, "endereco").ToLowerInvariant();
-            var hora = Formulario.Limpo(campos, "hora");
-            TimeOnly? quando = TimeOnly.TryParseExact(hora, "HH:mm", CultureInfo.InvariantCulture, DateTimeStyles.None, out var h) ? h : null;
-            if (!EnderecoAceito().IsMatch(endereco)) return Erro(eventoId, "endereco");
-            if (hora.Length > 0 && quando is null) return Erro(eventoId, "hora");
             var antigo = e.Publicado ? e.Endereco : null;
-            (e.Endereco, e.Hora, e.Local, e.EnderecoDoLocal) = (endereco, quando, f.TextoOpcional("local", 120), f.TextoOpcional("enderecoDoLocal", 200));
-            (e.ComoPresentear, e.Traje, e.Recado, e.ConfirmarAte, e.Publicado) = (f.TextoOpcional("comoPresentear", 300), f.TextoOpcional("traje", 80), f.TextoOpcional("recado", 1000), f.DataOpcional("confirmarAte"), campos["publicado"] == "sim");
+            // Só muda o campo que veio: uma tela aberta há tempo não desfaz o que a outra pessoa salvou.
+            bool Veio(string nome) => campos.ContainsKey(nome);
+            // O endereço que a tela sugeriu, e ninguém digitou, não troca o que já está gravado: a outra pessoa pode ter escolhido um nesse meio-tempo.
+            var comEndereco = Veio("endereco") && !(campos["sugerido"] == "sim" && e.Endereco is { Length: > 0 });
+            if (comEndereco) e.Endereco = Formulario.Limpo(campos, "endereco").ToLowerInvariant();
+            if (Veio("hora"))
+            {
+                var hora = Formulario.Limpo(campos, "hora");
+                e.Hora = TimeOnly.TryParseExact(hora, "HH:mm", CultureInfo.InvariantCulture, DateTimeStyles.None, out var h) ? h : null;
+                if (hora != "" && e.Hora is null) f.Falhou("hora");
+            }
+            if (Veio("local")) e.Local = f.TextoOpcional("local", 120);
+            if (Veio("enderecoDoLocal")) e.EnderecoDoLocal = f.TextoOpcional("enderecoDoLocal", 200);
+            if (Veio("traje")) e.Traje = f.TextoOpcional("traje", 80);
+            if (Veio("recado"))
+            {
+                var antes = e.Recado;
+                SemChave(f, antes, e.Recado = f.TextoOpcional("recado", 1000));
+            }
+            if (Veio("confirmarAte")) e.ConfirmarAte = f.DataOpcional("confirmarAte");
+            if (Veio("publicado")) e.Publicado = campos["publicado"] == "sim";
+            if (Veio("comoPresentear"))
+            {
+                var antes = e.ComoPresentear;
+                SemChave(f, antes, e.ComoPresentear = f.TextoOpcional("comoPresentear", 300));
+            }
+            if ((comEndereco || e.Publicado) && !EnderecoAceito().IsMatch(e.Endereco ?? "")) return Erro(eventoId, "endereco");
             if (!f.Ok) return Erro(eventoId, f.Erro!);
             if (e.Publicado && e.Data is null) return Erro(eventoId, "semdata");
             if (e.ConfirmarAte > e.Data) return Erro(eventoId, "prazodepois");
-            if (await db.Eventos.AnyAsync(x => x.Id != e.Id && x.EnderecosAntigos.Contains(endereco))) return Erro(eventoId, "enderecousado");
+            if (await db.Eventos.AnyAsync(x => x.Id != e.Id && x.EnderecosAntigos.Contains(e.Endereco!))) return Erro(eventoId, "enderecousado");
             // Endereço que já esteve no ar fica do casal para sempre, mesmo que o site saia do ar antes da troca.
             if (antigo is not null) e.EnderecosAntigos = [.. e.EnderecosAntigos.Append(antigo).Distinct()];
             try { await db.SaveChangesAsync(); }
             catch (DbUpdateException x) when (x.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation }) { return Erro(eventoId, "enderecousado"); }
+            await t.CommitAsync();
             return Salvo(eventoId);
         });
 
@@ -183,10 +207,17 @@ public static partial class RotasDaFesta
 
         g.MapPost("/promessas/{id:guid}/excluir", async (Guid eventoId, Guid id, IFormCollection _, AppDb db) =>
         {
-            var p = await db.Promessas.FirstOrDefaultAsync(x => x.Id == id);
-            if (p is null) return Results.NotFound();
-            return await Apagar(db, id) ? Salvo(eventoId) : Erro(eventoId, "recebido");
+            // Quem avisou que pagou não some da lista: o casal olha no banco antes. Se não achou, já pode apagar.
+            if (!await db.Promessas.AnyAsync(x => x.Id == id)) return Results.NotFound();
+            if (await db.Promessas.Where(p => p.Id == id && p.RecebidaEm == null && p.AvisadaEm == null).ExecuteDeleteAsync() == 1) return Salvo(eventoId);
+            return Erro(eventoId, await db.Promessas.AnyAsync(p => p.Id == id && p.RecebidaEm != null) ? "recebido" : "avisou");
         });
+    }
+
+    /// <summary>Chave Pix em um texto que o convidado lê não teria senha, espera nem aviso. O texto que o casal já tinha continua.</summary>
+    internal static void SemChave(Formulario f, string? antes, string? novo)
+    {
+        if (novo is not null && novo != antes && Pix.EstaNoTexto(novo)) f.Falhou("pixnotexto");
     }
 
     /// <summary>Uma pessoa por vez mexe nas partes de um presente: duas promessas ao mesmo tempo não passam do total.</summary>
@@ -199,8 +230,4 @@ public static partial class RotasDaFesta
     /// </summary>
     internal static Task TravarEvento(AppDb db, Guid eventoId) =>
         db.Database.ExecuteSqlAsync($"select 1 from \"Eventos\" where \"Id\" = {eventoId} for no key update");
-
-    /// <summary>Apaga só se ainda não foi recebida, em um passo único no banco.</summary>
-    internal static async Task<bool> Apagar(AppDb db, Guid promessaId) =>
-        await db.Promessas.Where(p => p.Id == promessaId && p.RecebidaEm == null).ExecuteDeleteAsync() == 1;
 }

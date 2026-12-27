@@ -1,3 +1,6 @@
+using System.ComponentModel;
+using System.Diagnostics;
+using System.Text;
 using System.Text.Json;
 using static Plataforma.Testes.PainelNovo;
 
@@ -71,6 +74,74 @@ public class ComoPaga(Site site)
         Para(await Mandar(n, rota, new() { ["pago"] = "sim", ["pagoEm"] = "2026-01-05", ["voltar"] = "/painel" }));
         p = (await Lido(n, e)).GetProperty("parcelas")[0];
         Assert.Equal(("2026-01-05", true), (p.GetProperty("pagoEm").GetString(), p.GetProperty("porFora").GetBoolean()));
+    }
+
+    [Fact]
+    public async Task O_que_agora_saiu_do_banco_deixa_de_contar_como_pago_por_fora()
+    {
+        var (n, e, item) = await ComItem();
+        Para(await Mandar(n, item + "/contrato", new() { ["lista"] = """[{"centavos":30000,"vence":"2089-01-10","pago":true,"porFora":true,"pagoEm":"2026-01-05"}]""" }));
+        var rota = $"{e}/parcelas/{(await Lido(n, e)).GetProperty("parcelas")[0].GetProperty("id").GetString()}";
+        async Task<(bool Paga, bool PorFora)> Ficou() { var p = (await Lido(n, e)).GetProperty("parcelas")[0]; return (p.GetProperty("pagoEm").ValueKind != JsonValueKind.Null, p.GetProperty("porFora").GetBoolean()); }
+        Para(await Mandar(n, rota, new() { ["pago"] = "nao", ["voltar"] = "/painel" }));
+        Assert.Equal((false, true), await Ficou());   // em aberto, ainda guarda a origem antiga
+        Para(await Mandar(n, rota, new() { ["pago"] = "sim", ["porFora"] = "nao", ["voltar"] = "/painel" }));
+        Assert.Equal((true, false), await Ficou());
+    }
+
+    [Fact]
+    public async Task So_com_o_total_e_as_vezes_o_plano_nao_muda()
+    {
+        var (n, e, item) = await ComItem();
+        Dictionary<string, string> Velho() => new() { ["valor"] = "500", ["entrada"] = "0", ["parcelas"] = "2", ["primeira"] = "2089-01-31" };
+        Assert.Contains("erro=parcelas", Para(await Mandar(n, item + "/contrato", Velho())));
+        Assert.Equal(JsonValueKind.Null, (await Lido(n, e)).GetProperty("contratado").ValueKind);
+        Assert.Contains("aviso=salvo", Para(await Mandar(n, item + "/contrato", Plano(300, 0, 1, "2089-01-10"))));
+        Assert.Contains("erro=parcelas", Para(await Mandar(n, item + "/contrato", Velho())));
+        var i = await Lido(n, e);
+        Assert.Equal((30_000, 1), (i.GetProperty("contratado").GetInt64(), i.GetProperty("parcelas").GetArrayLength()));
+    }
+
+    /// <summary>O retrato que a tela monta com este item: o `retratoDe` do pagamento.js de verdade, rodado no node.</summary>
+    private static async Task<string> RetratoDaTela(JsonElement item)
+    {
+        string? js = null;
+        for (var pasta = new DirectoryInfo(AppContext.BaseDirectory); pasta is not null && js is null; pasta = pasta.Parent)
+            if (Path.Combine(pasta.FullName, "web", "src", "lib", "pagamento.js") is var achado && File.Exists(achado)) js = achado;
+        Assert.True(js is not null, $"Não achei web/src/lib/pagamento.js subindo a partir de {AppContext.BaseDirectory}. Este teste compara o servidor com a tela e precisa dele.");
+        var pedido = new ProcessStartInfo("node") { RedirectStandardOutput = true, RedirectStandardError = true, StandardOutputEncoding = Encoding.UTF8, StandardErrorEncoding = Encoding.UTF8 };
+        foreach (var a in new[] { "--input-type=module", "-e", $"import {{ retratoDe }} from {JsonSerializer.Serialize(new Uri(js).AbsoluteUri)}; process.stdout.write(retratoDe({item.GetRawText()}))" }) pedido.ArgumentList.Add(a);
+        Process p;
+        try { p = Process.Start(pedido)!; }
+        catch (Win32Exception x) { throw new InvalidOperationException("Este teste precisa do node instalado e no caminho (PATH).", x); }
+        using (p)
+        {
+            var (saida, erro) = (p.StandardOutput.ReadToEndAsync(), p.StandardError.ReadToEndAsync());
+            await p.WaitForExitAsync();
+            Assert.True(p.ExitCode == 0, $"O node não montou o retrato: {await erro}");
+            return await saida;
+        }
+    }
+
+    [Fact]
+    public async Task O_retrato_da_tela_e_o_do_servidor_sao_iguais()
+    {
+        var (n, e) = await site.Casal();
+        var item = Para(await Mandar(n, e + "/orcamento", new() { ["categoria"] = "Festa", ["descricao"] = "Jantar", ["previsto"] = "", ["porPessoa"] = "160,50" })).Split('?')[0];
+        static string Tres(long primeira) => Parcelas(
+            new { centavos = primeira, vence = "2026-03-01", pago = true, porFora = true, pagoEm = "2026-02-03" },
+            new { centavos = 70_001, vence = "2089-01-31", pago = false },
+            new { centavos = 5, vence = "2026-01-01", pago = true, pagoEm = "2026-01-02" });
+        async Task Salva(long primeira, string pessoas, string forma, string avista)
+        {
+            var retrato = await RetratoDaTela(await Lido(n, e));
+            Assert.True(Para(await Mandar(n, item + "/contrato", new() { ["lista"] = Tres(primeira), ["antes"] = retrato, ["pessoas"] = pessoas, ["forma"] = forma, ["avista"] = avista })).Contains("aviso=salvo"), $"O servidor recusou o retrato da tela: {retrato}");
+            Assert.Equal(primeira + 70_006, (await Lido(n, e)).GetProperty("contratado").GetInt64());
+        }
+        await Salva(12_345, "80", "Cartao", "600,10");   // sem contrato ainda: o retrato é vazio
+        await Salva(12_346, "81", "Pix", "600,10");
+        await Salva(12_347, "81", "", "");
+        await Salva(12_348, "81", "Pix", "");   // o retrato sem forma e sem preço à vista também bate
     }
 
     private static string Parcelas(params object[] p) => JsonSerializer.Serialize(p);

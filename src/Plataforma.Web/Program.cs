@@ -22,6 +22,7 @@ builder.Services.AddAuthorization();
 builder.Services.AddIdentityCore<Usuario>(o =>
     {
         o.User.RequireUniqueEmail = true;
+        o.User.AllowedUserNameCharacters += "!#$%&'*/=?^`{|}~";   // o nome de usuário é o e-mail, e estes sinais valem antes do @
         o.Password.RequiredLength = 10;
         o.Password.RequireDigit = o.Password.RequireLowercase = o.Password.RequireUppercase = o.Password.RequireNonAlphanumeric = false;
         o.Lockout.MaxFailedAccessAttempts = 5;
@@ -56,10 +57,14 @@ builder.Services.AddScoped<PixDoCasal>();
 builder.Services.AddHttpClient<LojaPorLink>().ConfigurePrimaryHttpMessageHandler(LojaPorLink.Conexao).RemoveAllLoggers();   // o endereço colado não vai para o registro
 builder.Services.AddHttpClient<EmpresaPorCnpj>(h => { h.BaseAddress = new("https://brasilapi.com.br/"); h.Timeout = TimeSpan.FromSeconds(8); h.MaxResponseContentBufferSize = 512 * 1024; h.DefaultRequestHeaders.UserAgent.ParseAdd("ConsultaDeCnpj/1.0"); })
     .ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler { AllowAutoRedirect = false, UseCookies = false }).RemoveAllLoggers();
-if (config["Email:Provedor"] == "brevo") builder.Services.AddHttpClient<IEnviaEmail, EmailBrevo>();
+builder.Services.AddSingleton<LimiteDeSenha>();
+builder.Services.AddSingleton<LimiteDaConfirmacao>();
+builder.Services.AddSingleton<Correio>();
+builder.Services.AddHostedService(s => s.GetRequiredService<Correio>());
+if (Configuracao.UsaBrevo(config)) builder.Services.AddHttpClient<IEnviaEmail, EmailBrevo>(h => h.Timeout = TimeSpan.FromSeconds(10));
 else builder.Services.AddSingleton<IEnviaEmail, EmailEmArquivo>();
-var cloudinary = config["Fotos:Provedor"] == "cloudinary";
-if (cloudinary) builder.Services.AddHttpClient<IFotos, FotosCloudinary>();
+var cloudinary = Configuracao.UsaCloudinary(config);
+if (cloudinary) builder.Services.AddHttpClient<IFotos, FotosCloudinary>(h => h.Timeout = TimeSpan.FromSeconds(30));
 else builder.Services.AddSingleton<IFotos, FotosEmPasta>();
 
 var tentativas = config.GetValue("Limites:ContaPorMinuto", 20);
@@ -92,6 +97,9 @@ if (args.Contains("--migrar") || app.Environment.IsDevelopment())
     if (args.Contains("--exemplo")) await Exemplo.Criar(escopo.ServiceProvider);
     if (args.Contains("--migrar")) return;
 }
+
+if (!app.Environment.IsDevelopment() && Configuracao.Pendencias(config) is { Count: > 0 } pendencias)
+    app.Logger.LogWarning("O site abriu, mas falta configurar:\n{Pendencias}", string.Join('\n', pendencias));
 
 // O Render fica na frente do site e informa o endereço real do visitante por cabeçalho.
 if (config.GetValue<bool>("AtrasDeProxy"))

@@ -95,12 +95,12 @@ public static class RotasDoSalao
         static IResult Salvo(Guid eventoId) => Voltar($"/e/{eventoId}", "aviso", "salvo");
         static IResult Erro(Guid eventoId, string erro) => Voltar($"/e/{eventoId}", "erro", erro);
 
-        g.MapPost("/salao", async (Guid eventoId, IFormCollection campos, AppDb db) =>
+        g.MapPost("/salao", async (Guid eventoId, IFormCollection campos, AcessoAoEvento acesso, AppDb db) =>
         {
             if (LerPecas(campos["pecas"].ToString()) is not { Count: > 0 } novas) return Erro(eventoId, "texto");
             if (novas.Count > MaximoDePecas) return Erro(eventoId, "muitos");
             await using var t = await db.Database.BeginTransactionAsync();
-            await TravarEvento(db, eventoId);
+            if (!await acesso.EsperarAVez()) return Results.NotFound();
             var id = IdDoEnvio(campos);   // vai na primeira peça: o mesmo envio repetido é reconhecido por ela
             if (await db.Pecas.AnyAsync(p => p.Id == id)) return Salvo(eventoId);
             // Dois toques em "Montar o salão", ou um em cada celular, montam um salão só.
@@ -121,10 +121,10 @@ public static class RotasDoSalao
             return Salvo(eventoId);
         });
 
-        g.MapPost("/salao/{id:guid}", async (Guid eventoId, Guid id, IFormCollection campos, AppDb db) =>
+        g.MapPost("/salao/{id:guid}", async (Guid eventoId, Guid id, IFormCollection campos, AcessoAoEvento acesso, AppDb db) =>
         {
             await using var t = await db.Database.BeginTransactionAsync();
-            await TravarEvento(db, eventoId);
+            if (!await acesso.EsperarAVez()) return Results.NotFound();
             var p = await db.Pecas.FirstOrDefaultAsync(x => x.Id == id);
             if (p is null) return Results.NotFound();
             if (campos.ContainsKey("nome")) p.Nome = Formulario.Limpo(campos, "nome");
@@ -140,10 +140,10 @@ public static class RotasDoSalao
             return Salvo(eventoId);
         });
 
-        g.MapPost("/salao/{id:guid}/excluir", async (Guid eventoId, Guid id, IFormCollection _, AppDb db) =>
+        g.MapPost("/salao/{id:guid}/excluir", async (Guid eventoId, Guid id, IFormCollection _, AcessoAoEvento acesso, AppDb db) =>
         {
             await using var t = await db.Database.BeginTransactionAsync();
-            await TravarEvento(db, eventoId);
+            if (!await acesso.EsperarAVez()) return Results.NotFound();
             var p = await db.Pecas.FirstOrDefaultAsync(x => x.Id == id);
             if (p is null) return Results.NotFound();
             await LevantarDaMesa(db, id, 0);
@@ -163,11 +163,11 @@ public static class RotasDoSalao
             return Salvo(eventoId);
         });
 
-        g.MapPost("/lugares", async (Guid eventoId, IFormCollection campos, AppDb db) =>
+        g.MapPost("/lugares", async (Guid eventoId, IFormCollection campos, AcessoAoEvento acesso, AppDb db) =>
         {
             if (LerLugares(campos) is not { } pedidos) return Erro(eventoId, "texto");
             await using var t = await db.Database.BeginTransactionAsync();
-            await TravarEvento(db, eventoId);
+            if (!await acesso.EsperarAVez()) return Results.NotFound();
             var pessoas = await db.Convidados.Where(p => pedidos.Keys.Contains(p.Id)).ToListAsync();
             if (pessoas.Count < pedidos.Count) return Results.NotFound();
             if (Desatualizado(campos, pessoas, pedidos) || !await Sentar(db, pessoas, pedidos)) return Erro(eventoId, "lugar");

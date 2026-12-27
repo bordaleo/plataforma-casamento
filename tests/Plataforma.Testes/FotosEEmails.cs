@@ -79,4 +79,15 @@ public class FotosEEmails(Site site)
         Assert.Equal("chave-falsa", falso.Chave);
         Assert.Contains("para@exemplo.test", falso.Corpo);
     }
+
+    [Fact]
+    public async Task Sem_a_chave_nada_e_enviado_e_o_erro_diz_o_nome_dela()
+    {
+        var falso = new Falso("{}");
+        var x = await Assert.ThrowsAsync<InvalidOperationException>(() => new EmailBrevo(new(falso), Config(("Brevo:ApiKey", ""), ("Email:Remetente", "oi@exemplo.test"))).Enviar(new("para@exemplo.test", "Assunto", "Texto")));
+        Assert.Equal("Falta Brevo__ApiKey", x.Message);
+        x = await Assert.ThrowsAsync<InvalidOperationException>(() => new FotosCloudinary(new(falso), Config(("Cloudinary:Nuvem", "nuvem")), TimeProvider.System).Guardar(Guid.NewGuid(), Png));
+        Assert.Equal("Falta Cloudinary__Chave", x.Message);
+        Assert.Equal("", falso.Endereco);
+    }
 }

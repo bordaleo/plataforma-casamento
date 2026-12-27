@@ -23,6 +23,13 @@ public class PainelNovo(Site site)
         return r.Headers.GetValues("X-Para").Single();
     }
 
+    /// <summary>Os campos que a janela de pagamento manda: a entrada e as parcelas mensais, uma a uma, e o que ela estava vendo (`antes`, vazio sem contrato).</summary>
+    internal static Dictionary<string, string> Plano(decimal valor, decimal entrada, int vezes, string primeira, string antes = "") => new()
+    {
+        ["lista"] = JsonSerializer.Serialize(Plataforma.Nucleo.Contrato.Pagamentos(valor, entrada, vezes, DateOnly.Parse(primeira)).Select(p => new { centavos = (long)(p.Valor * 100), vence = p.Vencimento.ToString("yyyy-MM-dd"), pago = false })),
+        ["antes"] = antes,
+    };
+
     [Fact]
     public async Task Da_conta_nova_ao_painel_so_pela_api()
     {
@@ -32,7 +39,7 @@ public class PainelNovo(Site site)
         var e = Para(await Mandar(n, "/eventos", new() { ["nome"] = "Lia e Rui", ["tipo"] = "Casamento", ["data"] = "2090-05-10", ["meta"] = "38.000" }));
         Assert.Contains("novo=", Para(await Mandar(n, e + "/aportes", new() { ["quem"] = "Lia", ["valor"] = "2.500,55", ["data"] = "2026-01-01" })));
         var item = Para(await Mandar(n, e + "/orcamento", new() { ["categoria"] = "Festa", ["descricao"] = "Jantar", ["previsto"] = "900", ["unidades"] = "3", ["minimo"] = "1", ["nomes"] = "Vó Dita\nTio Jorge" })).Split('?')[0];
-        Para(await Mandar(n, item + "/contrato", new() { ["valor"] = "1.000", ["entrada"] = "100", ["parcelas"] = "7", ["primeira"] = "2027-01-31" }));
+        Para(await Mandar(n, item + "/contrato", Plano(1000, 100, 7, "2027-01-31")));
 
         var d = await Json(n, "/api" + e);
         Assert.Equal(3_800_000, d.GetProperty("evento").GetProperty("meta").GetInt64());
@@ -145,19 +152,20 @@ public class PainelNovo(Site site)
         var (n, e) = await site.Casal();
         Para(await Mandar(n, e + "/convites", new() { ["lista"] = "Ana, Bia\nCaio, Davi" }));
         var item = Para(await Mandar(n, e + "/orcamento", new() { ["categoria"] = "Festa", ["descricao"] = "Jantar", ["porPessoa"] = "400" })).Split('?')[0];
-        async Task<JsonElement> Contratar(string? pessoas)
+        async Task<JsonElement> Contratar(string? pessoas, string antes, string vence = "2027-01-31")
         {
-            var campos = new Dictionary<string, string> { ["valor"] = "1.600", ["entrada"] = "0", ["parcelas"] = "1", ["primeira"] = "2027-01-31" };
+            var campos = Plano(1600, 0, 1, vence, antes);
             if (pessoas is not null) campos["pessoas"] = pessoas;
-            Para(await Mandar(n, item + "/contrato", campos));
+            Assert.Contains("aviso=salvo", Para(await Mandar(n, item + "/contrato", campos)));
             return (await Json(n, "/api" + e)).GetProperty("itens")[0];
         }
-        Assert.Equal(JsonValueKind.Null, (await Contratar(null)).GetProperty("contratadas").ValueKind);   // sem resposta, não adivinha
-        await Contratar("4");
+        Assert.Equal(JsonValueKind.Null, (await Contratar(null, "")).GetProperty("contratadas").ValueKind);   // sem resposta, não adivinha
+        await Contratar("4", "160000|||;160000,2027-01-31,,");
         Para(await Mandar(n, e + "/convites", new() { ["lista"] = "Eva, Fabio" }));
         var i = (await Json(n, "/api" + e)).GetProperty("itens")[0];
         Assert.Equal((4, 6), (i.GetProperty("contratadas").GetInt32(), i.GetProperty("unidades").GetInt32()));
-        Assert.Equal(4, (await Contratar(null)).GetProperty("contratadas").GetInt32());   // trocar só as parcelas não muda o número
+        i = await Contratar(null, "160000|||4;160000,2027-01-31,,", "2027-02-28");
+        Assert.Equal((4, "2027-02-28"), (i.GetProperty("contratadas").GetInt32(), i.GetProperty("parcelas")[0].GetProperty("vencimento").GetString()));   // trocar só as parcelas não muda o número
         var parcela = S(i = (await Json(n, "/api" + e)).GetProperty("itens")[0]);
         Para(await Mandar(n, $"{e}/parcelas/{parcela}", new() { ["pago"] = "sim", ["voltar"] = "/painel" }));
         Para(await Mandar(n, item + "/pessoas", new() { ["pessoas"] = "6" }));

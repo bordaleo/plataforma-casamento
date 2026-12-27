@@ -16,7 +16,18 @@ public class Site : WebApplicationFactory<Program>, IAsyncLifetime
     private string conexao = "";
     public string PastaDeEmails { get; } = Path.Combine(Path.GetTempPath(), $"emails-teste-{Guid.NewGuid():N}");
 
-    public async Task InitializeAsync()
+    /// <summary>Os e-mails saem por trás: espera chegarem os `quantos` primeiros para esta pessoa, do mais velho ao mais novo.</summary>
+    public async Task<string[]> EmailsPara(string para, int quantos = 1)
+    {
+        for (var fim = DateTime.UtcNow.AddSeconds(20); ; await Task.Delay(30))
+        {
+            var l = Directory.GetFiles(PastaDeEmails, "*.txt").Order().Select(File.ReadAllText).Where(t => t.Contains($"Para: {para}\n")).ToArray();
+            if (l.Length >= quantos) return l;
+            Assert.True(DateTime.UtcNow < fim, $"Chegaram {l.Length} de {quantos} e-mails.");
+        }
+    }
+
+    public virtual async Task InitializeAsync()
     {
         var segredo = Environment.GetEnvironmentVariable("ConnectionStrings__Banco")
             ?? new ConfigurationBuilder().AddUserSecrets<Program>().Build().GetConnectionString("Banco")
@@ -64,7 +75,8 @@ public class Site : WebApplicationFactory<Program>, IAsyncLifetime
         return await f(escopo.ServiceProvider.GetRequiredService<AppDb>());
     }
 
-    public Navegador Abrir() => new(CreateClient(new() { AllowAutoRedirect = false, BaseAddress = new("http://localhost") }));
+    protected virtual string Endereco => "http://localhost";
+    public Navegador Abrir() => new(CreateClient(new() { AllowAutoRedirect = false, BaseAddress = new(Endereco) }));
 
     /// <summary>Uma pessoa nova, com conta criada e um evento próprio.</summary>
     public async Task<(Navegador Nav, string Evento)> Casal(string nome = "Lia", string? meta = "10.000")

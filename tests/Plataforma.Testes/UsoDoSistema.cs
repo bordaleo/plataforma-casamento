@@ -1,6 +1,9 @@
 using System.Net;
 using System.Text.RegularExpressions;
+using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using Plataforma.Web.Servicos;
 
 namespace Plataforma.Testes;
 
@@ -51,12 +54,105 @@ public class UsoDoSistema(Site site)
     }
 
     [Fact]
+    public async Task A_senha_nova_entra_mesmo_depois_de_errar_cinco_vezes()
+    {
+        var email = await site.Abrir().CriarConta("Lia");
+        var v = site.Abrir();
+        for (var i = 0; i < 5; i++) await v.Enviar("/conta/entrar", new() { ["email"] = email, ["senha"] = "senha errada" });
+        await v.Enviar("/conta/esqueci", new() { ["email"] = email });
+        var link = Regex.Match(Assert.Single(await site.EmailsPara(email)), @"/nova-senha\?u=(\S+)&t=(\S+)");
+        Assert.Contains("aviso=senha-trocada", (await v.Enviar("/conta/nova-senha", new() { ["u"] = link.Groups[1].Value, ["t"] = link.Groups[2].Value, ["senha"] = "outra frase boa" })).Destino);
+        Assert.Equal("/eventos", (await v.Enviar("/conta/entrar", new() { ["email"] = email, ["senha"] = "outra frase boa" })).Destino);
+        // Um link qualquer não solta conta nenhuma.
+        var outra = await site.Abrir().CriarConta("Bia");
+        for (var i = 0; i < 5; i++) await v.Enviar("/conta/entrar", new() { ["email"] = outra, ["senha"] = "senha errada" });
+        var id = await site.NoBanco(db => db.Users.Where(u => u.Email == outra).Select(u => u.Id).SingleAsync());
+        Assert.Contains("erro=link", (await v.Enviar("/conta/nova-senha", new() { ["u"] = id, ["t"] = link.Groups[2].Value, ["senha"] = "outra frase boa" })).Destino);
+        Assert.Contains("erro=login", (await v.Enviar("/conta/entrar", new() { ["email"] = outra, ["senha"] = "uma frase boa" })).Destino);
+    }
+
+    [Fact]
+    public async Task Pedir_senha_muitas_vezes_nao_lota_a_caixa_e_a_resposta_e_sempre_a_mesma()
+    {
+        var (alvo, outra) = (await site.Abrir().CriarConta("Lia"), await site.Abrir().CriarConta("Bia"));
+        foreach (var email in new[] { alvo, alvo.ToUpperInvariant(), alvo, alvo, alvo, "ninguem@exemplo.test", outra })
+            Assert.Equal("/entrar?aviso=email-enviado", (await site.Abrir().Enviar("/conta/esqueci", new() { ["email"] = email })).Destino);
+        await site.EmailsPara(outra);   // saem na ordem: quando este chega, os de antes já saíram
+        Assert.Equal(3, (await site.EmailsPara(alvo)).Length);
+    }
+
+    [Fact]
+    public async Task Servico_de_email_parado_ou_quebrado_nao_segura_a_pagina()
+    {
+        var (primeira, segunda) = (await site.Abrir().CriarConta("Lia"), await site.Abrir().CriarConta("Bia"));
+        var servico = new EmailParado();
+        await using var lento = site.WithWebHostBuilder(b => b.ConfigureTestServices(s => s.AddSingleton<IEnviaEmail>(servico)));
+        var n = new Navegador(lento.CreateClient(new() { AllowAutoRedirect = false }));
+        foreach (var email in new[] { primeira, segunda })
+            Assert.Equal("/entrar?aviso=email-enviado", (await n.Enviar("/conta/esqueci", new() { ["email"] = email }).WaitAsync(TimeSpan.FromSeconds(10))).Destino);
+        servico.Solta.SetResult();   // o primeiro quebra, e o segundo sai mesmo assim
+        Assert.Equal(segunda, await servico.Saiu.Task.WaitAsync(TimeSpan.FromSeconds(10)));
+    }
+
+    [Fact]
+    public async Task Email_de_senha_que_nao_saiu_nao_gasta_a_vez()
+    {
+        var email = await site.Abrir().CriarConta("Lia");
+        var servico = new EmailFora();
+        await using var fora = site.WithWebHostBuilder(b => b.ConfigureTestServices(s => s.AddSingleton<IEnviaEmail>(servico)));
+        var n = new Navegador(fora.CreateClient(new() { AllowAutoRedirect = false }));
+        async Task Pedir(int tentativas)
+        {
+            await n.Enviar("/conta/esqueci", new() { ["email"] = email });
+            for (var i = 0; i < 200 && servico.Tentou < tentativas; i++) await Task.Delay(30);
+        }
+        for (var i = 1; i <= 4; i++) await Pedir(i);
+        await Task.Delay(100);   // a vez volta logo depois da falha
+        servico.NoAr = true;
+        await Pedir(5);
+        Assert.Equal(5, servico.Tentou);
+    }
+
+    private class EmailFora : IEnviaEmail
+    {
+        public volatile bool NoAr;
+        public volatile int Tentou;
+        public Task Enviar(Email email, CancellationToken ct = default)
+        {
+            Tentou++;
+            return NoAr ? Task.CompletedTask : throw new HttpRequestException("fora do ar");
+        }
+    }
+
+    private class EmailParado : IEnviaEmail
+    {
+        public readonly TaskCompletionSource Solta = new();
+        public readonly TaskCompletionSource<string> Saiu = new();
+        private int vezes;
+        public async Task Enviar(Email email, CancellationToken ct = default)
+        {
+            await Solta.Task;
+            if (++vezes == 1) throw new TaskCanceledException("Passou do tempo.");
+            Saiu.TrySetResult(email.Para);
+        }
+    }
+
+    [Theory]
+    [InlineData("o'brien")] [InlineData("ana+festa")] [InlineData("a&b")]
+    public async Task Email_com_sinal_antes_do_arroba_cria_conta_e_entra(string nome)
+    {
+        var (n, email) = (site.Abrir(), $"{nome}{Guid.NewGuid():N}@exemplo.test");
+        Assert.Equal("/eventos", (await n.Enviar("/conta/criar", new() { ["nome"] = "Lia", ["email"] = email, ["senha"] = "uma frase boa" })).Destino);
+        Assert.Equal("/eventos", (await site.Abrir().Enviar("/conta/entrar", new() { ["email"] = email, ["senha"] = "uma frase boa" })).Destino);
+    }
+
+    [Fact]
     public async Task Trocar_a_senha_pelo_email_simulado()
     {
         var n = site.Abrir();
         var email = await n.CriarConta("Lia");
         await n.Enviar("/conta/esqueci", new() { ["email"] = email });
-        var texto = Directory.GetFiles(site.PastaDeEmails).Select(File.ReadAllText).Single(t => t.Contains(email));
+        var texto = Assert.Single(await site.EmailsPara(email));
         Assert.StartsWith("SIMULADO", texto);
         var link = Regex.Match(texto, @"/nova-senha\?u=(\S+)&t=(\S+)");
         var campos = new Dictionary<string, string> { ["u"] = link.Groups[1].Value, ["t"] = link.Groups[2].Value, ["senha"] = "outra frase boa" };
@@ -72,7 +168,7 @@ public class UsoDoSistema(Site site)
         var (n, evento) = await site.Casal(meta: "10.000");
         await n.Enviar(evento + "/aportes", new() { ["quem"] = "Lia", ["valor"] = "2.500,50", ["data"] = "2026-01-01" });
         var item = (await n.Enviar(evento + "/orcamento", new() { ["categoria"] = "Local", ["descricao"] = "Salão", ["previsto"] = "900" })).Destino!.Split('?')[0];
-        await n.Enviar(item + "/contrato", new() { ["valor"] = "1.000", ["entrada"] = "100", ["parcelas"] = "7", ["primeira"] = "2027-01-31" });
+        await n.Enviar(item + "/contrato", PainelNovo.Plano(1000, 100, 7, "2027-01-31"));
 
         var parcelas = await site.NoBanco(db => db.Parcelas.IgnoreQueryFilters().Where(p => p.ItemId == Guid.Parse(item.Split('/', 5)[4])).OrderBy(p => p.Numero).ToListAsync());
         Assert.Equal(8, parcelas.Count);
@@ -84,8 +180,12 @@ public class UsoDoSistema(Site site)
         Assert.Equal(250_050, painel.GetProperty("aportes")[0].GetProperty("valor").GetInt64());
         Assert.Equal(10_000, painel.GetProperty("itens")[0].GetProperty("parcelas").EnumerateArray().Where(p => p.GetProperty("pagoEm").ValueKind != System.Text.Json.JsonValueKind.Null).Sum(p => p.GetProperty("valor").GetInt64()));
 
-        // Com parcela paga, o contrato e o item ficam protegidos.
-        Assert.Contains("erro=pago", (await n.Enviar(item + "/contrato", new() { ["valor"] = "1", ["parcelas"] = "1", ["primeira"] = "2027-01-31" })).Destino);
+        // Com parcela paga, o contrato e o item ficam protegidos de uma tela que ainda não viu o pagamento.
+        var visto = "100000|||;" + string.Join(';', parcelas.Select(p => $"{(long)(p.Valor * 100)},{p.Vencimento:yyyy-MM-dd},,"));
+        Assert.Contains("erro=mudoupagamento", (await n.Enviar(item + "/contrato", PainelNovo.Plano(1, 0, 1, "2027-01-31", visto))).Destino);
+        Assert.Contains("erro=pago", (await n.Enviar(item + "/contrato/excluir", new() { ["antes"] = visto })).Destino);
+        var ficou = (await PainelNovo.Json(n, "/api" + evento)).GetProperty("itens")[0];
+        Assert.Equal((100_000, 8), (ficou.GetProperty("contratado").GetInt64(), ficou.GetProperty("parcelas").GetArrayLength()));
         Assert.Contains("erro=pago", (await n.Enviar(item + "/excluir", [])).Destino);
     }
 
@@ -163,5 +263,6 @@ public class UsoDoSistema(Site site)
             Assert.Contains("frame-ancestors 'none'", csp);
             Assert.DoesNotContain("unsafe-inline", csp);
         }
+        Assert.True((await site.Abrir().Http.GetAsync("/api/eu")).Headers.CacheControl!.NoStore);
     }
 }

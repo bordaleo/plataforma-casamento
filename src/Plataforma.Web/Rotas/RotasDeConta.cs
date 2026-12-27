@@ -55,23 +55,22 @@ public static class RotasDeConta
             return Results.LocalRedirect("/");
         }).DisableRateLimiting();   // sair nunca pode falhar por excesso de tentativas
 
-        g.MapPost("/esqueci", async (IFormCollection campos, UserManager<Usuario> usuarios, IEnviaEmail email,
-            IOptions<Marca> marca, IConfiguration config, HttpRequest req, ILogger<Email> registro) =>
+        g.MapPost("/esqueci", async (IFormCollection campos, UserManager<Usuario> usuarios, Correio correio, LimiteDeSenha limite,
+            IOptions<Marca> marca, IConfiguration config, HttpRequest req) =>
         {
             var usuario = await usuarios.FindByEmailAsync(Formulario.Limpo(campos, "email"));
-            if (usuario is not null)
+            if (usuario is not null && limite.Pode(usuario.Id))
             {
                 var token = WebEncoders.Base64UrlEncode(Encoding.UTF8.GetBytes(await usuarios.GeneratePasswordResetTokenAsync(usuario)));
                 var link = $"{Endereco(config, req)}/nova-senha?u={usuario.Id}&t={token}";
                 // Sem o nome da pessoa: ele é texto livre e viraria isca em um e-mail nosso.
-                try { await email.Enviar(new(usuario.Email!, $"Crie outra senha no {marca.Value.Nome}",
-                    $"Oi.\n\nPara criar outra senha, abra este link em até 2 horas:\n{link}\n\nSe não foi você, pode ignorar.")); }
-                catch (HttpRequestException e) { registro.LogError(e, "Falha ao enviar o e-mail de senha."); }
+                correio.Mandar(new(usuario.Email!, $"Crie outra senha no {marca.Value.Nome}",
+                    $"Oi.\n\nPara criar outra senha, abra este link em até 2 horas:\n{link}\n\nSe não foi você, pode ignorar."), seFalhar: () => limite.Devolver(usuario.Id));
             }
             return Voltar("/entrar", "aviso", "email-enviado"); // mesma resposta, exista a conta ou não
         });
 
-        g.MapPost("/nova-senha", async (IFormCollection campos, UserManager<Usuario> usuarios) =>
+        g.MapPost("/nova-senha", async (IFormCollection campos, UserManager<Usuario> usuarios, LimiteDaConfirmacao confirmacao) =>
         {
             var usuario = await usuarios.FindByIdAsync(Formulario.Limpo(campos, "u"));
             string token;
@@ -79,8 +78,22 @@ public static class RotasDeConta
             catch (FormatException) { return Voltar("/entrar", "erro", "link"); }
             if (usuario is null) return Voltar("/entrar", "erro", "link");
             var r = await usuarios.ResetPasswordAsync(usuario, token, campos["senha"].ToString());
-            return r.Succeeded ? Voltar("/entrar", "aviso", "senha-trocada") : Voltar("/entrar", "erro", "link");
+            if (!r.Succeeded) return Voltar("/entrar", "erro", "link");
+            // Quem abriu o e-mail provou que a conta é sua: as senhas erradas de antes não seguram a nova.
+            await usuarios.SetLockoutEndDateAsync(usuario, null);
+            await usuarios.ResetAccessFailedCountAsync(usuario);
+            confirmacao.Zerar(usuario.Id);
+            return Voltar("/entrar", "aviso", "senha-trocada");
         });
+    }
+
+    /// <summary>Pede a senha de novo antes do que é grave. Os erros daqui e os da entrada não se misturam. Nulo se confere.</summary>
+    internal static async Task<string?> ErroDaSenha(UserManager<Usuario> usuarios, LimiteDaConfirmacao limite, Usuario eu, IFormCollection campos)
+    {
+        if (!limite.Pode(eu.Id)) return "senhatravada";   // gasta a vez antes de conferir: muitos pedidos juntos não ganham chutes a mais
+        if (!await usuarios.CheckPasswordAsync(eu, campos["senha"].ToString())) return "senha";
+        limite.Zerar(eu.Id);
+        return null;
     }
 
     public static string? Id(this ClaimsPrincipal p) => p.FindFirstValue(ClaimTypes.NameIdentifier);

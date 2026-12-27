@@ -28,7 +28,7 @@ public static class Exemplo
         var (marina, davi) = (await Pessoa("Marina", "marina@exemplo.test"), await Pessoa("Davi", "davi@exemplo.test"));
 
         var evento = new Evento { Nome = "Casamento da Marina e do Davi", Data = hoje.AddMonths(14), Meta = 38_000 };
-        evento.Membros.AddRange([new() { UsuarioId = marina.Id }, new() { UsuarioId = davi.Id }]);
+        evento.Membros.AddRange([new() { UsuarioId = marina.Id, EntrouEm = DateTime.UtcNow.AddDays(-2) }, new() { UsuarioId = davi.Id, EntrouEm = DateTime.UtcNow.AddDays(-1) }]);
         db.Eventos.Add(evento);
         await db.SaveChangesAsync();
         db.AbrirEvento(evento.Id);

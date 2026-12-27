@@ -14,9 +14,10 @@ public record ChaveAberta(ContaPix Conta, string Chave, string Nome);
 /// Guarda para onde vão os presentes. Quem trocasse a chave às escondidas levaria todos eles, então: a chave fica embaralhada
 /// no banco, trocar pede a senha, os dois noivos são avisados e a nova só vale depois de um dia, ou quando a outra pessoa confirma.
 /// </summary>
-public class PixDoCasal(AppDb db, IDataProtectionProvider protecao, TimeProvider tempo, IEnviaEmail email, IOptions<Marca> marca, ILogger<PixDoCasal> registro)
+public class PixDoCasal(AppDb db, IDataProtectionProvider protecao, TimeProvider tempo, Correio correio, IOptions<Marca> marca, ILogger<PixDoCasal> registro)
 {
     private static readonly TimeSpan Espera = TimeSpan.FromHours(24), ParaCorrigir = TimeSpan.FromHours(1);
+    private const int TrocasPorHora = 6;
     private readonly IDataProtector cofre = protecao.CreateProtector("pix-dos-presentes");
     private DateTime Agora => tempo.GetUtcNow().UtcDateTime;
 
@@ -33,6 +34,13 @@ public class PixDoCasal(AppDb db, IDataProtectionProvider protecao, TimeProvider
         if (c is null) return null;
         try { return new(c, cofre.Unprotect(c.Chave), cofre.Unprotect(c.Nome)); }
         catch (CryptographicException e) { registro.LogError(e, "A chave Pix {Id} não abriu.", c.Id); return null; }
+    }
+
+    /// <summary>Cada troca manda e-mail aos dois. Sem limite, uma pessoa só gastaria a cota de todos. Conta por pessoa, em todos os casamentos dela: quem abusa não impede o par de pôr a chave certa.</summary>
+    public async Task<bool> MuitasTrocas(string usuarioId)
+    {
+        var desde = Agora.AddHours(-1);
+        return await db.ContasPix.IgnoreQueryFilters().CountAsync(c => c.PostaPor == usuarioId && c.CriadaEm > desde) >= TrocasPorHora;
     }
 
     public async Task Guardar(TipoDeChave tipo, string chave, string nome, string usuarioId)
@@ -57,14 +65,24 @@ public class PixDoCasal(AppDb db, IDataProtectionProvider protecao, TimeProvider
         await db.SaveChangesAsync();
     }
 
-    public async Task Tirar(bool soAQueEspera)
+    /// <summary>Falso se não havia nada para tirar.</summary>
+    public async Task<bool> Tirar(bool soAQueEspera)
     {
         var agora = Agora;
         foreach (var c in await db.ContasPix.Where(c => c.SaiuEm == null && (!soAQueEspera || c.ValeEm > agora)).ToListAsync()) c.SaiuEm = agora;
+        return await db.SaveChangesAsync() > 0;
+    }
+
+    /// <summary>Quem saiu da conta não deixa troca esperando. Diz se a chave que vale agora foi posta por essa pessoa.</summary>
+    public async Task<bool> SoltarDe(string usuarioId)
+    {
+        var agora = Agora;
+        foreach (var c in await db.ContasPix.Where(c => c.SaiuEm == null && c.PostaPor == usuarioId && c.ValeEm > agora).ToListAsync()) c.SaiuEm = agora;
         await db.SaveChangesAsync();
+        return (await Ler()).Vale?.Conta.PostaPor == usuarioId;   // uma chave antiga dela, já trocada pelo prazo, não conta
     }
 
     /// <summary>Os dois recebem o aviso, inclusive quem mudou. A chave não vai no e-mail.</summary>
-    public Task Avisar(Evento e, string oQueMudou) => email.EnviarATodos(e.Membros.Select(m => m.Usuario!.Email), "Mudança no Pix dos presentes",
-        $"Oi.\n\n{oQueMudou}\n\nSe não foi uma de vocês duas pessoas, entrem no {marca.Value.Nome}, abram Presentes, tirem a chave e troquem a senha.", registro);
+    public void Avisar(Evento e, string oQueMudou) => correio.MandarATodos(e.Membros.Select(m => m.Usuario!.Email), "Mudança no Pix dos presentes",
+        $"Oi.\n\n{oQueMudou}\n\nSe a mudança não foi de vocês, entrem no {marca.Value.Nome}, abram Presentes e tirem a chave. Depois olhem em Ajustes quem está na conta: {e.QuemTira()} pode tirar quem entrou depois. Trocar a senha só resolve se alguém entrou com a conta de um de vocês.");
 }

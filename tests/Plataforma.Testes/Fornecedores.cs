@@ -46,7 +46,7 @@ public class Fornecedores(Site site)
         Para(await Mandar(n, $"{e}/fornecedores/{b}/escolher", []));
         Assert.Equal(("Conversando", "Escolhido"), (S(await Um(n, e, "Som da Vila"), "situacao"), S(await Um(n, e, "Outro"), "situacao")));
         Assert.Contains("erro=", Para(await Mandar(n, $"{e}/fornecedores/{a}/situacao", new() { ["para"] = "Escolhido" })));
-        Para(await Mandar(n, $"{e}/orcamento/{item}/contrato", new() { ["valor"] = "1.900", ["entrada"] = "0", ["parcelas"] = "1", ["primeira"] = "2089-01-31" }));
+        Para(await Mandar(n, $"{e}/orcamento/{item}/contrato", Plano(1900, 0, 1, "2089-01-31")));
         Para(await Mandar(n, $"{e}/fornecedores/{a}/escolher", []));
         Assert.Equal((190_000, 190_000), ((await Item(n, e, "Som")).GetProperty("contratado").GetInt64(), (await Item(n, e, "Som")).GetProperty("previsto").GetInt64()));
         Para(await Mandar(n, $"{e}/fornecedores/{a}/excluir", []));
@@ -82,7 +82,7 @@ public class Fornecedores(Site site)
         Para(await Mandar(n, e + "/fornecedores", c));
         var url = $"{e}/fornecedores/{S(await Um(n, e, "Buffet"), "id")}";
         Para(await Mandar(n, url + "/escolher", []));
-        Assert.Equal((1_400_000, "Buffet"), ((await Item(n, e, "Jantar")).GetProperty("previsto").GetInt64(), S(await Item(n, e, "Jantar"), "fornecedor")));
+        Assert.Equal((1_400_000, "Escolhido"), ((await Item(n, e, "Jantar")).GetProperty("previsto").GetInt64(), S(await Um(n, e, "Buffet"), "situacao")));
         Para(await Mandar(n, e + "/convites", new() { ["lista"] = "Tia Nice, Bia" }));
         Para(await Mandar(n, url + "/escolher", []));
         Assert.Equal(90_000, (await Item(n, e, "Jantar")).GetProperty("previsto").GetInt64());
@@ -99,19 +99,46 @@ public class Fornecedores(Site site)
         Assert.Equal((0, null), await Conta());   // ainda não é o escolhido
         Para(await Mandar(n, url + "/escolher", []));
         Para(await Mandar(n, url + "/proposta", new() { ["preco"] = "2.100", ["porFora"] = "500" }));
-        Assert.Equal((260_000, "Som da Vila"), await Conta());
+        Assert.Equal((260_000, null), await Conta());   // a escolha muda o valor, e não o que o casal escreve no item
         var item = S(await Item(n, e, "Som"), "id");
-        Para(await Mandar(n, $"{e}/orcamento/{item}", new() { ["categoria"] = "Festa", ["descricao"] = "Som", ["previsto"] = "2.500", ["fornecedor"] = "Som da Vila" }));
+        Para(await Mandar(n, $"{e}/orcamento/{item}", new() { ["categoria"] = "Festa", ["descricao"] = "Som", ["previsto"] = "2.500", ["fornecedor"] = "Som da tia" }));
         Para(await Mandar(n, url + "/proposta", new() { ["preco"] = "2.100", ["porFora"] = "500" }));
-        Assert.Equal((250_000, "Som da Vila"), await Conta());   // a mesma proposta de novo não desfaz o valor escrito à mão
+        Assert.Equal((250_000, "Som da tia"), await Conta());   // a mesma proposta de novo não desfaz o valor escrito à mão
         var ficha = Campos("Som da Vila Velha", "2.100", "500");
         Para(await Mandar(n, url, ficha));
-        Assert.Equal((250_000, "Som da Vila Velha"), await Conta());   // mudou só o nome: o valor que o casal escreveu fica
+        Assert.Equal((250_000, "Som da tia"), await Conta());   // mudou só o nome: o valor que o casal escreveu fica
         Para(await Mandar(n, url + "/situacao", new() { ["para"] = "Conversando" }));
-        Assert.Equal((250_000, null), await Conta());
+        Assert.Equal((250_000, "Som da tia"), await Conta());
         Para(await Mandar(n, url + "/escolher", []));
         Para(await Mandar(n, url + "/excluir", []));
-        Assert.Equal((260_000, null), await Conta());
+        Assert.Equal((260_000, "Som da tia"), await Conta());
+    }
+
+    [Theory]
+    [InlineData(false)] [InlineData(true)]
+    public async Task O_que_o_casal_escreveu_no_item_nao_muda_com_a_escolha(bool comContrato)
+    {
+        var (n, e) = await site.Casal("Dona");
+        const string escrito = "Ana Fotos / (31) 98888-7777";
+        var item = Para(await Mandar(n, e + "/orcamento", new() { ["categoria"] = "Festa", ["descricao"] = "Foto", ["previsto"] = "3.900", ["fornecedor"] = "Ana Fotos", ["contato"] = "(31) 98888-7777" })).Split('?')[0];
+        if (comContrato) Para(await Mandar(n, item + "/contrato", Plano(3900, 0, 1, "2089-01-31")));
+        async Task<string> Ver() { var i = await Item(n, e, "Foto"); return $"{i.GetProperty("fornecedor")} / {i.GetProperty("contato")}"; }
+        async Task<string> Por(string nome, string contato) { var c = Campos(nome, item: item.Split('/')[^1]); c["contato"] = contato; Para(await Mandar(n, e + "/fornecedores", c)); return $"{e}/fornecedores/{S(await Um(n, e, nome), "id")}"; }
+
+        // Um com telefone, um sem, e um com o mesmo nome do que está escrito.
+        foreach (var url in new[] { await Por("Bruna Retratos", "bruna@exemplo.test"), await Por("Caio", ""), await Por("Ana Fotos", "") })
+        {
+            Para(await Mandar(n, url + "/escolher", []));
+            Assert.Equal(escrito, await Ver());
+        }
+        var ana = $"{e}/fornecedores/{S(await Um(n, e, "Ana Fotos"), "id")}";
+        Para(await Mandar(n, ana, Campos("Ana Fotos e Vídeos")));
+        Assert.Equal(escrito, await Ver());
+        Para(await Mandar(n, ana + "/situacao", new() { ["para"] = "Conversando" }));
+        Assert.Equal(escrito, await Ver());
+        Para(await Mandar(n, ana + "/escolher", []));
+        Para(await Mandar(n, ana + "/excluir", []));
+        Assert.Equal(escrito, await Ver());
     }
 
     [Fact]

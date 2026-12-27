@@ -14,6 +14,7 @@ public static class RotasDoConvidado
     /// <summary>Abre o casamento pelo endereço. Fora do ar, só quem cuida dele enxerga.</summary>
     internal static async Task<Evento?> Abrir(AppDb db, HttpContext http, string endereco)
     {
+        endereco = endereco.ToLowerInvariant();   // o celular põe maiúscula na primeira letra
         var usuario = http.User.Id();
         var e = await db.Eventos.FirstOrDefaultAsync(x => (x.Endereco == endereco || x.EnderecosAntigos.Contains(endereco)) && (x.Publicado || x.Membros.Any(m => m.UsuarioId == usuario)));
         if (e is not null) db.AbrirEvento(e.Id);
@@ -43,7 +44,7 @@ public static class RotasDoConvidado
             var arquivo = Path.Combine(pasta, "casamento.html");
             if (!File.Exists(arquivo)) return Results.NotFound();
             var e = await Abrir(db, http, endereco);
-            if (e is not null && e.Endereco != endereco) return Results.LocalRedirect($"/c/{e.Endereco}{http.Request.Path.Value![("/c/" + endereco).Length..]}");
+            if (e is not null && e.Endereco != endereco) return Results.LocalRedirect($"/c/{e.Endereco}{new PathString(http.Request.Path.Value![("/c/" + endereco).Length..]).ToUriComponent()}");   // acento no código não pode ir cru no cabeçalho
             var pt = CultureInfo.GetCultureInfo("pt-BR");
             string[] detalhes = e is null ? [] : [.. new[] { e.Data?.ToString("d 'de' MMMM 'de' yyyy", pt), e.Local }.OfType<string>()];
             var foto = e is null ? null : Foto(e) ?? "/fotos/mesa-longa-1280.webp";
@@ -105,9 +106,10 @@ public static class RotasDoConvidado
         app.MapGet("/c/{endereco}/{codigo}/promessas/{id:guid}/lembrete.ics", async (string endereco, string codigo, Guid id, HttpContext http, AppDb db, Relogio relogio, IConfiguration config) =>
         {
             if (await Abrir(db, http, endereco) is not { } e || await Achar(db, codigo) is not { } c
-                || await db.Promessas.AsNoTracking().Include(x => x.Presente).FirstOrDefaultAsync(x => x.Id == id && x.ConviteId == c.Id && x.RecebidaEm == null) is not { } p) return Results.NotFound();
+                || await db.Promessas.AsNoTracking().Include(x => x.Presente).FirstOrDefaultAsync(x => x.Id == id && x.ConviteId == c.Id && x.RecebidaEm == null) is not { } p
+                || Lembrete.Dia(p.Mes, relogio.Hoje, e.Data) is not { } dia) return Results.NotFound();
             http.Response.Headers.CacheControl = "no-store";
-            var ics = Lembrete.Ics(p, e.Nome, $"{Endereco(config, http.Request)}/c/{e.Endereco}/{c.Codigo}#meus-presentes", Lembrete.Dia(p.Mes, relogio.Hoje, e.Data), DateTime.UtcNow);
+            var ics = Lembrete.Ics(p, e.Nome, $"{Endereco(config, http.Request)}/c/{e.Endereco}/{c.Codigo}#meus-presentes", dia, DateTime.UtcNow);
             return Results.File(System.Text.Encoding.UTF8.GetBytes(ics), "text/calendar; charset=utf-8", "presente.ics");
         }).RequireRateLimiting("convidado");
 
@@ -196,8 +198,8 @@ public static class RotasDoConvidado
         {
             if (await Abrir(db, http, endereco) is null || await Achar(db, codigo) is not { } c || !await db.Promessas.AnyAsync(p => p.Id == id && p.ConviteId == c.Id)) return Results.NotFound();
             // Quem disse que já pagou precisa desdizer antes: o casal pode estar procurando o valor no banco.
-            return await db.Promessas.Where(p => p.Id == id && p.RecebidaEm == null && p.AvisadaEm == null && p.NaoAchadaEm == null).ExecuteDeleteAsync() == 1
-                ? Voltar($"/c/{endereco}/{codigo}", "aviso", "desfeito") : Voltar($"/c/{endereco}/{codigo}", "erro", "recebido");
+            if (await db.Promessas.Where(p => p.Id == id && p.RecebidaEm == null && p.AvisadaEm == null && p.NaoAchadaEm == null).ExecuteDeleteAsync() == 1) return Voltar($"/c/{endereco}/{codigo}", "aviso", "desfeito");
+            return Voltar($"/c/{endereco}/{codigo}", "erro", await db.Promessas.AnyAsync(p => p.Id == id && p.RecebidaEm != null) ? "recebido" : "jaavisou");
         });
 
         // Aviso do convidado, nunca prova: o valor só entra na conta quando o casal confirma.

@@ -1,6 +1,6 @@
 namespace Plataforma.Web.Servicos;
 
-/// <summary>O nome da plataforma nos e-mails. Só muda aqui: seção "Marca" do appsettings.json.</summary>
+/// <summary>O nome da plataforma nos e-mails. Vem da seção "Marca" do appsettings.json; o do site fica em web/src/lib/marca.js, e os dois mudam juntos.</summary>
 public class Marca
 {
     public string Nome { get; set; } = "Nome provisório";
