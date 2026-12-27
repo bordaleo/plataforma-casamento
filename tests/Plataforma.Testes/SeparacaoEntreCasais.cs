@@ -98,8 +98,8 @@ public class SeparacaoEntreCasais(Site site)
     {
         var e = await db.Eventos.AsNoTracking().SingleAsync(x => x.Id == id);
         var a = await db.Aportes.IgnoreQueryFilters().Where(x => x.EventoId == id).OrderBy(x => x.Id).Select(x => $"{x.Id}{x.Valor}").ToListAsync();
-        var i = await db.Itens.IgnoreQueryFilters().Where(x => x.EventoId == id).OrderBy(x => x.Id).Select(x => $"{x.Id}{x.Descricao}{x.Previsto}{x.Contratado}").ToListAsync();
-        var p = await db.Parcelas.IgnoreQueryFilters().Where(x => x.EventoId == id).OrderBy(x => x.Id).Select(x => $"{x.Id}{x.Valor}{x.PagoEm}").ToListAsync();
+        var i = await db.Itens.IgnoreQueryFilters().Where(x => x.EventoId == id).OrderBy(x => x.Id).Select(x => $"{x.Id}{x.Descricao}{x.Previsto}{x.Contratado}{x.Forma}{x.AVista}{x.Unidades}").ToListAsync();
+        var p = await db.Parcelas.IgnoreQueryFilters().Where(x => x.EventoId == id).OrderBy(x => x.Id).Select(x => $"{x.Id}{x.Valor}{x.Vencimento}{x.PagoEm}{x.PorFora}").ToListAsync();
         var c = await db.Convidados.IgnoreQueryFilters().Where(x => x.EventoId == id).OrderBy(x => x.Id).Select(x => $"{x.Nome}{x.Resposta}").ToListAsync();
         var g = await db.Presentes.IgnoreQueryFilters().Where(x => x.EventoId == id).OrderBy(x => x.Id).Select(x => $"{x.Nome}{x.Valor}").ToListAsync();
         var y = await db.Promessas.IgnoreQueryFilters().Where(x => x.EventoId == id).OrderBy(x => x.Id).Select(x => $"{x.Valor}{x.RecebidaEm}").ToListAsync();

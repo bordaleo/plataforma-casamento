@@ -33,6 +33,16 @@ public static class RotasDeEvento
         return lista.Sum(p => p.Item2) <= 1_000_000_000 ? lista : null;
     }
 
+    /// <summary>
+    /// O pagamento inteiro em uma linha: total, forma, à vista, pessoas e cada parcela com valor, vencimento, dia pago e origem. Vazio sem contrato.
+    /// A janela manda o que estava vendo; se não for igual ao que está gravado, a outra pessoa mexeu. A mesma linha é montada em `retratoDe`, no pagamento.js.
+    /// </summary>
+    private static string RetratoDe(ItemOrcamento i) => i.Contratado is not { } total ? "" : string.Join(';',
+    [
+        $"{Painel.Centavos(total)}|{i.Forma}|{(i.AVista is { } v ? Painel.Centavos(v) : "")}|{(i.PorPessoa is null ? null : i.Unidades)}",
+        .. i.Parcelas.OrderBy(p => p.Numero).Select(p => $"{Painel.Centavos(p.Valor)},{p.Vencimento:yyyy-MM-dd},{p.PagoEm:yyyy-MM-dd},{(p.PagoEm is not null && p.PorFora ? "fora" : "")}"),
+    ]);
+
     public static string NovoSegredo() => WebEncoders.Base64UrlEncode(RandomNumberGenerator.GetBytes(24));
 
     /// <summary>O formulário manda um id próprio: se a conexão cair e a pessoa tocar de novo, nada entra duas vezes.</summary>
@@ -268,14 +278,15 @@ public static class RotasDeEvento
             {
                 if (!f.Ok) return Voltar(pagina, "erro", f.Erro!);
                 if (LerParcelas(campos["lista"].ToString()) is not { } lista) return Voltar(pagina, "erro", "parcelas");
+                if (aVista > lista.Sum(p => p.Valor)) return Voltar(pagina, "erro", "valor");
                 // O dia que o casal disse, se não for depois de hoje; senão o que já estava anotado, o do vencimento ou hoje.
                 DateOnly? Quando((Guid? Id, decimal Valor, DateOnly Vence, bool Pago, bool PorFora, DateOnly? PagoEm) p, DateOnly? antes) =>
                     !p.Pago ? null : p.PagoEm is { } dito && dito <= relogio.Hoje ? dito : antes ?? (p.Vence < relogio.Hoje ? p.Vence : relogio.Hoje);
                 // O mesmo envio, repetido porque a conexão caiu, já está gravado.
                 if (i.Contratado == lista.Sum(p => p.Valor) && i.Forma == forma && i.AVista == aVista && (i.PorPessoa is null || pessoas is null || i.Unidades == pessoas)
                     && i.Parcelas.OrderBy(p => p.Numero).Select((p, n) => (p.Valor, p.Vencimento, p.PagoEm, p.PagoEm is not null && p.PorFora)).SequenceEqual(lista.Select((p, n) => (p.Valor, p.Vence, Quando(p, i.Parcelas.FirstOrDefault(x => x.Numero == n + 1)?.PagoEm), p.Pago && p.PorFora)))) return Voltar(pagina, "aviso", "salvo");
-                // A outra pessoa marcou ou desmarcou uma parcela enquanto esta janela estava aberta: nada se perde calado.
-                if (campos["pagasAntes"] != i.Parcelas.Count(p => p.PagoEm is not null).ToString()) return Voltar(pagina, "erro", "mudoupagamento");
+                // A outra pessoa mudou qualquer coisa deste pagamento enquanto esta janela estava aberta: nada se perde calado.
+                if (campos["antes"].ToString() != RetratoDe(i)) return Voltar(pagina, "erro", "mudoupagamento");
                 var pagasEm = i.Parcelas.Where(p => p.PagoEm is not null).ToDictionary(p => p.Id, p => p.PagoEm!.Value);
                 db.RemoveRange(i.Parcelas);
                 await db.SaveChangesAsync();
@@ -308,7 +319,7 @@ public static class RotasDeEvento
         });
 
         // Registraram por engano, ou desistiram antes de pagar: o item volta a ser só um plano.
-        g.MapPost("/orcamento/{id:guid}/contrato/excluir", async (Guid eventoId, Guid id, IFormCollection _, AppDb db) =>
+        g.MapPost("/orcamento/{id:guid}/contrato/excluir", async (Guid eventoId, Guid id, IFormCollection campos, AppDb db) =>
         {
             var pagina = $"/e/{eventoId}/orcamento/{id}";
             await using var t = await db.Database.BeginTransactionAsync();
@@ -316,6 +327,8 @@ public static class RotasDeEvento
             var i = await db.Itens.Include(x => x.Parcelas).FirstOrDefaultAsync(x => x.Id == id);
             if (i is null) return Results.NotFound();
             if (i.Parcelas.Any(p => p.PagoEm is not null)) return Voltar(pagina, "erro", "pago");
+            if (i.Contratado is null) return Voltar(pagina, "aviso", "salvo");   // o mesmo pedido, repetido
+            if (campos["antes"].ToString() != RetratoDe(i)) return Voltar(pagina, "erro", "mudoupagamento");
             db.RemoveRange(i.Parcelas);
             if (i.PorPessoa is not null) i.Unidades = null;
             (i.Contratado, i.Forma, i.AVista) = (null, null, null);

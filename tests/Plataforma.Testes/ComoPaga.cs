@@ -19,7 +19,7 @@ public class ComoPaga(Site site)
     public async Task Parcelado_no_cartao_com_juros_guarda_tudo_o_que_foi_dito()
     {
         var (n, e, item) = await ComItem();
-        var envio = new Dictionary<string, string> { ["lista"] = Lista((10_050, "2026-01-10", true, false), (10_050, "2089-02-10", false, false), (10_000, "2089-03-15", false, false)), ["forma"] = "Cartao", ["avista"] = "280", ["pagasAntes"] = "0" };
+        var envio = new Dictionary<string, string> { ["lista"] = Lista((10_050, "2026-01-10", true, false), (10_050, "2089-02-10", false, false), (10_000, "2089-03-15", false, false)), ["forma"] = "Cartao", ["avista"] = "280" };
         Assert.Contains("aviso=salvo", Para(await Mandar(n, item + "/contrato", new(envio))));
         Assert.Contains("aviso=salvo", Para(await Mandar(n, item + "/contrato", new(envio))));   // o mesmo envio de novo
         var i = await Lido(n, e);
@@ -34,14 +34,15 @@ public class ComoPaga(Site site)
     public async Task Janela_velha_nao_apaga_o_pagamento_que_o_outro_marcou()
     {
         var (n, e, item) = await ComItem();
-        Para(await Mandar(n, item + "/contrato", new() { ["lista"] = Lista((30_000, "2089-01-10", false, false)), ["pagasAntes"] = "0" }));
+        Para(await Mandar(n, item + "/contrato", new() { ["lista"] = Lista((30_000, "2089-01-10", false, false)) }));
         var parcela = (await Lido(n, e)).GetProperty("parcelas")[0].GetProperty("id").GetString();
         Para(await Mandar(n, $"{e}/parcelas/{parcela}", new() { ["pago"] = "sim", ["voltar"] = "/painel" }));
-        Assert.Contains("erro=mudoupagamento", Para(await Mandar(n, item + "/contrato", new() { ["lista"] = Lista((29_000, "2089-01-10", false, false)), ["pagasAntes"] = "0" })));
+        Assert.Contains("erro=mudoupagamento", Para(await Mandar(n, item + "/contrato", new() { ["lista"] = Lista((29_000, "2089-01-10", false, false)) })));
         Assert.Contains("erro=pago", Para(await Mandar(n, item + "/contrato/excluir", new())));
         Assert.Equal(30_000, (await Lido(n, e)).GetProperty("contratado").GetInt64());
         Para(await Mandar(n, $"{e}/parcelas/{parcela}", new() { ["pago"] = "nao", ["voltar"] = "/painel" }));
-        Assert.Contains("aviso=salvo", Para(await Mandar(n, item + "/contrato/excluir", new())));
+        Assert.Contains("erro=mudoupagamento", Para(await Mandar(n, item + "/contrato/excluir", new())));   // a janela não viu este contrato
+        Assert.Contains("aviso=salvo", Para(await Mandar(n, item + "/contrato/excluir", new() { ["antes"] = "30000|||;30000,2089-01-10,," })));
         var i = await Lido(n, e);
         Assert.Equal((JsonValueKind.Null, 0), (i.GetProperty("contratado").ValueKind, i.GetProperty("parcelas").GetArrayLength()));
     }
@@ -51,10 +52,10 @@ public class ComoPaga(Site site)
     {
         var (n, e, item) = await ComItem();
         Para(await Mandar(n, e + "/aportes", new() { ["quem"] = "Lia", ["valor"] = "1.000", ["data"] = "2026-01-01" }));
-        Para(await Mandar(n, item + "/contrato", new() { ["lista"] = Lista((20_000, "2026-01-10", true, true), (10_000, "2026-01-10", true, false)), ["forma"] = "Pix", ["pagasAntes"] = "0" }));
+        Assert.Contains("aviso=salvo", Para(await Mandar(n, item + "/contrato", new() { ["lista"] = Lista((20_000, "2026-01-10", true, true), (10_000, "2026-01-10", true, false)), ["forma"] = "Pix" })));
         Assert.Equal([true, false], (await Lido(n, e)).GetProperty("parcelas").EnumerateArray().Select(p => p.GetProperty("porFora").GetBoolean()));
         // No banco ficaram R$ 900: conferir esse saldo não cria movimento nenhum.
-        Para(await Mandar(n, e + "/saldo", new() { ["saldo"] = "900", ["foi"] = "Retirada", ["quem"] = "Lia", ["id"] = Guid.NewGuid().ToString() }));
+        Assert.Contains("aviso=salvo", Para(await Mandar(n, e + "/saldo", new() { ["saldo"] = "900", ["foi"] = "Retirada", ["quem"] = "Lia", ["id"] = Guid.NewGuid().ToString() })));
         Assert.Equal(1, (await Json(n, "/api" + e)).GetProperty("aportes").GetArrayLength());
     }
 
@@ -62,7 +63,7 @@ public class ComoPaga(Site site)
     public async Task Desmarcar_e_desfazer_devolve_o_dia_e_de_onde_saiu()
     {
         var (n, e, item) = await ComItem();
-        Para(await Mandar(n, item + "/contrato", new() { ["lista"] = """[{"centavos":30000,"vence":"2089-01-10","pago":true,"porFora":true,"pagoEm":"2026-01-05"}]""", ["pagasAntes"] = "0" }));
+        Para(await Mandar(n, item + "/contrato", new() { ["lista"] = """[{"centavos":30000,"vence":"2089-01-10","pago":true,"porFora":true,"pagoEm":"2026-01-05"}]""" }));
         var p = (await Lido(n, e)).GetProperty("parcelas")[0];
         Assert.Equal(("2089-01-10", "2026-01-05", true), (p.GetProperty("vencimento").GetString(), p.GetProperty("pagoEm").GetString(), p.GetProperty("porFora").GetBoolean()));
         var rota = $"{e}/parcelas/{p.GetProperty("id").GetString()}";
@@ -70,6 +71,55 @@ public class ComoPaga(Site site)
         Para(await Mandar(n, rota, new() { ["pago"] = "sim", ["pagoEm"] = "2026-01-05", ["voltar"] = "/painel" }));
         p = (await Lido(n, e)).GetProperty("parcelas")[0];
         Assert.Equal(("2026-01-05", true), (p.GetProperty("pagoEm").GetString(), p.GetProperty("porFora").GetBoolean()));
+    }
+
+    private static string Parcelas(params object[] p) => JsonSerializer.Serialize(p);
+
+    [Fact]
+    public async Task Trocar_a_parcela_paga_por_outra_tambem_conta_como_mudanca()
+    {
+        var (n, e, item) = await ComItem();
+        Para(await Mandar(n, item + "/contrato", new() { ["lista"] = Lista((10_000, "2026-01-10", true, false), (20_000, "2026-02-10", false, false)) }));
+        const string visto = "30000|||;10000,2026-01-10,2026-01-10,;20000,2026-02-10,,";
+        var p = (await Lido(n, e)).GetProperty("parcelas");
+        Para(await Mandar(n, $"{e}/parcelas/{p[0].GetProperty("id").GetString()}", new() { ["pago"] = "nao", ["voltar"] = "/painel" }));
+        Para(await Mandar(n, $"{e}/parcelas/{p[1].GetProperty("id").GetString()}", new() { ["pago"] = "sim", ["voltar"] = "/painel" }));
+        var velha = new Dictionary<string, string> { ["lista"] = Lista((10_000, "2026-01-10", true, false), (20_000, "2026-02-10", false, false)), ["forma"] = "Pix", ["antes"] = visto };
+        Assert.Contains("erro=mudoupagamento", Para(await Mandar(n, item + "/contrato", new(velha))));
+        Assert.Equal([false, true], (await Lido(n, e)).GetProperty("parcelas").EnumerateArray().Select(x => x.GetProperty("pagoEm").ValueKind != JsonValueKind.Null));
+    }
+
+    [Fact]
+    public async Task Plano_que_o_outro_mudou_nao_volta_calado_e_a_janela_certa_salva()
+    {
+        var (n, e, item) = await ComItem();
+        async Task<string> Salvar(long centavos, string antes, string forma = "", string avista = "") => Para(await Mandar(n, item + "/contrato", new() { ["lista"] = Lista((centavos, "2089-01-10", false, false)), ["antes"] = antes, ["forma"] = forma, ["avista"] = avista }));
+        Assert.Contains("aviso=salvo", await Salvar(30_000, ""));
+        const string visto = "30000|||;30000,2089-01-10,,";
+        Assert.Contains("aviso=salvo", await Salvar(50_000, visto, "Cartao", "450"));
+        Assert.Contains("aviso=salvo", await Salvar(50_000, visto, "Cartao", "450"));   // repetido porque a conexão caiu
+        Assert.Contains("erro=mudoupagamento", await Salvar(30_000, visto));
+        Assert.Contains("erro=mudoupagamento", await Salvar(30_000, visto, "Pix"));
+        Assert.Contains("erro=mudoupagamento", Para(await Mandar(n, item + "/contrato/excluir", new() { ["antes"] = visto })));
+        Assert.Contains("erro=mudoupagamento", await Salvar(40_000, "50000|Cartao||;50000,2089-01-10,,"));   // só o preço à vista não confere
+        Assert.Equal(50_000, (await Lido(n, e)).GetProperty("contratado").GetInt64());
+        Assert.Contains("erro=valor", await Salvar(30_000, "50000|Cartao|45000|;50000,2089-01-10,,", avista: "900"));   // à vista mais caro que o total
+        Assert.Contains("aviso=salvo", await Salvar(40_000, "50000|Cartao|45000|;50000,2089-01-10,,"));
+        Assert.Equal(40_000, (await Lido(n, e)).GetProperty("contratado").GetInt64());
+    }
+
+    [Fact]
+    public async Task Pagamento_nao_fica_anotado_em_um_dia_que_ainda_nao_chegou()
+    {
+        var (n, e, item) = await ComItem();
+        Para(await Mandar(n, item + "/contrato", new() { ["lista"] = Parcelas(new { centavos = 30_000, vence = "2089-01-10", pago = true, pagoEm = "2089-01-05" }) }));
+        async Task<(string Id, string Dia, string Hoje)> Paga() { var tudo = await Json(n, "/api" + e); var p = tudo.GetProperty("itens")[0].GetProperty("parcelas")[0]; return (p.GetProperty("id").GetString()!, p.GetProperty("pagoEm").GetString()!, tudo.GetProperty("hoje").GetString()!); }
+        var p = await Paga();
+        Assert.Equal(p.Hoje, p.Dia);
+        Para(await Mandar(n, $"{e}/parcelas/{p.Id}", new() { ["pago"] = "nao", ["voltar"] = "/painel" }));
+        Para(await Mandar(n, $"{e}/parcelas/{p.Id}", new() { ["pago"] = "sim", ["pagoEm"] = "2089-01-05", ["voltar"] = "/painel" }));
+        p = await Paga();
+        Assert.Equal(p.Hoje, p.Dia);
     }
 
     [Theory]
@@ -82,7 +132,7 @@ public class ComoPaga(Site site)
     public async Task Lista_estranha_e_recusada(string lista)
     {
         var (n, _, item) = await ComItem();
-        Assert.Contains("erro=parcelas", Para(await Mandar(n, item + "/contrato", new() { ["lista"] = lista, ["pagasAntes"] = "0" })));
-        Assert.Contains("erro=texto", Para(await Mandar(n, item + "/contrato", new() { ["lista"] = Lista((100, "2027-01-01", false, false)), ["forma"] = "1", ["pagasAntes"] = "0" })));
+        Assert.Contains("erro=parcelas", Para(await Mandar(n, item + "/contrato", new() { ["lista"] = lista })));
+        Assert.Contains("erro=texto", Para(await Mandar(n, item + "/contrato", new() { ["lista"] = Lista((100, "2027-01-01", false, false)), ["forma"] = "1" })));
     }
 }
