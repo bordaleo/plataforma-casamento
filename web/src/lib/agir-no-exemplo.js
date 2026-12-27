@@ -2,6 +2,7 @@
 import { lerReais, parcelar, situacao } from './contas.js';
 import { erros } from './erros.js';
 import { juntar } from './frases.js';
+import { aplicar, escolher, juntarRespostas, soltar } from './fornecedores.js';
 import { comLista, mesasNoExemplo } from './painel-exemplo.js';
 
 const falha = (codigo) => { throw Object.assign(new Error(erros[codigo]), { codigo }); };
@@ -18,13 +19,20 @@ const somarMeses = (iso, n) => { const [a, m, d] = iso.split('-').map(Number), u
 
 function lerItem(c) {
   const porPessoa = c.porPessoa ? dinheiro(c.porPessoa) : null, unidades = c.unidades ? inteiro(c.unidades, 1, 5000) : null;
-  return { nome: texto(c.descricao), fornecedor: opcional(c.fornecedor), contato: opcional(c.contato), previsto: dinheiro(c.previsto, true), porPessoa, unidades, nomes: linhas(c.nomes) };
+  return { nome: texto(c.descricao), fornecedor: opcional(c.fornecedor), contato: opcional(c.contato), previsto: dinheiro(c.previsto, true), porPessoa, fixo: porPessoa ? dinheiro(c.fixo, true) : 0, unidades, nomes: linhas(c.nomes) };
 }
+const lerFornecedor = (c) => ({ tipo: c.tipo || 'outro', nome: texto(c.nome), contato: opcional(c.contato), cnpj: opcional(c.cnpj)?.replace(/[^0-9a-z]/gi, '').toUpperCase() ?? null, preco: c.preco ? dinheiro(c.preco) : null, porPessoa: c.porPessoa === 'sim', porFora: dinheiro(c.porFora, true), reuniaoDia: c.reuniaoDia || null, reuniaoHora: (c.reuniaoDia && c.reuniaoHora) || null, nota: opcional(c.nota) });
 const lerPresente = (c, hoje) => {
   const de = c.lojaDe ? dinheiro(c.lojaDe) : null, ate = c.lojaAte ? dinheiro(c.lojaAte) : de;
   if (c.livre === 'sim' && dinheiro(c.valor) > 5e6) falha('minimolivre');
   return { nome: texto(c.nome), descricao: opcional(c.descricao), valor: dinheiro(c.valor), partes: c.livre === 'sim' ? 500 : inteiro(c.partes, 1, 500), valorLivre: c.livre === 'sim', link: c.link || null, loja: de && c.livre !== 'sim' ? { de: Math.min(de, ate), ate: Math.max(de, ate), vistoEm: c.lojaVistoEm || hoje } : null, ...('foto' in c && { foto: c.foto || null }) };
 };
+/** Proposta nova de quem já foi escolhido muda a festa junto. Corrigir só o nome ou o telefone não mexe no valor. */
+function mudarProposta(d, id, campos) {
+  const antes = d.fornecedores.find((f) => f.id === id), f = { ...antes, ...campos }, escolhido = antes.situacao === 'Escolhido', mudou = ['preco', 'porPessoa', 'porFora'].some((k) => antes[k] !== f[k]);
+  const novo = { ...d, fornecedores: trocar(d.fornecedores, id, () => f), itens: d.itens.map((i) => (escolhido && i.id === f.itemId && i.fornecedor === antes.nome ? { ...i, fornecedor: f.nome, contato: f.contato } : i)) };
+  return escolhido && mudou ? aplicar(novo, f) : novo;
+}
 function mover(l, id, para) {
   const de = l.findIndex((x) => x.id === id), resto = sem(l, id), n = Number(para);
   resto.splice(para !== 'cima' && Number.isInteger(n) ? Math.min(Math.max(n, 1), l.length) - 1 : Math.max(0, de - 1), 0, l[de]);
@@ -32,7 +40,7 @@ function mover(l, id, para) {
 }
 
 const rotas = [
-  [/^\/aportes$/, (d, c) => ({ ...d, aportes: [{ id: novoId(), quem: texto(c.quem), valor: dinheiro(c.valor), data: c.data > d.hoje ? falha('futuro') : c.data, nota: opcional(c.nota), tipo: c.tipo ?? 'Guardado' }, ...d.aportes] })],
+  [/^\/aportes$/, (d, c) => { const a = { id: c.id ?? novoId(), quem: texto(c.quem), valor: dinheiro(c.valor), data: c.data > d.hoje ? falha('futuro') : c.data, nota: opcional(c.nota), tipo: c.tipo ?? 'Guardado' }; return { ...d, aportes: d.aportes.some((x) => x.id === a.id) ? trocar(d.aportes, a.id, () => a) : [a, ...d.aportes] }; }],
   [/^\/aportes\/([^/]+)\/excluir$/, (d, c, id) => ({ ...d, aportes: sem(d.aportes, id), presentes: d.presentes.map((x) => ({ ...x, promessas: trocar(x.promessas, id, (p) => ({ ...p, recebidaEm: null })) })) })],
   [/^\/saldo$/, (d, c) => {
     const v = lerReais(c.saldo) ?? falha('valor'), mudou = v - situacao(d).caixa;
@@ -61,9 +69,24 @@ const rotas = [
     return { ...d, itens: trocar(d.itens, id, (i) => (i.parcelas.some((p) => p.pagoEm) ? falha('pago') : { ...i, contratado: total, contratadas: i.porPessoa == null ? null : c.pessoas ? inteiro(c.pessoas, 1, 5000, 'quantidade') : i.contratadas ?? null, parcelas: valores.map((valor, n) => ({ id: novoId(), numero: n + 1, valor, vencimento: somarMeses(c.primeira, n), pagoEm: null })) })) };
   }],
   [/^\/orcamento\/([^/]+)\/pessoas$/, (d, c, id) => ({ ...d, itens: trocar(d.itens, id, (i) => ({ ...i, contratadas: inteiro(c.pessoas, 1, 5000, 'quantidade') })) })],
-  [/^\/orcamento\/([^/]+)\/excluir$/, (d, c, id) => (d.itens.find((i) => i.id === id)?.parcelas.some((p) => p.pagoEm) ? falha('pago') : { ...d, itens: sem(d.itens, id) })],
+  [/^\/orcamento\/([^/]+)\/excluir$/, (d, c, id) => (d.itens.find((i) => i.id === id)?.parcelas.some((p) => p.pagoEm) ? falha('pago') : { ...d, itens: sem(d.itens, id), fornecedores: d.fornecedores.filter((f) => f.itemId !== id) })],
   [/^\/orcamento\/([^/]+)\/mover$/, (d, c, id) => ({ ...d, itens: mover(d.itens, id, c.para) })],
   [/^\/parcelas\/([^/]+)$/, (d, c, id) => ({ ...d, itens: d.itens.map((i) => ({ ...i, parcelas: trocar(i.parcelas, id, (p) => ({ ...p, pagoEm: c.pago === 'sim' ? d.hoje : null })) })) })],
+  [/^\/fornecedores$/, (d, c) => {
+    const novo = c.item ? null : { id: novoId(), categoria: 'Festa', contratado: null, minimo: 1, parcelas: [], ...lerItem({ descricao: c.novoItem }) };
+    return { ...d, itens: novo ? [...d.itens, novo] : d.itens, fornecedores: [...d.fornecedores, { id: c.id ?? novoId(), itemId: c.item || novo.id, situacao: 'Pensando', respostas: [], ...lerFornecedor(c) }] };
+  }],
+  [/^\/fornecedores\/cnpj$/, () => { throw new Error('A consulta de CNPJ funciona na conta de vocês. Aqui os fornecedores são inventados.'); }],
+  [/^\/fornecedores\/([^/]+)$/, (d, c, id) => mudarProposta(d, id, lerFornecedor(c))],
+  [/^\/fornecedores\/([^/]+)\/proposta$/, (d, c, id) => mudarProposta(d, id, { preco: c.preco ? dinheiro(c.preco) : null, porFora: dinheiro(c.porFora, true) })],
+  [/^\/fornecedores\/([^/]+)\/situacao$/, (d, c, id) => ({ ...soltar(d, id), fornecedores: trocar(d.fornecedores, id, (f) => ({ ...f, situacao: c.para })) })],
+  [/^\/fornecedores\/([^/]+)\/respostas$/, (d, c, id) => ({ ...d, fornecedores: trocar(d.fornecedores, id, (f) => {
+    let l = f.respostas;
+    for (const n of JSON.parse(c.respostas)) { const tem = l.find((y) => y.p === n.p), x = { p: n.p, r: juntarRespostas(tem?.r ?? '', n.r.trim(), n.antes?.trim()), minha: !!n.minha }; l = !x.r && !x.minha ? l.filter((y) => y.p !== x.p) : tem ? l.map((y) => (y.p === x.p ? x : y)) : [...l, x]; }
+    return { ...f, respostas: l };
+  }) })],
+  [/^\/fornecedores\/([^/]+)\/escolher$/, (d, c, id) => escolher(d, d.fornecedores.find((f) => f.id === id))],
+  [/^\/fornecedores\/([^/]+)\/excluir$/, (d, c, id) => ({ ...soltar(d, id), fornecedores: sem(d.fornecedores, id) })],
   [/^\/convites$/, (d, c) => {
     const novos = linhas(texto(c.lista)).map((l) => l.split(/[,;]/).map((n) => n.trim()).filter(Boolean)).filter((l) => l.length);
     if (!novos.length) falha('texto');

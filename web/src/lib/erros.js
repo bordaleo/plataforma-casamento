@@ -1,5 +1,6 @@
 // O que cada recusa do servidor quer dizer, em português.
 export const erros = {
+  mudouitem: 'Este item saiu da festa agora mesmo. Fechem a janela e escolham outro.', cnpj: 'Este CNPJ não existe. Confiram os 14 números.', cnpjnao: 'O cadastro público não conhece este CNPJ. Confiram com o fornecedor.', cnpjfora: 'A consulta não respondeu agora. Tentem daqui a pouco, ou vejam no site da Receita Federal.',
   mudou: 'O casal mudou este convite agora há pouco. Confiram os nomes e mandem de novo.', prazodepois: 'O prazo para responder precisa ser até o dia da festa.',
   prazo: 'O prazo para responder terminou. Falem direto com o casal.', resposta: 'Falta dizer se cada pessoa vai ou não.', mes: 'Escolham um mês entre hoje e a festa.', acabou: 'Alguém escolheu parte deste presente agora mesmo. Confira o que ainda está livre.',
   recebido: 'O casal já recebeu este presente, então ele não pode mais ser apagado.', promessa: 'Há um presente prometido aqui. Resolvam a promessa antes de tirar da lista.', pessoas: 'Cada linha é um convite, com 1 a 20 pessoas. Ponham cada família em uma linha.', muitos: 'A lista chegou ao limite.',

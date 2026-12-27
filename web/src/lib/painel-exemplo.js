@@ -7,13 +7,15 @@ import { chaveDe, montar, ocupacao, sentarTodos } from './salao.js';
 
 const maisMeses = (n, d = 10) => { const h = new Date(); return new Date(Date.UTC(h.getFullYear(), h.getMonth() + n, d)).toISOString().slice(0, 10); };
 
+const emDiasDe = (n) => { const h = new Date(); return new Date(Date.UTC(h.getFullYear(), h.getMonth(), h.getDate() + n)).toISOString().slice(0, 10); };
+
 // Noventa pessoas inventadas. As 23 primeiras têm lugar com os R$ 7.400 do exemplo; a seguinte é a Prima Tati.
 const familias = `Vó Dita, Seu Osmar|Tia Nice|Madrinha Ivone, Padrinho Zé|Bia, Rafa|Tia Lúcia, Tio Nando, Clara|Neide, Jairo|Paula, Téo, Iara|Marcos, Sônia|Dudu|Aline, Caetano|Dona Rita, Seu Valdir|Tio Jorge|Prima Tati|Beto da banda|Júlia, Caio|Dona Cida|Vera, Gustavo|Lia, Tomás|Renata, Otávio, Nina|Joana|Pedro, Marta|Seu Nelson, Dona Zilda|Camila, Igor|Fábio, Helena, Ravi|Sueli|Diego, Lara|Tereza, Mauro|Flávia, Bruno|Leandro|Rosa, Elias|Manu, Tiago|Regina, Paulo|Vanessa, André, Luna|Cauã|Elisa, Fred|Mônica, Sérgio|Gabi, Vítor|Cláudia, Hugo|Raul|Denise, Artur|Patrícia, Nilo|Alice, Joaquim|Simone, Edu, Theo|Yara|Luana, Mateus|Rogério, Ana|Cecília|Murilo, Duda, Zeca`.split('|').map((l) => l.split(', '));
 
 /** Refaz os números que dependem da lista, como o servidor faz. */
 export function comLista(d) {
   const nomes = d.convites.flatMap((c) => c.pessoas.filter((p) => p.resposta !== 'NaoVai').map((p) => p.nome));
-  return { ...d, itens: d.itens.map((i) => (i.porPessoa == null ? i : { ...i, previsto: i.porPessoa * nomes.length, contratadas: i.contratado == null ? null : i.contratadas ?? null, unidades: nomes.length || null, nomes })) };
+  return { ...d, itens: d.itens.map((i) => (i.porPessoa == null ? { ...i, fixo: 0 } : { ...i, fixo: i.fixo ?? 0, previsto: nomes.length ? i.porPessoa * nomes.length + (i.fixo ?? 0) : 0, contratadas: i.contratado == null ? null : i.contratadas ?? null, unidades: nomes.length || null, nomes })) };
 }
 
 /** Põe cada pessoa na cadeira pedida, com as mesmas recusas do servidor. */
@@ -58,6 +60,11 @@ export function painelDeExemplo() {
       { id: 'g2', nome: 'Uma hora de pista', descricao: 'O DJ toca mais uma.', valor: 44000, partes: 5, foto: fotoDe('festa-pista'), loja: null, promessas: [{ ...promessa('m2', 'Bia', 1, 44000, 0, 'Quero ouvir Tim Maia!'), avisadaEm: new Date().toISOString() }] },
       { id: 'g3', nome: 'A primeira foto do álbum', descricao: 'Entra na parte da fotógrafa.', valor: 10000, partes: 10, foto: fotoDe('festa-foto'), loja: null, promessas: [] },
       ...['panelas', 'airfryer', 'jogo-cama', 'viagem-praia', 'viagem-hotel', 'tacas'].map((id) => ({ id: `g-${id}`, ...comoPresente(doCatalogo(id)), promessas: [] })),
+    ],
+    fornecedores: [
+      { id: 'f1', itemId: 'foto', tipo: 'foto', nome: 'Estúdio Lume', contato: '@estudiolume.exemplo', cnpj: null, preco: 410000, porPessoa: false, porFora: 45000, situacao: 'Conversando', reuniaoDia: emDiasDe(6), reuniaoHora: '19:30', nota: 'Indicação da prima da Marina.', respostas: [] },
+      { id: 'f2', itemId: 'foto', tipo: 'foto', nome: 'Bruna Retratos', contato: null, cnpj: null, preco: 390000, porPessoa: false, porFora: 0, situacao: 'Pensando', reuniaoDia: null, reuniaoHora: null, nota: null, respostas: [] },
+      { id: 'f3', itemId: 'jantar', tipo: 'comida', nome: 'Panela de Barro Buffet', contato: null, cnpj: null, preco: 15200, porPessoa: true, porFora: 60000, situacao: 'Pensando', reuniaoDia: null, reuniaoHora: null, nota: 'Serve comida mineira. Pedir para provar.', respostas: [] },
     ],
     hoje: new Date(Date.UTC(h.getFullYear(), h.getMonth(), h.getDate())).toISOString().slice(0, 10),
     evento: { id: 'exemplo', nome: casal.nomes, data: maisMeses(14, 26), meta: casal.meta, porMes: 150000, ondeGuarda: 'Caixinha do banco', rende: 'Cdi', porcentoDoCdi: 100, conferidoEm: maisMeses(0, 1), escolherLugar: true, mostrarNomes: true, foto: '/fotos/mirante-1280.webp', convite: null, pessoas: ['Marina', 'Davi'], endereco: 'marina-e-davi', publicado: true, hora: '16:00', local: 'Sítio Boa Hora', enderecoDoLocal: 'Tiradentes, MG', traje: 'Confortável para dançar', recado: 'A gente se conheceu numa festa em que ninguém queria ir embora. Queremos outra igual, com vocês.', comoPresentear: null, pix: { nome: 'Marina Alves', tipo: 'Email', chave: 'ma…@exemplo.com', quem: 'Marina', minha: true }, pixNovo: null, confirmarAte: maisMeses(13, 26) },

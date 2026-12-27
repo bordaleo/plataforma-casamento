@@ -4,6 +4,7 @@ const minusculo = (n) => (n === n.toUpperCase() ? n : n[0].toLowerCase() + n.sli
 const deIso = (iso) => new Date(iso + 'T12:00:00');
 export const dia = (iso) => deIso(iso).toLocaleDateString('pt-BR', { day: 'numeric', month: 'short', year: 'numeric' }).replaceAll(' de ', ' ').replace('.', '');
 export const diaLongo = (iso) => deIso(iso).toLocaleDateString('pt-BR', { day: 'numeric', month: 'long', year: 'numeric' });
+export const diaDaSemana = (iso) => deIso(iso).toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }).replace('-feira', '');
 export const emReais = (c) => (c / 100).toLocaleString('pt-BR', { minimumFractionDigits: c % 100 ? 2 : 0 });
 
 /** Mês, por extenso, `n` meses depois de hoje. */

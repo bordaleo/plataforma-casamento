@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { fluxo, lerReais, pagamentos, parcelar, podemosFechar, seFosseHoje, situacao, mesesRestantes, historico, projetar, taxaDoMes } from '../src/lib/contas.js';
+import { fluxo, lerReais, maiorQueCabe, pagamentos, parcelar, podemosFechar, seFosseHoje, situacao, mesesRestantes, historico, projetar, taxaDoMes } from '../src/lib/contas.js';
 import { casal, itens, parcelasDoCartorio, ritmo } from '../src/lib/exemplo.js';
 import { painelDeExemplo } from '../src/lib/painel-exemplo.js';
 
@@ -41,6 +41,28 @@ test('toda saída sugerida realmente faz o contrato caber', () => {
     for (const s of podemosFechar(base).saidas) { vistos++; assert.equal(podemosFechar({ ...base, [s.tipo]: s.valor }).furo, null, JSON.stringify({ base, s })); }
   }
   assert.ok(vistos > 20);
+});
+
+test('o maior contrato que cabe realmente cabe, e R$ 100 a mais já não cabe', () => {
+  const base = { guardado: 740000, porMes: 150000, meses: 10, total: 9000000, entrada: 4500000, vezes: 3 }, m = maiorQueCabe(base);
+  assert.ok(m.total > 0 && m.total < base.total); assert.equal(podemosFechar({ ...base, ...m }).furo, null);
+  assert.ok(podemosFechar({ ...base, total: m.total + 20000, entrada: m.entrada + 10000 }).furo);
+  assert.equal(maiorQueCabe({ ...base, guardado: 0, porMes: 0 }).total, 0);
+});
+test('a entrada que arredonda para zero não esconde o maior contrato, e o mês da festa é o do calendário', () => {
+  assert.equal(maiorQueCabe({ guardado: 30000, porMes: 240000, meses: 5, total: 5200000, entrada: 70000, vezes: 2 }).total, 750000);
+  const r = podemosFechar({ guardado: 900000, porMes: 0, meses: 13, festa: 14, total: 140000, entrada: 0, vezes: 14 }); assert.equal(r.depois.length, 0); assert.equal(r.linhas.at(-1).mes, 14);
+});
+test('simular zero é não guardar nada, e não o ritmo de antes', () => {
+  const d = painelDeExemplo(); assert.equal(situacao(d, 0).plano, 0); assert.ok(situacao(d, 0).noDia < situacao(d, 50000).noDia);
+});
+test('parcela depois da festa e folga pequena aparecem', () => {
+  const r = podemosFechar({ guardado: 100000, porMes: 0, meses: 2, total: 98000, entrada: 0, vezes: 4 }); assert.equal(r.depois.length, 2); assert.equal(r.furo, null); assert.equal(r.apertado, true);
+  assert.equal(podemosFechar({ guardado: 900000, porMes: 0, meses: 6, total: 100000, entrada: 0, vezes: 2 }).apertado, false);
+});
+test('a taxa fixa é paga antes do primeiro lugar', () => {
+  const i = { id: 1, porPessoa: 10000, fixo: 50000, unidades: 10, valor: 150000 };
+  assert.equal(seFosseHoje(40000, [i]).itens[0].cobertas, 0); assert.equal(seFosseHoje(75000, [i]).itens[0].cobertas, 2);
 });
 
 test('meses restantes seguem a regra do C#', () => {
