@@ -76,15 +76,15 @@ Licença Unsplash. Cortadas em quadrado por `web/ferramentas/presentes.py` e gra
 | facas | @zelebb | https://unsplash.com/photos/a-couple-of-knives-sitting-on-top-of-a-cutting-board-OtlyMBQC3ow |
 | assadeiras | @jsnbrsc | https://unsplash.com/photos/rectangular-white-tray-jJDyk_7LXuw |
 | tabua | @sergeykotenev | https://unsplash.com/photos/a-wooden-cutting-board-surrounded-by-various-ingredients-AqEtPR8ahdQ |
-| airfryer | @enginakyurt | https://unsplash.com/photos/a-black-pan-filled-with-potatoes-on-top-of-a-table-VflFcUICykI |
+| airfryer | FOX (Pexels) | https://www.pexels.com/photo/device-on-kitchen-counter-26510349/ |
 | jantar-louca | @norevisions | https://unsplash.com/photos/yellow-apple-fruit-on-white-round-plate-Pu0sndkokuA |
 | tacas | @corina_rainer_ | https://unsplash.com/photos/a-group-of-wine-glasses-xx-qrRRNabQ |
 | talheres | @kommumikation | https://unsplash.com/photos/a-silver-spoon-sitting-on-a-table-YNwOnhdmHb0 |
 | batedeira | @geertjecaliguire | https://unsplash.com/photos/a-bowl-filled-with-eggs-next-to-a-carton-of-eggs-VbaAT0fbXvY |
-| liquidificador | @nature_zen | https://unsplash.com/photos/pineapple-juice-in-clear-plastic-cup-6Pr6urLHMXc |
+| liquidificador | Lisa Fotios (Pexels) | https://www.pexels.com/photo/smoothie-ingredients-blending-in-blender-17890637/ |
 | micro-ondas | @nguyendhn | https://unsplash.com/photos/a-white-microwave-oven-sitting-on-top-of-a-wooden-counter-u--nU1njg0A |
 | panela-ferro | @cookerking | https://unsplash.com/photos/blue-and-white-labeled-can-0YK6-Gx85P4 |
-| cafeteira | @socialcut | https://unsplash.com/photos/a-breakfast-tray-with-coffee-croissants-and-croissants-hlkmA5Tw3Gk |
+| cafeteira | Seljan Salimova (Pexels) | https://www.pexels.com/photo/stylish-kitchen-counter-with-green-espresso-machine-32206208/ |
 | festa-mesa | a mesma de `mesa-velas`, acima | |
 | festa-pista | a mesma de `pista-1`, acima | |
 | festa-foto | a mesma de `fotografa`, acima | |
