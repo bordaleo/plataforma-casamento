@@ -16,6 +16,8 @@ public class RegrasSoltas
     [InlineData("31–98888–7777")] [InlineData("31_98888_7777")] [InlineData("conta 123456 no nome da Lia")]
     [InlineData("CNPJ 11 222 333/0001-81")] [InlineData("11 222 333 0001 81")] [InlineData("conta 12.345-6")] [InlineData("Pix 31 98 888 7777")] [InlineData("31 9 88 88 77 77 é o nosso zap")]
     [InlineData("Código Pix: 31988887777")] [InlineData("Código 31988887777, que é a chave Pix")] [InlineData("código 52998224725")] [InlineData("Pedido no 12. Pix 31988887777")]
+    [InlineData("Nosso pedido é simples: transfiram para 31 98888-7777")] [InlineData("Nosso pedido: mandem para 31988887777")] [InlineData("Só um pedido: avisem a Ana, 31 98888-7777")] [InlineData("Pedido (31) 98888-7777")] [InlineData("Código 31 98888-7777")]
+    [InlineData("Chave Pix, código 31988887777")] [InlineData("Pix: usem o código 31988887777")] [InlineData("Conta corrente 12.345-X")]
     public void Reconhece_chave_e_conta_no_texto(string texto) => Assert.True(Pix.EstaNoTexto(texto));
 
     [Theory]
@@ -24,7 +26,8 @@ public class RegrasSoltas
     [InlineData("Lista número 000.111.222-33")] [InlineData("A lua de mel é por conta de vocês, 2 pessoas em 2027")] [InlineData("Combinem com a madrinha")]
     [InlineData("A agência 360 Viagens cuida da lua de mel")] [InlineData("Pedido 21 3456-7890 na loja")] [InlineData("https://loja.com/lista/11912345678")]
     [InlineData("Vejam http://loja.com.br/p?id=31988887777 e escolham")] [InlineData("Código 1234567890, dúvida no zap")]
-    [InlineData("www.loja.com.br/lista/31988887777")] [InlineData("Lista em loja.com.br/l/31988887777")] [InlineData("Código da lista de casamento: 11987654321")] [InlineData("Pedido nº 11987654321")]
+    [InlineData("www.loja.com.br/lista/31988887777")] [InlineData("Lista em loja.com.br/l/31988887777")] [InlineData("Código da lista de casamento: 11987654321")] [InlineData("Pedido nº 11987654321")] [InlineData("Código da lista de presentes na Loja Azul: 11987654321")]
+    [InlineData("Retirem a chave do chalé: 18/9/2027 - 20/09")]
     [InlineData("Conta: 2.500 convidados")] [InlineData("Pix até 10/09/2027, às 16:30")]
     [InlineData("Agência 2027 de turismo")] [InlineData("Conta: 2500 convidados")] [InlineData("Por conta 1500 pessoas vieram")] [InlineData("Fone de ouvido, pedido 21 3456-7890")]
     public void Texto_comum_nao_e_confundido_com_chave(string texto) => Assert.False(Pix.EstaNoTexto(texto));
