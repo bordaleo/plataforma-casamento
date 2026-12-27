@@ -20,6 +20,7 @@ public class AppDb(DbContextOptions<AppDb> opcoes) : IdentityUserContext<Usuario
     public DbSet<Parcela> Parcelas => Set<Parcela>();
     public DbSet<Convite> Convites => Set<Convite>();
     public DbSet<Convidado> Convidados => Set<Convidado>();
+    public DbSet<Peca> Pecas => Set<Peca>();
     public DbSet<Presente> Presentes => Set<Presente>();
     public DbSet<Promessa> Promessas => Set<Promessa>();
     public DbSet<DataProtectionKey> DataProtectionKeys => Set<DataProtectionKey>();
@@ -36,6 +37,9 @@ public class AppDb(DbContextOptions<AppDb> opcoes) : IdentityUserContext<Usuario
         c.Properties<decimal>().HavePrecision(14, 2);
         c.Properties<TipoEvento>().HaveConversion<string>().HaveMaxLength(20);
         c.Properties<Resposta>().HaveConversion<string>().HaveMaxLength(20);
+        c.Properties<TipoDePeca>().HaveConversion<string>().HaveMaxLength(20);
+        c.Properties<TipoAporte>().HaveConversion<string>().HaveMaxLength(20);
+        c.Properties<Rende>().HaveConversion<string>().HaveMaxLength(20);
         c.Properties<Papel>().HaveConversion<string>().HaveMaxLength(20);
     }
 
@@ -48,6 +52,7 @@ public class AppDb(DbContextOptions<AppDb> opcoes) : IdentityUserContext<Usuario
         m.Entity<Evento>(e =>
         {
             e.Property(x => x.Nome).HasMaxLength(120);
+            e.Property(x => x.OndeGuarda).HasMaxLength(60);
             e.Property(x => x.CodigoConvite).HasMaxLength(64);
             e.HasIndex(x => x.CodigoConvite).IsUnique();
             e.Property(x => x.Endereco).HasMaxLength(40);
@@ -70,7 +75,7 @@ public class AppDb(DbContextOptions<AppDb> opcoes) : IdentityUserContext<Usuario
             DoEvento(e);
             e.Property(x => x.Quem).HasMaxLength(80);
             e.Property(x => x.Nota).HasMaxLength(200);
-            e.ToTable(t => t.HasCheckConstraint("CK_Aportes_Valor", "\"Valor\" > 0"));
+            e.ToTable(t => t.HasCheckConstraint("CK_Aportes_Valor", "(\"Tipo\" = 'Retirada' and \"Valor\" < 0) or (\"Tipo\" <> 'Retirada' and \"Valor\" > 0)"));
         });
         m.Entity<ItemOrcamento>(e =>
         {
@@ -108,6 +113,17 @@ public class AppDb(DbContextOptions<AppDb> opcoes) : IdentityUserContext<Usuario
                 .HasForeignKey(x => new { x.EventoId, x.ConviteId }).HasPrincipalKey(x => new { x.EventoId, x.Id });
             e.Property(x => x.Nome).HasMaxLength(80);
             e.Property(x => x.Restricao).HasMaxLength(120);
+            // Quem apaga a peça levanta as pessoas antes; pôr nulo sozinho apagaria também o EventoId da chave.
+            e.HasOne<Peca>().WithMany().OnDelete(DeleteBehavior.NoAction)
+                .HasForeignKey(x => new { x.EventoId, x.MesaId }).HasPrincipalKey(x => new { x.EventoId, x.Id });
+            e.HasIndex(x => new { x.EventoId, x.MesaId, x.Cadeira }).IsUnique();
+            e.ToTable(t => t.HasCheckConstraint("CK_Convidados_Lugar", "(\"MesaId\" is null) = (\"Cadeira\" is null) and coalesce(\"Cadeira\", 0) >= 0"));
+        });
+        m.Entity<Peca>(e =>
+        {
+            DoEvento(e);
+            e.Property(x => x.Nome).HasMaxLength(40);
+            e.ToTable(t => t.HasCheckConstraint("CK_Pecas_Lugares", "case when \"Tipo\" in ('Redonda', 'Retangular') then \"Lugares\" between 1 and 20 else \"Lugares\" = 0 end"));
         });
         m.Entity<Presente>(e =>
         {

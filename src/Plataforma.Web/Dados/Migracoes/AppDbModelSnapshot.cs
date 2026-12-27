@@ -129,6 +129,11 @@ namespace Plataforma.Web.Dados.Migracoes
                         .HasMaxLength(80)
                         .HasColumnType("character varying(80)");
 
+                    b.Property<string>("Tipo")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
                     b.Property<decimal>("Valor")
                         .HasPrecision(14, 2)
                         .HasColumnType("numeric(14,2)");
@@ -139,7 +144,7 @@ namespace Plataforma.Web.Dados.Migracoes
 
                     b.ToTable("Aportes", t =>
                         {
-                            t.HasCheckConstraint("CK_Aportes_Valor", "\"Valor\" > 0");
+                            t.HasCheckConstraint("CK_Aportes_Valor", "(\"Tipo\" = 'Retirada' and \"Valor\" < 0) or (\"Tipo\" <> 'Retirada' and \"Valor\" > 0)");
                         });
                 });
 
@@ -149,10 +154,16 @@ namespace Plataforma.Web.Dados.Migracoes
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
 
+                    b.Property<int?>("Cadeira")
+                        .HasColumnType("integer");
+
                     b.Property<Guid>("ConviteId")
                         .HasColumnType("uuid");
 
                     b.Property<Guid>("EventoId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("MesaId")
                         .HasColumnType("uuid");
 
                     b.Property<string>("Nome")
@@ -178,7 +189,13 @@ namespace Plataforma.Web.Dados.Migracoes
 
                     b.HasIndex("EventoId", "ConviteId");
 
-                    b.ToTable("Convidados");
+                    b.HasIndex("EventoId", "MesaId", "Cadeira")
+                        .IsUnique();
+
+                    b.ToTable("Convidados", t =>
+                        {
+                            t.HasCheckConstraint("CK_Convidados_Lugar", "(\"MesaId\" is null) = (\"Cadeira\" is null) and coalesce(\"Cadeira\", 0) >= 0");
+                        });
                 });
 
             modelBuilder.Entity("Plataforma.Web.Dominio.Convite", b =>
@@ -234,6 +251,9 @@ namespace Plataforma.Web.Dados.Migracoes
                         .HasMaxLength(300)
                         .HasColumnType("character varying(300)");
 
+                    b.Property<DateOnly?>("ConferidoEm")
+                        .HasColumnType("date");
+
                     b.Property<DateOnly?>("ConfirmarAte")
                         .HasColumnType("date");
 
@@ -257,6 +277,9 @@ namespace Plataforma.Web.Dados.Migracoes
                         .HasColumnType("text[]")
                         .HasDefaultValueSql("'{}'");
 
+                    b.Property<bool>("EscolherLugar")
+                        .HasColumnType("boolean");
+
                     b.Property<string>("Foto")
                         .HasColumnType("text");
 
@@ -271,10 +294,25 @@ namespace Plataforma.Web.Dados.Migracoes
                         .HasPrecision(14, 2)
                         .HasColumnType("numeric(14,2)");
 
+                    b.Property<bool>("MostrarNomes")
+                        .HasColumnType("boolean");
+
                     b.Property<string>("Nome")
                         .IsRequired()
                         .HasMaxLength(120)
                         .HasColumnType("character varying(120)");
+
+                    b.Property<string>("OndeGuarda")
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)");
+
+                    b.Property<decimal>("PorMes")
+                        .HasPrecision(14, 2)
+                        .HasColumnType("numeric(14,2)");
+
+                    b.Property<decimal>("PorcentoDoCdi")
+                        .HasPrecision(14, 2)
+                        .HasColumnType("numeric(14,2)");
 
                     b.Property<bool>("Publicado")
                         .HasColumnType("boolean");
@@ -282,6 +320,11 @@ namespace Plataforma.Web.Dados.Migracoes
                     b.Property<string>("Recado")
                         .HasMaxLength(1000)
                         .HasColumnType("character varying(1000)");
+
+                    b.Property<string>("Rende")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
 
                     b.Property<string>("Tipo")
                         .IsRequired()
@@ -419,6 +462,52 @@ namespace Plataforma.Web.Dados.Migracoes
                         .IsUnique();
 
                     b.ToTable("Parcelas");
+                });
+
+            modelBuilder.Entity("Plataforma.Web.Dominio.Peca", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("EventoId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("Giro")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("Lugares")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Nome")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)");
+
+                    b.Property<int>("Ordem")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Tipo")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<decimal>("X")
+                        .HasPrecision(14, 2)
+                        .HasColumnType("numeric(14,2)");
+
+                    b.Property<decimal>("Y")
+                        .HasPrecision(14, 2)
+                        .HasColumnType("numeric(14,2)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("EventoId");
+
+                    b.ToTable("Pecas", t =>
+                        {
+                            t.HasCheckConstraint("CK_Pecas_Lugares", "case when \"Tipo\" in ('Redonda', 'Retangular') then \"Lugares\" between 1 and 20 else \"Lugares\" = 0 end");
+                        });
                 });
 
             modelBuilder.Entity("Plataforma.Web.Dominio.Presente", b =>
@@ -638,6 +727,12 @@ namespace Plataforma.Web.Dados.Migracoes
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
+                    b.HasOne("Plataforma.Web.Dominio.Peca", null)
+                        .WithMany()
+                        .HasForeignKey("EventoId", "MesaId")
+                        .HasPrincipalKey("EventoId", "Id")
+                        .OnDelete(DeleteBehavior.NoAction);
+
                     b.Navigation("Convite");
                 });
 
@@ -694,6 +789,15 @@ namespace Plataforma.Web.Dados.Migracoes
                         .IsRequired();
 
                     b.Navigation("Item");
+                });
+
+            modelBuilder.Entity("Plataforma.Web.Dominio.Peca", b =>
+                {
+                    b.HasOne("Plataforma.Web.Dominio.Evento", null)
+                        .WithMany()
+                        .HasForeignKey("EventoId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("Plataforma.Web.Dominio.Presente", b =>

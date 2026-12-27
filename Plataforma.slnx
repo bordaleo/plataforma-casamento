@@ -1,6 +1,5 @@
 <Solution>
   <Folder Name="/src/">
-    <Project Path="src/Plataforma.Navegador/Plataforma.Navegador.csproj" />
     <Project Path="src/Plataforma.Nucleo/Plataforma.Nucleo.csproj" />
     <Project Path="src/Plataforma.Web/Plataforma.Web.csproj" />
   </Folder>

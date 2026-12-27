@@ -78,6 +78,17 @@ public static class Painel
 
     public static void MapPainel(this WebApplication app)
     {
+        // Endereço que não existe e erro nosso têm página própria, no mesmo estilo do site. O status já vem definido.
+        foreach (var (rota, arquivo) in new[] { ("/nao-encontrado", "404.html"), ("/erro", "erro.html") })
+            app.Map(rota, async http =>
+            {
+                var pagina = Path.Combine(Pasta(app), arquivo);
+                if (!File.Exists(pagina)) return;
+                http.Response.Headers.ContentSecurityPolicy = "frame-ancestors 'none'";
+                http.Response.ContentType = "text/html; charset=utf-8";
+                await http.Response.SendFileAsync(pagina);
+            }).DisableAntiforgery();
+
         app.MapGet("/api/eu", async (HttpContext http, IAntiforgery anti, AppDb db) =>
         {
             http.Response.Headers.CacheControl = "no-store";
@@ -97,11 +108,12 @@ public static class Painel
             return c is null ? Results.NotFound() : Results.Json(c);
         }).RequireAuthorization();
 
-        app.MapGet("/api/e/{eventoId:guid}", async (HttpContext http, AcessoAoEvento acesso, AppDb db, Relogio relogio) =>
+        app.MapGet("/api/e/{eventoId:guid}", async (HttpContext http, AcessoAoEvento acesso, AppDb db, Relogio relogio, Taxas taxas) =>
         {
             http.Response.Headers.CacheControl = "no-store";
             var e = acesso.Evento!;
             var aportes = await db.Aportes.AsNoTracking().OrderByDescending(a => a.Data).ThenByDescending(a => a.Id).ToListAsync();
+            var pecas = await RotasDoSalao.Pecas(db);
             var convites = await db.Convites.AsNoTracking().Include(c => c.Convidados).OrderBy(c => c.Ordem).ThenBy(c => c.Id).ToListAsync();
             var presentes = await db.Presentes.AsNoTracking().Include(p => p.Promessas).OrderBy(p => p.Ordem).ThenBy(p => p.Id).ToListAsync();
             // Quem disse que não vai sai da conta; quem ainda não respondeu continua, para o casal não ser pego de surpresa.
@@ -111,19 +123,21 @@ public static class Painel
             return Results.Json(new
             {
                 relogio.Hoje,
-                Evento = new { e.Id, e.Nome, e.Data, Meta = Centavos(e.Meta), e.Foto, e.Endereco, e.Publicado, Hora = e.Hora?.ToString("HH:mm"), e.Local, e.EnderecoDoLocal, e.Traje, e.Recado, e.ComoPresentear, e.ConfirmarAte, Convite = e.CodigoConvite, Pessoas = e.Membros.Select(m => m.Usuario!.Nome) },
-                Aportes = aportes.Select(a => new { a.Id, a.Quem, Valor = Centavos(a.Valor), a.Data, a.Nota, Presente = dePresente.Contains(a.Id) }),
+                Taxas = taxas.Atuais,
+                Evento = new { e.Id, e.Nome, e.Data, Meta = Centavos(e.Meta), PorMes = Centavos(e.PorMes), e.OndeGuarda, Rende = e.Rende.ToString(), e.PorcentoDoCdi, e.ConferidoEm, e.Foto, e.Endereco, e.Publicado, Hora = e.Hora?.ToString("HH:mm"), e.Local, e.EnderecoDoLocal, e.Traje, e.Recado, e.ComoPresentear, e.ConfirmarAte, e.EscolherLugar, e.MostrarNomes, Convite = e.CodigoConvite, Pessoas = e.Membros.OrderBy(m => m.Usuario!.Nome).ThenBy(m => m.UsuarioId).Select(m => m.Usuario!.Nome) },
+                Aportes = aportes.Select(a => new { a.Id, Tipo = a.Tipo.ToString(), a.Quem, Valor = Centavos(a.Valor), a.Data, a.Nota, Presente = dePresente.Contains(a.Id) }),
                 Itens = itens.Select(i => new
                 {
                     i.Id, Nome = i.Descricao, i.Categoria, i.Fornecedor, i.Contato, Previsto = Centavos(i.PorPessoa * lista.Length ?? i.Previsto), PorPessoa = i.PorPessoa is { } pp ? Centavos(pp) : (long?)null,
-                    Contratado = i.Contratado is { } c ? Centavos(c) : (long?)null, Unidades = i.PorPessoa is null ? i.Unidades : lista.Length > 0 ? lista.Length : null, Minimo = i.MinimoDeUnidades, Nomes = i.PorPessoa is null ? [.. i.Nomes] : lista,
+                    Contratado = i.Contratado is { } c ? Centavos(c) : (long?)null, Contratadas = i is { PorPessoa: not null, Contratado: not null } ? i.Unidades : null, Unidades = i.PorPessoa is null ? i.Unidades : lista.Length > 0 ? lista.Length : null, Minimo = i.MinimoDeUnidades, Nomes = i.PorPessoa is null ? [.. i.Nomes] : lista,
                     Parcelas = i.Parcelas.OrderBy(p => p.Numero).Select(p => new { p.Id, p.Numero, Valor = Centavos(p.Valor), p.Vencimento, p.PagoEm }),
                 }),
                 Convites = convites.Select(c => new
                 {
                     c.Id, c.Nome, c.Codigo, c.Recado, c.RespondidoEm,
-                    Pessoas = c.Convidados.OrderBy(p => p.Ordem).ThenBy(p => p.Id).Select(p => new { p.Id, p.Nome, Resposta = p.Resposta.ToString(), p.Restricao }),
+                    Pessoas = c.Convidados.OrderBy(p => p.Ordem).ThenBy(p => p.Id).Select(p => new { p.Id, p.Nome, Resposta = p.Resposta.ToString(), p.Restricao, p.MesaId, p.Cadeira }),
                 }),
+                Salao = pecas,
                 Presentes = presentes.Select(p => new
                 {
                     p.Id, p.Nome, p.Descricao, Valor = Centavos(p.Valor), p.Partes,

@@ -9,6 +9,10 @@ public interface IDoEvento
 }
 
 public enum TipoEvento { Casamento, ChaDePanela, ChaDeCasaNova, Noivado }
+/// <summary>Guardado é o esforço do mês; Inicial é o que já existia antes; Rendimento é o que o banco pagou; Retirada é negativa.</summary>
+public enum TipoAporte { Guardado, Inicial, Rendimento, Retirada }
+/// <summary>Como o dinheiro rende onde o casal guarda.</summary>
+public enum Rende { NaoInformado, NaoRende, Cdi, Poupanca }
 public enum Papel { Casal, Cerimonialista }
 
 public class Usuario : IdentityUser
@@ -26,6 +30,14 @@ public class Evento
     public required string Nome { get; set; }
     public DateOnly? Data { get; set; }
     public decimal Meta { get; set; }
+    /// <summary>Quanto combinaram guardar por mês, somando os dois. Zero: ainda não combinaram.</summary>
+    public decimal PorMes { get; set; }
+    /// <summary>Nome livre do lugar onde o dinheiro está. A plataforma não acessa a conta do banco.</summary>
+    public string? OndeGuarda { get; set; }
+    public Rende Rende { get; set; }
+    public decimal PorcentoDoCdi { get; set; } = 100;
+    /// <summary>Último dia em que o casal conferiu o saldo com o do banco.</summary>
+    public DateOnly? ConferidoEm { get; set; }
     /// <summary>Endereço da foto, dado por IFotos.</summary>
     public string? Foto { get; set; }
     /// <summary>Parte final do endereço do site do casal: /c/marina-e-davi.</summary>
@@ -41,6 +53,10 @@ public class Evento
     /// <summary>Pix ou outra instrução do casal. Só aparece para quem abre pelo link do convite.</summary>
     public string? ComoPresentear { get; set; }
     public DateOnly? ConfirmarAte { get; set; }
+    /// <summary>Falso: só o casal marca os lugares. Verdadeiro: o convidado também escolhe o dele.</summary>
+    public bool EscolherLugar { get; set; }
+    /// <summary>Se um convidado vê, nas outras cadeiras, o primeiro nome de quem já confirmou.</summary>
+    public bool MostrarNomes { get; set; }
     /// <summary>Código de uso único para o parceiro entrar. Fica nulo depois de usado.</summary>
     public string? CodigoConvite { get; set; }
     public DateTime CriadoEm { get; set; } = DateTime.UtcNow;
@@ -60,6 +76,7 @@ public class Aporte : IDoEvento
 {
     public Guid Id { get; set; } = Guid.CreateVersion7();
     public Guid EventoId { get; set; }
+    public TipoAporte Tipo { get; set; }
     public required string Quem { get; set; }
     public decimal Valor { get; set; }
     public DateOnly Data { get; set; }
@@ -77,7 +94,7 @@ public class ItemOrcamento : IDoEvento
     public decimal Previsto { get; set; }
     /// <summary>Lugar na fila de importância: 1 é o que o casal não abre mão.</summary>
     public int Ordem { get; set; }
-    /// <summary>Quantidade, quando o item cresce aos poucos (90 lugares, 8 horas).</summary>
+    /// <summary>Quantidade, quando o item cresce aos poucos (90 lugares, 8 horas). No contrato por pessoa, para quantas pessoas ele foi fechado.</summary>
     public int? Unidades { get; set; }
     public int MinimoDeUnidades { get; set; } = 1;
     /// <summary>Preço por convidado da lista. Quando existe, quantidade, nomes e total vêm de Convidados.</summary>
@@ -128,8 +145,38 @@ public class Convidado : IDoEvento
     public Convite? Convite { get; set; }
     public required string Nome { get; set; }
     public int Ordem { get; set; }
-    public Resposta Resposta { get; set; }
+    public Resposta Resposta { get; private set; }
     public string? Restricao { get; set; }
+    /// <summary>Mesa e cadeira andam juntas: ou as duas, ou nenhuma. O banco não aceita duas pessoas na mesma.</summary>
+    public Guid? MesaId { get; private set; }
+    public int? Cadeira { get; private set; }
+
+    public void Sentar(Guid mesaId, int cadeira) => (MesaId, Cadeira) = (mesaId, cadeira);
+    public void Levantar() => (MesaId, Cadeira) = (null, null);
+
+    /// <summary>Único jeito de mudar a resposta: quem não vai libera a cadeira na mesma gravação.</summary>
+    public void Responder(Resposta resposta)
+    {
+        Resposta = resposta;
+        if (resposta == Resposta.NaoVai) Levantar();
+    }
+}
+
+public enum TipoDePeca { Redonda, Retangular, Pista, Palco, Bolo, Bar }
+
+/// <summary>O que ocupa o chão do salão. X e Y em metros a partir do centro; Y positivo fica perto de quem olha.</summary>
+public class Peca : IDoEvento
+{
+    public Guid Id { get; set; } = Guid.CreateVersion7();
+    public Guid EventoId { get; set; }
+    public TipoDePeca Tipo { get; set; }
+    public required string Nome { get; set; }
+    /// <summary>Cadeiras de 0 a Lugares - 1. Só mesa tem; o resto fica em zero.</summary>
+    public int Lugares { get; set; }
+    public decimal X { get; set; }
+    public decimal Y { get; set; }
+    public int Giro { get; set; }
+    public int Ordem { get; set; }
 }
 
 /// <summary>Presente em dinheiro, inteiro ou em partes iguais. O valor é o de cada parte.</summary>

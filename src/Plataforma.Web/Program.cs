@@ -4,7 +4,6 @@ using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
-using Plataforma.Web.Components;
 using Plataforma.Web.Dados;
 using Plataforma.Web.Dominio;
 using Plataforma.Web.Rotas;
@@ -13,8 +12,7 @@ using Plataforma.Web.Servicos;
 var builder = WebApplication.CreateBuilder(args);
 var config = builder.Configuration;
 
-builder.Services.AddRazorComponents().AddInteractiveWebAssemblyComponents();
-builder.Services.AddCascadingAuthenticationState();
+builder.Services.AddAntiforgery();
 builder.Services.AddDbContext<AppDb>((s, o) => o.UseNpgsql(s.GetRequiredService<IConfiguration>().GetConnectionString("Banco")
     ?? throw new InvalidOperationException("Falta a configuração ConnectionStrings:Banco.")));
 builder.Services.AddDataProtection().PersistKeysToDbContext<AppDb>().SetApplicationName("plataforma-casamento");
@@ -51,8 +49,9 @@ builder.Services.ConfigureApplicationCookie(o =>
 builder.Services.Configure<Marca>(config.GetSection("Marca"));
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddSingleton<Relogio>();
+builder.Services.AddSingleton<Taxas>();
+builder.Services.AddHostedService(s => s.GetRequiredService<Taxas>());
 builder.Services.AddScoped<AcessoAoEvento>();
-builder.Services.AddScoped<Resumo>();
 if (config["Email:Provedor"] == "brevo") builder.Services.AddHttpClient<IEnviaEmail, EmailBrevo>();
 else builder.Services.AddSingleton<IEnviaEmail, EmailEmArquivo>();
 var cloudinary = config["Fotos:Provedor"] == "cloudinary";
@@ -104,7 +103,7 @@ if (!app.Environment.IsDevelopment())
 app.Use(async (http, proximo) =>
 {
     var h = http.Response.Headers;
-    h.ContentSecurityPolicy = "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; img-src 'self' data:" + (cloudinary ? " https://res.cloudinary.com" : "") + "; "
+    h.ContentSecurityPolicy = "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:" + (cloudinary ? " https://res.cloudinary.com" : "") + "; "
         + "object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'";
     h.XContentTypeOptions = "nosniff";
     h["Referrer-Policy"] = "same-origin";   // links com segredo não vazam para outros sites
@@ -119,17 +118,14 @@ app.UseAuthorization();
 app.UseRateLimiter();
 app.UseAntiforgery();
 
-app.MapStaticAssets();
 app.MapGet("/saude", async (AppDb db) => await db.Database.CanConnectAsync() ? Results.Text("ok") : Results.StatusCode(503));
 app.MapConta();
 app.MapEvento();
 app.MapFesta();
+app.MapSalao();
 app.MapConvidado();
 app.MapPainel();
-app.MapDemonstracao();
-app.MapRazorComponents<App>()
-    .AddInteractiveWebAssemblyRenderMode()
-    .AddAdditionalAssemblies(typeof(Plataforma.Navegador.PodemosFechar).Assembly);
+app.MapGet("/api/taxas", (Taxas t) => Results.Json(new { taxas = t.Atuais }));   // o simulador do site usa a mesma taxa do painel
 
 app.Run();
 

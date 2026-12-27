@@ -19,8 +19,10 @@ public static class RotasDeEvento
 
     private static void LerUnidades(Formulario f, ItemOrcamento i)
     {
-        i.Unidades = f.InteiroOpcional("unidades", 1, 5000);
-        i.PorPessoa = f.ValorOpcional("porPessoa");
+        var (unidades, porPessoa) = (f.InteiroOpcional("unidades", 1, 5000), f.ValorOpcional("porPessoa"));
+        // No contrato por pessoa, a quantidade é a que foi contratada: só um contrato novo muda.
+        i.Unidades = porPessoa is null || i.Contratado is null ? unidades : i.PorPessoa is null ? null : i.Unidades;
+        i.PorPessoa = porPessoa;
         i.MinimoDeUnidades = f.InteiroOpcional("minimo", 1, 5000) ?? 1;
         i.Nomes = [.. (f.TextoOpcional("nomes", 20_000) ?? "").Split('\n', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries)
             .Select(n => n.Length > 80 ? n[..(char.IsHighSurrogate(n[79]) ? 79 : 80)] : n).Take(5000)];   // quem passa do número de lugares fica na espera, e não some
@@ -31,15 +33,24 @@ public static class RotasDeEvento
         app.MapPost("/eventos", async (IFormCollection campos, HttpContext http, AppDb db) =>
         {
             var f = new Formulario(campos);
+            var (id, quem) = (IdDoEnvio(campos), http.User.Id()!);
             var evento = new Evento
             {
-                Nome = f.Texto("nome", 120), Tipo = f.Opcao<TipoEvento>("tipo"),
+                Id = id, Nome = f.Texto("nome", 120), Tipo = f.Opcao<TipoEvento>("tipo"),
                 Data = f.DataOpcional("data"), Meta = f.Valor("meta", aceitaZero: true), CodigoConvite = NovoSegredo(),
             };
             if (!f.Ok) return Voltar("/eventos/novo", "erro", f.Erro!);
-            evento.Membros.Add(new() { UsuarioId = http.User.Id()!, Papel = Papel.Casal });
+            // O mesmo envio repetido depois de uma queda de conexão abre o casamento que já nasceu, com o que a pessoa corrigiu nesse meio-tempo.
+            if (await db.Eventos.FirstOrDefaultAsync(e => e.Id == id && e.Membros.Any(m => m.UsuarioId == quem)) is { } nascido)
+            {
+                (nascido.Nome, nascido.Data, nascido.Meta) = (evento.Nome, evento.Data, evento.Meta);
+                await db.SaveChangesAsync();
+                return Results.LocalRedirect($"/e/{id}");
+            }
+            evento.Membros.Add(new() { UsuarioId = quem, Papel = Papel.Casal });
             db.Eventos.Add(evento);
-            await db.SaveChangesAsync();
+            try { await db.SaveChangesAsync(); }
+            catch (DbUpdateException) { return Results.Conflict(); }
             return Results.LocalRedirect($"/e/{evento.Id}");
         }).RequireAuthorization();
 
@@ -106,16 +117,59 @@ public static class RotasDeEvento
         g.MapPost("/aportes", async (Guid eventoId, IFormCollection campos, AppDb db, Relogio relogio) =>
         {
             var f = new Formulario(campos);
-            var a = new Aporte { Id = IdDoEnvio(campos), Quem = f.Texto("quem", 80), Valor = f.Valor("valor"), Data = f.Data("data"), Nota = f.TextoOpcional("nota", 200) };
+            var a = new Aporte { Id = IdDoEnvio(campos), Tipo = campos["tipo"] == nameof(TipoAporte.Inicial) ? TipoAporte.Inicial : TipoAporte.Guardado, Quem = f.Texto("quem", 80), Valor = f.Valor("valor"), Data = f.Data("data"), Nota = f.TextoOpcional("nota", 200) };
             if (!f.Ok) return Voltar($"/e/{eventoId}/aportes", "erro", f.Erro!);
             if (a.Data > relogio.Hoje) return Voltar($"/e/{eventoId}/aportes", "erro", "futuro"); // promessa não é dinheiro guardado
-            if (!await db.Aportes.AnyAsync(x => x.Id == a.Id))
-            {
-                db.Add(a);
-                try { await db.SaveChangesAsync(); }
-                catch (DbUpdateException) { return Results.Conflict(); }
-            }
+            // O mesmo id é o mesmo envio: se a conexão caiu e a pessoa corrigiu o valor, vale o que está na tela.
+            if (await db.Aportes.FirstOrDefaultAsync(x => x.Id == a.Id) is { } ja) (ja.Tipo, ja.Quem, ja.Valor, ja.Data, ja.Nota) = (a.Tipo, a.Quem, a.Valor, a.Data, a.Nota);
+            else db.Add(a);
+            try { await db.SaveChangesAsync(); }
+            catch (DbUpdateException) { return Results.Conflict(); }
             return Results.LocalRedirect($"/e/{eventoId}?novo={a.Id}");
+        });
+
+        g.MapPost("/guardar", async (Guid eventoId, IFormCollection campos, AcessoAoEvento acesso, AppDb db) =>
+        {
+            var f = new Formulario(campos);
+            var (porMes, onde, rende) = (f.Valor("porMes", aceitaZero: true), f.TextoOpcional("onde", 60), f.Opcao<Rende>("rende"));
+            if (!f.Ok) return Voltar($"/e/{eventoId}", "erro", f.Erro!);
+            var porcento = rende == Rende.Cdi ? f.Valor("porcento") : 100;
+            if (!f.Ok || porcento > 300) return Voltar($"/e/{eventoId}", "erro", "porcento");
+            var e = acesso.Evento!;
+            (e.PorMes, e.OndeGuarda, e.Rende, e.PorcentoDoCdi) = (porMes, onde, rende, porcento);
+            await db.SaveChangesAsync();
+            return Voltar($"/e/{eventoId}", "aviso", "salvo");
+        });
+
+        // O casal lê o saldo no banco; a diferença para a conta daqui vira rendimento, depósito esquecido ou retirada.
+        g.MapPost("/saldo", async (Guid eventoId, IFormCollection campos, AppDb db, Relogio relogio) =>
+        {
+            var f = new Formulario(campos);
+            var (saldo, tipo, quem) = (f.Valor("saldo", aceitaZero: true), f.Opcao<TipoAporte>("foi"), f.Texto("quem", 80));
+            if (string.IsNullOrWhiteSpace(campos["saldo"])) return Voltar($"/e/{eventoId}", "erro", "valor");
+            if (!f.Ok || tipo == TipoAporte.Inicial) return Voltar($"/e/{eventoId}", "erro", f.Erro ?? "texto");
+            await using var t = await db.Database.BeginTransactionAsync();
+            // Trava o evento: se os dois conferirem juntos, a diferença entra uma vez só.
+            await db.Database.ExecuteSqlAsync($"select 1 from \"Eventos\" where \"Id\" = {eventoId} for update");
+            var id = IdDoEnvio(campos);
+            var antes = await db.Aportes.SumAsync(a => a.Valor) - await db.Parcelas.Where(p => p.PagoEm != null).SumAsync(p => p.Valor);
+            // O mesmo envio repetido com o mesmo saldo não muda nada; com o saldo corrigido, acerta o que já tinha entrado.
+            var ja = await db.Aportes.FirstOrDefaultAsync(a => a.Id == id);
+            var mudou = saldo - antes + (ja?.Valor ?? 0);
+            if (saldo != antes || ja is not null && campos["igual"] != "sim")   // repetido com outra origem ("guardamos", e não "rendeu"): vale a última
+            {
+                bool Combina(TipoAporte t) => mudou == 0 || mudou < 0 == (t == TipoAporte.Retirada);
+                // Na correção, a tela já pode mostrar o primeiro envio e chamar de retirada o que só diminui o rendimento.
+                if (ja is not null && !Combina(tipo)) tipo = ja.Tipo;
+                if (!Combina(tipo)) return Voltar($"/e/{eventoId}", "erro", "saldo");
+                if (ja is null) db.Add(new Aporte { Id = id, Tipo = tipo, Quem = quem, Valor = mudou, Data = relogio.Hoje, Nota = "Saldo conferido" });
+                else if (mudou == 0) db.Remove(ja);
+                else (ja.Tipo, ja.Quem, ja.Valor) = (tipo, quem, mudou);
+            }
+            (await db.Eventos.FirstAsync(e => e.Id == eventoId)).ConferidoEm = relogio.Hoje;
+            await db.SaveChangesAsync();
+            await t.CommitAsync();
+            return Voltar($"/e/{eventoId}", "aviso", "salvo");
         });
 
         g.MapPost("/aportes/{id:guid}/excluir", async (Guid eventoId, Guid id, IFormCollection _, AppDb db) =>
@@ -136,17 +190,19 @@ public static class RotasDeEvento
             var i = new ItemOrcamento
             {
                 Id = IdDoEnvio(campos), Categoria = f.Texto("categoria", 60), Descricao = f.Texto("descricao", 120),
-                Fornecedor = f.TextoOpcional("fornecedor", 120), Previsto = f.Valor("previsto", aceitaZero: true),
+                Fornecedor = f.TextoOpcional("fornecedor", 120), Contato = f.TextoOpcional("contato", 120), Previsto = f.Valor("previsto", aceitaZero: true),
                 Ordem = (await db.Itens.MaxAsync(x => (int?)x.Ordem) ?? 0) + 1,
             };
             LerUnidades(f, i);
             if (!f.Ok) return Voltar($"/e/{eventoId}/orcamento", "erro", f.Erro!);
-            if (!await db.Itens.AnyAsync(x => x.Id == i.Id))
+            if (await db.Itens.FirstOrDefaultAsync(x => x.Id == i.Id) is { } ja)
             {
-                db.Add(i);
-                try { await db.SaveChangesAsync(); }
-                catch (DbUpdateException) { return Results.Conflict(); }
+                (ja.Descricao, ja.Fornecedor, ja.Contato, ja.Previsto) = (i.Descricao, i.Fornecedor, i.Contato, i.Previsto);
+                LerUnidades(f, ja);
             }
+            else db.Add(i);
+            try { await db.SaveChangesAsync(); }
+            catch (DbUpdateException) { return Results.Conflict(); }
             return Voltar($"/e/{eventoId}/orcamento/{i.Id}", "aviso", "salvo");
         });
 
@@ -173,6 +229,7 @@ public static class RotasDeEvento
             var i = await db.Itens.Include(x => x.Parcelas).FirstOrDefaultAsync(x => x.Id == id);
             if (i is null) return Results.NotFound();
             var f = new Formulario(campos);
+            var pessoas = f.InteiroOpcional("pessoas", 1, 5000);
             var (valor, entrada, vezes, primeira) = (f.Valor("valor"), f.Valor("entrada", aceitaZero: true),
                 f.Inteiro("parcelas", 1, 60, "parcelas"), f.Data("primeira"));
             if (entrada > valor) return Voltar(pagina, "erro", "valor");
@@ -180,11 +237,26 @@ public static class RotasDeEvento
             if (i.Parcelas.Any(p => p.PagoEm is not null)) return Voltar(pagina, "erro", "pago");
             db.RemoveRange(i.Parcelas);
             await db.SaveChangesAsync();
+            // Para quantas pessoas é o contrato, só o casal sabe: sem resposta fica a que já havia, ou nenhuma, e a tela pergunta.
+            if (i.PorPessoa is not null) i.Unidades = pessoas ?? (i.Contratado is null ? null : i.Unidades);
             i.Contratado = valor;
             db.AddRange(Contrato.Pagamentos(valor, entrada, vezes, primeira)
                 .Select((p, n) => new Parcela { ItemId = id, Numero = n + 1, Valor = p.Valor, Vencimento = p.Vencimento }));
             await db.SaveChangesAsync();
             await t.CommitAsync();
+            return Voltar(pagina, "aviso", "salvo");
+        });
+
+        // O número de pessoas do contrato se corrige mesmo com parcela paga: ele não muda o que foi assinado.
+        g.MapPost("/orcamento/{id:guid}/pessoas", async (Guid eventoId, Guid id, IFormCollection campos, AppDb db) =>
+        {
+            if (await db.Itens.FirstOrDefaultAsync(x => x.Id == id && x.PorPessoa != null && x.Contratado != null) is not { } i) return Results.NotFound();
+            var f = new Formulario(campos);
+            var pessoas = f.Inteiro("pessoas", 1, 5000, "quantidade");
+            var pagina = $"/e/{eventoId}/orcamento/{id}";
+            if (!f.Ok) return Voltar(pagina, "erro", f.Erro!);
+            i.Unidades = pessoas;
+            await db.SaveChangesAsync();
             return Voltar(pagina, "aviso", "salvo");
         });
 

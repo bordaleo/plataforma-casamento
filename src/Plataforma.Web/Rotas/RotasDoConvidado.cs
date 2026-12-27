@@ -25,6 +25,11 @@ public static class RotasDoConvidado
 
     /// <summary>Depois do prazo ou da festa, a resposta fica só para leitura.</summary>
     private static bool Aberto(Evento e, DateOnly hoje) => e.Data is { } d && hoje <= (e.ConfirmarAte < d ? e.ConfirmarAte.Value : d);
+    private static readonly HashSet<string> Tratamentos = new("vó vô avó avô tia tio titia titio seu dona dom don sr sra dr dra padre pastor pastora prima primo madrinha padrinho irmã irmão".Split(' '), StringComparer.OrdinalIgnoreCase);
+    /// <summary>"Vó Dita" não vira só "Vó". Corta em qualquer espaço: nome colado de planilha vem com tab. É a mesma regra de festa.js.</summary>
+    public static string PrimeiroNome(string nome) =>
+        nome.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries) is [var t, var n, ..] && Tratamentos.Contains(t.TrimEnd('.')) ? $"{t} {n}" : nome.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries).FirstOrDefault() ?? "";
+
     private static DateOnly Mes(DateOnly d) => new(d.Year, d.Month, 1);
 
     private static string? Foto(Evento e) => e.Foto?.StartsWith("/e/") == true ? $"/c/{e.Endereco}/foto{e.Foto[e.Foto.IndexOf('?')..]}" : e.Foto;
@@ -74,6 +79,8 @@ public static class RotasDoConvidado
             var convite = codigo is null ? null : await Achar(db, codigo);
             if (codigo is not null && convite is null) return Results.NotFound();
             var presentes = await db.Presentes.AsNoTracking().Include(p => p.Promessas).OrderBy(p => p.Ordem).ThenBy(p => p.Id).ToListAsync();
+            var pecas = convite is null ? [] : await RotasDoSalao.Pecas(db);
+            var ocupadas = pecas.Any(p => p.Lugares > 0) ? await db.Convidados.AsNoTracking().Where(p => p.ConviteId != convite!.Id && p.MesaId != null).ToListAsync() : null;
             return Results.Json(new
             {
                 relogio.Hoje, Aberto = Aberto(e, relogio.Hoje),
@@ -82,8 +89,13 @@ public static class RotasDoConvidado
                 Convite = convite is null ? null : new
                 {
                     convite.Nome, convite.Recado, e.ComoPresentear, Respondido = convite.RespondidoEm is not null,
-                    Pessoas = convite.Convidados.OrderBy(p => p.Ordem).ThenBy(p => p.Id).Select(p => new { p.Id, p.Nome, Resposta = p.Resposta.ToString(), p.Restricao }),
+                    Pessoas = convite.Convidados.OrderBy(p => p.Ordem).ThenBy(p => p.Id).Select(p => new { p.Id, p.Nome, Resposta = p.Resposta.ToString(), p.Restricao, p.MesaId, p.Cadeira }),
                     Promessas = presentes.SelectMany(p => p.Promessas.Where(x => x.ConviteId == convite.Id).Select(x => new { x.Id, Presente = p.Nome, Valor = Painel.Centavos(x.Valor), x.Mes, Recebida = x.RecebidaEm is not null })),
+                },
+                Salao = ocupadas is null ? null : new
+                {
+                    Pecas = pecas, Escolher = e.EscolherLugar,
+                    Ocupadas = ocupadas.Select(p => new { p.MesaId, p.Cadeira, Nome = e.MostrarNomes && p.Resposta == Resposta.Vai ? PrimeiroNome(p.Nome) : null, Confirmada = p.Resposta == Resposta.Vai }),
                 },
             });
         });
@@ -94,7 +106,7 @@ public static class RotasDoConvidado
         {
             if (await Abrir(db, http, endereco) is not { } e) return Results.NotFound();
             await using var t = await db.Database.BeginTransactionAsync();
-            await RotasDaFesta.TravarConvite(db, await db.Convites.Where(x => x.Codigo == codigo).Select(x => x.Id).FirstOrDefaultAsync());
+            await RotasDaFesta.TravarEvento(db, e.Id);
             if (await Achar(db, codigo) is not { } c) return Results.NotFound();
             var pagina = $"/c/{endereco}/{codigo}";
             if (!Aberto(e, relogio.Hoje)) return Voltar(pagina, "erro", "prazo");
@@ -104,13 +116,32 @@ public static class RotasDoConvidado
             {
                 var r = f.Opcao<Resposta>($"r_{p.Id}");
                 if (r == Resposta.Pendente) return Voltar(pagina, "erro", "resposta");
-                (p.Resposta, p.Restricao) = (r, r == Resposta.Vai ? f.TextoOpcional($"c_{p.Id}", 120) : null);
+                p.Responder(r);
+                p.Restricao = r == Resposta.Vai ? f.TextoOpcional($"c_{p.Id}", 120) : null;
             }
             (c.Recado, c.RespondidoEm) = (f.TextoOpcional("recado", 500), DateTime.UtcNow);
             if (!f.Ok) return Voltar(pagina, "erro", f.Erro!);
             await db.SaveChangesAsync();
             await t.CommitAsync();
             return Voltar(pagina, "aviso", "respondido");
+        });
+
+        g.MapPost("/lugares", async (string endereco, string codigo, IFormCollection campos, HttpContext http, AppDb db, Relogio relogio) =>
+        {
+            if (await Abrir(db, http, endereco) is not { } e) return Results.NotFound();
+            await using var t = await db.Database.BeginTransactionAsync();
+            await RotasDaFesta.TravarEvento(db, e.Id);
+            await db.Entry(e).ReloadAsync();   // o casal pode ter mudado a regra ou o prazo enquanto este pedido esperava a vez
+            if (await Achar(db, codigo) is not { } c) return Results.NotFound();
+            var pagina = $"/c/{endereco}/{codigo}";
+            if (!Aberto(e, relogio.Hoje)) return Voltar(pagina, "erro", "prazo");
+            if (!e.EscolherLugar) return Voltar(pagina, "erro", "escolha");
+            if (RotasDoSalao.LerLugares(campos) is not { } pedidos) return Voltar(pagina, "erro", "texto");
+            var pessoas = c.Convidados.Where(p => pedidos.ContainsKey(p.Id)).ToList();
+            if (pessoas.Count < pedidos.Count) return Results.NotFound();
+            if (pessoas.Any(p => p.Resposta != Resposta.Vai && (p.MesaId ?? pedidos[p.Id]?.Mesa) is not null) || !await RotasDoSalao.Sentar(db, pessoas, pedidos)) return Voltar(pagina, "erro", "lugar");
+            await t.CommitAsync();
+            return Voltar(pagina, "aviso", "salvo");
         });
 
         g.MapPost("/presentes/{id:guid}", async (string endereco, string codigo, Guid id, IFormCollection campos, HttpContext http, AppDb db, Relogio relogio) =>
@@ -127,9 +158,12 @@ public static class RotasDoConvidado
             await RotasDaFesta.Travar(db, id);
             var p = await db.Presentes.Include(x => x.Promessas).FirstOrDefaultAsync(x => x.Id == id);
             if (p is null) return Results.NotFound();
-            if (p.Promessas.Any(x => x.Id == envio && x.ConviteId == c.Id)) return Voltar(pagina, "aviso", "prometido");
-            if (p.Promessas.Sum(x => x.Partes) + partes > p.Partes) return Voltar(pagina, "erro", "acabou");
-            db.Add(new Promessa { Id = envio, PresenteId = id, ConviteId = c.Id, Partes = partes, Valor = p.Valor * partes, Mes = mes, Recado = recado });
+            // O mesmo envio repetido fica com o que está na tela agora, a menos que o casal já tenha recebido.
+            var ja = p.Promessas.FirstOrDefault(x => x.Id == envio && x.ConviteId == c.Id);
+            if (ja?.RecebidaEm is not null) return Voltar(pagina, "aviso", "prometido");
+            if (p.Promessas.Where(x => x != ja).Sum(x => x.Partes) + partes > p.Partes) return Voltar(pagina, "erro", "acabou");
+            if (ja is not null) (ja.Partes, ja.Valor, ja.Mes, ja.Recado) = (partes, p.Valor * partes, mes, recado);
+            else db.Add(new Promessa { Id = envio, PresenteId = id, ConviteId = c.Id, Partes = partes, Valor = p.Valor * partes, Mes = mes, Recado = recado });
             try { await db.SaveChangesAsync(); }
             catch (DbUpdateException) { return Results.Conflict(); }
             await t.CommitAsync();

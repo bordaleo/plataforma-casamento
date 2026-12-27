@@ -39,7 +39,12 @@ public static partial class RotasDaFesta
             if (!f.Ok || linhas.Count == 0) return Erro(eventoId, "texto");
             if (linhas.Any(l => l.Length > 20)) return Erro(eventoId, "pessoas");
             var id = IdDoEnvio(campos);
-            if (await db.Convites.AnyAsync(c => c.Id == id)) return Salvo(eventoId);
+            if (await db.Convites.AsNoTracking().FirstOrDefaultAsync(c => c.Id == id) is { } ja)
+            {
+                // Repetido igual, já está feito. Se a lista mudou depois da queda de conexão, o casal confere antes de pôr de novo.
+                var entrou = await db.Convites.AsNoTracking().Include(c => c.Convidados).Where(c => c.Ordem >= ja.Ordem).OrderBy(c => c.Ordem).Take(linhas.Count).ToListAsync();
+                return entrou.Count == linhas.Count && entrou.Zip(linhas).All(x => x.First.Convidados.OrderBy(p => p.Ordem).Select(p => p.Nome).SequenceEqual(x.Second)) ? Salvo(eventoId) : Erro(eventoId, "repetido");
+            }
             if (await db.Convidados.CountAsync() + linhas.Sum(l => l.Length) > MaximoDeConvidados) return Erro(eventoId, "muitos");
             var ordem = await db.Convites.MaxAsync(c => (int?)c.Ordem) ?? 0;
             foreach (var pessoas in linhas)
@@ -58,7 +63,7 @@ public static partial class RotasDaFesta
         g.MapPost("/convites/{id:guid}", async (Guid eventoId, Guid id, IFormCollection campos, AppDb db) =>
         {
             await using var t = await db.Database.BeginTransactionAsync();
-            await TravarConvite(db, id);
+            await TravarEvento(db, eventoId);
             var c = await db.Convites.Include(x => x.Convidados).FirstOrDefaultAsync(x => x.Id == id);
             if (c is null) return Results.NotFound();
             var f = new Formulario(campos);
@@ -69,13 +74,18 @@ public static partial class RotasDaFesta
                 if (f.TextoOpcional($"p_{p.Id}", 80) is not { } nome) { c.Convidados.Remove(p); db.Remove(p); continue; }
                 p.Nome = nome;
                 // Só vem o que o casal mudou: a resposta que o convidado mandou com a janela aberta não se perde.
-                if (campos.ContainsKey($"r_{p.Id}")) p.Resposta = f.Opcao<Resposta>($"r_{p.Id}");
+                if (campos.ContainsKey($"r_{p.Id}")) p.Responder(f.Opcao<Resposta>($"r_{p.Id}"));
                 if (campos.ContainsKey($"c_{p.Id}")) p.Restricao = f.TextoOpcional($"c_{p.Id}", 120);
             }
             var ordem = c.Convidados.Select(p => p.Ordem).DefaultIfEmpty(-1).Max();
             var novas = (f.TextoOpcional("novas", 2000) ?? "").Split('\n', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
             var idDaNova = IdDoEnvio(campos);   // o mesmo envio repetido não põe a pessoa duas vezes
-            if (novas.Length > 0 && await db.Convidados.AnyAsync(p => p.Id == idDaNova)) novas = [];
+            if (novas.Length > 0 && await db.Convidados.AsNoTracking().FirstOrDefaultAsync(p => p.Id == idDaNova) is { } ja)
+            {
+                var entrou = c.Convidados.Where(p => p.Ordem >= ja.Ordem).OrderBy(p => p.Ordem).Select(p => p.Nome).ToList();
+                if (!entrou.SequenceEqual(novas.Select(n => Cortar(n, 80)))) return Erro(eventoId, "repetido");
+                novas = [];
+            }
             foreach (var n in novas) { var nova = new Convidado { Id = idDaNova, EventoId = eventoId, Nome = Cortar(n, 80), Ordem = ++ordem, ConviteId = id }; db.Add(nova); idDaNova = Guid.CreateVersion7(); }
             if (!f.Ok) return Erro(eventoId, f.Erro!);
             if (c.Convidados.Count is 0 or > 20) return Erro(eventoId, "pessoas");
@@ -101,12 +111,15 @@ public static partial class RotasDaFesta
 
         g.MapPost("/convites/{id:guid}/excluir", async (Guid eventoId, Guid id, IFormCollection _, AppDb db) =>
         {
+            await using var t = await db.Database.BeginTransactionAsync();
+            await TravarEvento(db, eventoId);
             var c = await db.Convites.FirstOrDefaultAsync(x => x.Id == id);
             if (c is null) return Results.NotFound();
             if (await db.Promessas.AnyAsync(p => p.ConviteId == id)) return Erro(eventoId, "promessa");
             db.Remove(c);
             try { await db.SaveChangesAsync(); }
             catch (DbUpdateException) { return Erro(eventoId, "promessa"); }   // o convidado prometeu neste instante
+            await t.CommitAsync();
             return Salvo(eventoId);
         });
 
@@ -125,7 +138,8 @@ public static partial class RotasDaFesta
             if (e.Publicado && e.Data is null) return Erro(eventoId, "semdata");
             if (e.ConfirmarAte > e.Data) return Erro(eventoId, "prazodepois");
             if (await db.Eventos.AnyAsync(x => x.Id != e.Id && x.EnderecosAntigos.Contains(endereco))) return Erro(eventoId, "enderecousado");
-            if (antigo is not null && antigo != endereco) e.EnderecosAntigos = [.. e.EnderecosAntigos.Append(antigo).Where(x => x != endereco).Distinct()];
+            // Endereço que já esteve no ar fica do casal para sempre, mesmo que o site saia do ar antes da troca.
+            if (antigo is not null) e.EnderecosAntigos = [.. e.EnderecosAntigos.Append(antigo).Distinct()];
             try { await db.SaveChangesAsync(); }
             catch (DbUpdateException x) when (x.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation }) { return Erro(eventoId, "enderecousado"); }
             return Salvo(eventoId);
@@ -140,9 +154,13 @@ public static partial class RotasDaFesta
             var p = new Presente { Id = IdDoEnvio(campos), Nome = "", Ordem = (await db.Presentes.MaxAsync(x => (int?)x.Ordem) ?? 0) + 1 };
             LerPresente(f, p);
             if (!f.Ok) return Erro(eventoId, f.Erro!);
-            if (await db.Presentes.AnyAsync(x => x.Id == p.Id)) return Salvo(eventoId);
-            if (await db.Presentes.CountAsync() >= 200) return Erro(eventoId, "muitos");
-            db.Add(p);
+            if (await db.Presentes.Include(x => x.Promessas).FirstOrDefaultAsync(x => x.Id == p.Id) is { } ja)
+            {
+                if (p.Partes < ja.Promessas.Sum(x => x.Partes)) return Erro(eventoId, "partes");
+                (ja.Nome, ja.Descricao, ja.Valor, ja.Partes) = (p.Nome, p.Descricao, p.Valor, p.Partes);
+            }
+            else if (await db.Presentes.CountAsync() >= 200) return Erro(eventoId, "muitos");
+            else db.Add(p);
             try { await db.SaveChangesAsync(); }
             catch (DbUpdateException) { return Results.Conflict(); }
             return Salvo(eventoId);
@@ -210,9 +228,12 @@ public static partial class RotasDaFesta
     internal static Task Travar(AppDb db, Guid presenteId) =>
         db.Database.ExecuteSqlAsync($"select 1 from \"Presentes\" where \"Id\" = {presenteId} for update");
 
-    /// <summary>O casal e o convidado não mexem no mesmo convite ao mesmo tempo.</summary>
-    internal static Task TravarConvite(AppDb db, Guid conviteId) =>
-        db.Database.ExecuteSqlAsync($"select 1 from \"Convites\" where \"Id\" = {conviteId} for update");
+    /// <summary>
+    /// Respostas e lugares de um casamento mudam um de cada vez, venham do casal ou do convidado.
+    /// "no key" deixa passar quem só grava algo ligado ao evento, como uma promessa.
+    /// </summary>
+    internal static Task TravarEvento(AppDb db, Guid eventoId) =>
+        db.Database.ExecuteSqlAsync($"select 1 from \"Eventos\" where \"Id\" = {eventoId} for no key update");
 
     /// <summary>Apaga só se ainda não foi recebida, em um passo único no banco.</summary>
     internal static async Task<bool> Apagar(AppDb db, Guid promessaId) =>
