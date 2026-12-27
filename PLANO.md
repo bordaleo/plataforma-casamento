@@ -767,6 +767,9 @@ O plano atual de preços, presentes e lançamento fica em um documento separado,
 - **Como paga:** cada item guarda por onde se paga, o preço à vista e cada parcela com valor e dia próprios. Juros são a diferença entre o parcelado e o preço à vista.
 - **Pago com dinheiro de outro lugar:** conta como pago na festa e não sai do guardado.
 - **Os dois mexendo ao mesmo tempo:** se um marca uma parcela enquanto o outro muda o pagamento, o sistema recusa e pede para olhar de novo. Nada se perde calado.
+  - Acréscimo: até a revisão de 27/12 isso só valia quando mudava o número de parcelas pagas. Agora a janela manda o pagamento como estava ao abrir, e qualquer diferença é recusada.
+- **O que já foi pago não muda com o plano:** mudar as parcelas vale para o que falta. Corrigir ou desfazer um pagamento é um gesto à parte, e a janela mostra em vermelho o que muda.
+- **Taxa por mês:** calculada com o preço à vista, os valores e as datas. Conta a entrada no dia da compra ou, sem entrada, a primeira parcela um mês depois.
 - **Mesas:** arrastar funciona com mouse e dedo. Tocar no nome e na mesa continua valendo, para teclado e para quem não consegue arrastar.
 - **Nome:** "Sim e Ponto" saiu. "Noivos em Dia" está no lugar só até o dono escolher. INPI não consultado, nada registrado.
 - **Site:** saíram a bola dourada, o cartão de valor da capa e o fundo amarelo da segunda tela.

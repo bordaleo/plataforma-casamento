@@ -1,15 +1,18 @@
 Resultado de 27/12/2026, noite
 
-Servidor (C# com PostgreSQL de verdade): 176 aprovados, 0 com falha
-Contas, pagamentos, fornecedores, mesas e regras do site (JavaScript): 102 aprovados, 0 com falha
-Caminhos completos no navegador, com contas de teste: 6 de 6
+Servidor (C# com PostgreSQL de verdade): 179 aprovados, 0 com falha
+Contas, pagamentos, fornecedores, mesas e regras do site (JavaScript): 114 aprovados, 0 com falha
+Caminhos completos no navegador, com contas de teste: 7 de 7
   1. pagamento parcelado, parcela paga, desfazer, convite com acompanhantes, salão novo e família sentada
   2. conta nova, item da festa, fornecedor com CNPJ, reunião, escolha e convidados
   3. resposta sem conexão, duas pessoas na mesma pergunta, toque duplo, desfazer com a cadeira
   4. presente de valor livre, link de loja e lembrete na agenda
   5. presente parado, soltar
   6. chave Pix, presente pago e conferido
+  7. mudar o plano sem mexer no que foi pago, desfazer, janela velha recusada, corrigir pagamento e juros que ficam ao reabrir
 Arrastar de verdade, com mouse e com dedo imitado: pessoa até a mesa, família junta, peça nova no salão. Tudo certo.
 
-Três revisores novos acharam 26 pontos. Todos os graves e médios foram corrigidos nesta rodada.
+Três revisores acharam 27 pontos (8 em mesas, 9 em pagamentos, 10 na aparência). Depois, um revisor de PRs devolveu mais 7, todos de pagamento, corrigidos com teste.
+Regras de pagamento no servidor (pago por fora, dia futuro nas duas rotas, janela velha ao salvar e ao apagar, à vista maior que o total): cada uma foi retirada de propósito, e um teste falhou em todas as vezes.
+Correções só de aparência foram conferidas por foto, sem teste automático.
 Não testado: celular simples de verdade, leitor de tela, e-mails e fotos com chaves reais.

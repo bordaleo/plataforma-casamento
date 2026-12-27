@@ -61,7 +61,7 @@ A foto e o nome do casal, "Faltam 13 meses para o grande dia", uma única coisa 
 - Onde o dinheiro está e como rende. As taxas vêm do Banco Central, e o rendimento é sempre estimativa, já sem o imposto.
 - **Conferir o saldo:** o casal digita o que aparece no banco e a tela ajuda a explicar a diferença.
 - **A pagar:** a próxima parcela no alto, com o dia em que vence, e tudo o que vocês fecharam. Cada parcela é uma ficha: tocar diz que foi paga.
-- **Registrar pagamento:** de uma vez ou parcelado; Pix, cartão, boleto ou dinheiro; quantas vezes, quando vence, entrada e juros. Se o parcelado sai mais caro, a tela diz quanto a mais.
+- **Registrar pagamento:** de uma vez ou parcelado; Pix, cartão, boleto ou dinheiro; quantas vezes, quando vence, entrada e juros. Com o preço à vista, a tela diz quanto sai a mais, em reais, no total e por mês. O que já foi pago não muda com o plano; corrigir é um botão à parte.
 - Dá para dizer que uma parcela foi paga com **dinheiro de outro lugar**: ela conta como paga e não diminui o guardado.
 
 ![Dinheiro guardado](prints/06-dinheiro.jpg)
