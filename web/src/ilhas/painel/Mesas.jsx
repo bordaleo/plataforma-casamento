@@ -38,7 +38,7 @@ function Arrumar({ m, gente, mudar, por, pondo, fechar, agir }) {
 }
 
 export default function Mesas({ d, s, agir, fazer, abrir, ir, avisar }) {
-  const [foco, setFoco] = useState(null), [marcados, setQuem] = useState(null), [arrumar, setArrumar] = useState(false), [pondo, setPondo] = useState([]), [busca, setBusca] = useState(''), [todosNomes, setTodosNomes] = useState(false), mapa = useRef(null), maquete = useRef(null), envio = useRef({}), lado = useRef(null), barra = useRef(null), [fila] = useState(criarFila), quemAgora = useRef(null), indo = useRef(new Set());
+  const [foco, setFoco] = useState(null), [marcados, setQuem] = useState(null), [arrumar, setArrumar] = useState(false), [pondo, setPondo] = useState([]), [busca, setBusca] = useState(''), [todosNomes, setTodosNomes] = useState(false), mapa = useRef(null), maquete = useRef(null), envio = useRef({}), lado = useRef(null), barra = useRef(null), [fila] = useState(criarFila), quemAgora = useRef(null), indo = useRef(new Set()), ficaramFora = useRef([]);
   useFoco(lado);
   // A fila guarda o estado mais novo; cada envio é calculado com ele na hora em que sai.
   fila.ver(d); const mandar = (caminho, campos, opcoes) => fila.mandar(fazer, caminho, campos, opcoes);
@@ -49,9 +49,12 @@ export default function Mesas({ d, s, agir, fazer, abrir, ir, avisar }) {
       await fila.naVez(async () => {
         const s = fila.salao(), { novas, recado } = quais(s) ?? {}; if (!novas) return;
         const conteudo = JSON.stringify(novas); if (envio.current.conteudo !== conteudo || s.peca(envio.current.id)) envio.current = { conteudo, id: crypto.randomUUID() };
-        if (await mandar('/salao', { id: envio.current.id, pecas: conteudo, ...(inicio && { inicio: 'sim' }) }, recado && { recado })) envio.current = {};
+        // O recado da peça seguinte cobre o da que falhou: por isso ele conta qual não entrou.
+        const fora = ficaramFora.current, contar = recado && { recado: fora.length ? `${recado} ${juntar(fora)} não ${fora.length > 1 ? 'entraram' : 'entrou'}: toquem de novo.` : recado };
+        if (await mandar('/salao', { id: envio.current.id, pecas: conteudo, ...(inicio && { inicio: 'sim' }) }, contar)) { envio.current = {}; ficaramFora.current = []; }
+        else if (recado && indo.current.size > 1) ficaramFora.current = [...fora, novas[0].nome];
       });
-    } finally { indo.current.delete(qual); setPondo([...indo.current]); }
+    } finally { indo.current.delete(qual); if (!indo.current.size) ficaramFora.current = []; setPondo([...indo.current]); }
   };
   const s0 = useMemo(() => lerSalao(d), [d]), { pecas, ocupadas, emPe, faltam, cadeiraDe, livresEm } = s0;
   const quem = useMemo(() => escolhidos(marcados, s0.pessoas), [marcados, s0]); quemAgora.current = quem;   // quem saiu da lista enquanto isso deixa de estar escolhido
