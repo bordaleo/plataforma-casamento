@@ -1,9 +1,0 @@
-@if (Avisos.Texto(Http.Request.Query["erro"]) is { } erro)
-{
-    <p class="aviso aviso-erro" role="alert">@erro</p>
-}
-else if (Avisos.Texto(Http.Request.Query["aviso"]) is { } ok)
-{
-    <p class="aviso" role="status">@ok</p>
-}
-@code { [CascadingParameter] private HttpContext Http { get; set; } = default!; }
