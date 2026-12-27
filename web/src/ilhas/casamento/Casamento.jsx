@@ -3,7 +3,7 @@ import { enviar, pedir } from '../../lib/api.js';
 import { comoConvidado, conviteDeExemplo } from '../../lib/painel-exemplo.js';
 import { erros } from '../../lib/erros.js';
 import { lerReais } from '../../lib/contas.js';
-import { semPrefixo } from '../../lib/festa.js';
+import { oQueSaiu, semPrefixo } from '../../lib/festa.js';
 import { diaLongo, juntar } from '../../lib/frases.js';
 import { Formulario, Janela } from '../painel/Janela.jsx';
 import Lugares from './Lugares.jsx';
@@ -51,7 +51,7 @@ export default function Casamento() {
   const [d, setD] = useState(null), [erro, setErro] = useState(''), [presente, setPresente] = useState(null), [pagando, setPagando] = useState(null), [aviso, setAviso] = useState('');
   const [, endereco, codigo] = location.pathname.split('/').filter(Boolean);
   // "Ver como o convidado vê": o convite do próprio casal, no mesmo modo do exemplo, em que nada é gravado.
-  const exemplo = !endereco, previa = exemplo && new URLSearchParams(location.search).get('como'), caminho = `/c/${endereco}${codigo ? '/' + codigo : ''}`;
+  const exemplo = !endereco, previa = exemplo && new URLSearchParams(location.search).get('como'), caminho = `/c/${endereco?.toLowerCase()}${codigo ? '/' + codigo : ''}`;
   const carregar = useCallback(async (manter) => {
     try { const x = previa ? comoConvidado(await pedir(`/e/${encodeURIComponent(previa)}`)) : exemplo ? conviteDeExemplo() : await pedir(caminho); setD(x); setErro(''); document.title = semPrefixo(x.casamento.nome); }
     catch (x) { if (manter) return setAviso('Salvo, mas a tela não atualizou. Recarregue a página.'); setErro(previa && [401, 404].includes(x.status) ? 'entrar' : x.status === 404 ? 'fora' : 'conexao'); }
@@ -85,7 +85,14 @@ export default function Casamento() {
       return recado && setAviso(recado);
     }
     try { await enviar(caminho + rota, campos); }
-    catch (x) { if (['mudou', 'acabou', 'prazo', 'lugar', 'escolha', 'precomudou'].includes(x.codigo)) pedir(caminho).then(setD, () => {}); throw x; }
+    catch (x) {
+      if (x.codigo === 'sumiu') {   // o casal tirou isto enquanto a página estava aberta: mostra o que ficou
+        await pedir(caminho).then((y) => { setD(y); setPresente(null); setPagando(null); setAviso(oQueSaiu(rota)); }, (y) => { if (y.status === 404) setErro('fora'); });
+        throw new Error(oQueSaiu(rota));
+      }
+      if (['mudou', 'acabou', 'prazo', 'lugar', 'escolha', 'precomudou'].includes(x.codigo)) pedir(caminho).then(setD, () => {});
+      throw x;
+    }
     if (recado) setAviso(recado);
     await carregar(true);
   };

@@ -68,7 +68,7 @@ export default function PodemosFechar({ base, outras = parcelasDoCartorio, noPai
       <div className="veredito">
           <div aria-live="polite">
             <p className="grande">{r.furo ? <>{r.pior === r.furo ? 'Faltam' : 'Faltam até'} {reais(-r.menor)}<Pt /></> : r.apertado ? <>Cabe, mas apertado.</> : <>Podem fechar.</>}</p>
-            <p>{r.furo ? `O dinheiro acaba em ${mes(r.furo)}${r.pior === r.furo ? '' : `, e o mês mais apertado é ${mes(r.pior)}`}. ${depois && `${depois} `}${saidas.length > 1 ? 'Qualquer um destes ajustes resolve:' : saidas.length ? 'Este ajuste resolve:' : ''}` : `${guarda ? `Se guardarem ${reais(d.porMes)} todo mês.` : 'Só com o que já está guardado.'} No mês mais apertado ${r.apertado ? `${r.menor ? `sobram só ${reais(r.menor)}` : 'não sobra nada'}: qualquer imprevisto já falta` : `ainda sobram ${reais(r.menor)}`}.${depois && ` ${depois}`} A proposta para o fornecedor:`}</p>
+            <p>{r.furo ? `${r.pior === r.furo ? `O dinheiro não chega em ${mes(r.furo)}` : `O dinheiro não chega a partir de ${mes(r.furo)}, e o mês mais apertado é ${mes(r.pior)}`}. ${depois && `${depois} `}${saidas.length > 1 ? 'Qualquer um destes ajustes resolve:' : saidas.length ? 'Este ajuste resolve:' : ''}` : `${guarda ? `Se guardarem ${reais(d.porMes)} todo mês.` : 'Só com o que já está guardado.'} No mês mais apertado ${r.apertado ? `${r.menor ? `sobram só ${reais(r.menor)}` : 'não sobra nada'}: qualquer imprevisto já falta` : `ainda sobram ${reais(r.menor)}`}.${depois && ` ${depois}`} A proposta para o fornecedor:`}</p>
           </div>
           {r.furo ? (
             <div className="saidas">

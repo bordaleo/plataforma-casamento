@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { enviar } from '../lib/api.js';
 import { reais } from '../lib/contas.js';
+import { conviteEsperando, ehConvite, levarJunto, paraOnde } from '../lib/voltar.js';
 
 const avisos = { 'email-enviado': 'Se este e-mail tiver conta, o link chega em instantes.', 'senha-trocada': 'Senha trocada. Já pode entrar.' };
 
@@ -13,13 +14,12 @@ export default function Entrada({ criar = false }) {
   const [conta, setConta] = useState(null);
   useEffect(() => { if (criar) try { const c = JSON.parse(localStorage.conta); if (Array.isArray(c.itens) && c.guardado >= 0) setConta(c); } catch { /* sem conta montada no site */ } }, []);
   useEffect(() => {
-    const q = new URLSearchParams(location.search), para = q.get('voltar');
+    const q = new URLSearchParams(location.search), para = paraOnde(q.get('voltar'), conviteEsperando.ler()), convite = ehConvite(para);
     setAviso(avisos[q.get('aviso')] ?? '');
     if (q.get('erro') === 'link') setErro('Este link não vale mais. Peça outro.');
-    if (!para) return;
     setVoltar(para);
-    if (para.startsWith('/convite/')) setAviso('Entre ou crie sua conta para aceitar o convite.');
-    document.querySelectorAll('.entrada-meio a[href="/entrar"], .entrada-meio a[href="/criar-conta"]').forEach((a) => { a.search = new URLSearchParams({ voltar: para }); });
+    if (convite) setAviso(q.get('aviso') === 'senha-trocada' ? 'Senha trocada. Entre para aceitar o convite.' : 'Entre ou crie sua conta para aceitar o convite.');
+    if (para !== '/painel') levarJunto(para);
   }, []);
   async function mandar(e) {
     e.preventDefault();

@@ -1,5 +1,5 @@
 ---
-import { marca } from '../lib/marca.js';
-const { class: classe } = Astro.props;
+import { letrasDoLogo, marca } from '../lib/marca.js';
+const { class: classe } = Astro.props, { antes, i, depois } = letrasDoLogo();
 ---
-<a class:list={['logo', classe]} href="/" aria-label={marca.nome}><span>noivos em d<i>ı</i>a</span></a>
+<a class:list={['logo', classe]} href="/" aria-label={marca.nome}><span>{antes}{i && <i>ı</i>}{depois}</span></a>

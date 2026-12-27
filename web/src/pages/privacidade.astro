@@ -3,17 +3,20 @@ import '../estilos/site.css';
 import Base from '../layouts/Base.astro';
 import Logo from '../partes/Logo.astro';
 import Fim from '../partes/Fim.astro';
+import { marca } from '../lib/marca.js';
 const partes = [
-  ['O que a gente guarda', 'O nome, o e-mail e a senha de vocês, esta embaralhada de um jeito que ninguém consegue ler. E o que vocês anotam: valores, contratos, lista de convidados, respostas, restrições de comida, mesas, presentes e as fotos. Se quiserem receber por Pix, também a chave e o nome de quem recebe, que guardamos embaralhados. As chaves antigas continuam guardadas, como histórico das trocas.'],
+  ['O que a gente guarda', 'O nome, o e-mail e a senha de vocês, esta embaralhada de um jeito que ninguém consegue ler. E o que vocês anotam: valores, contratos, lista de convidados, respostas, restrições de comida, mesas, presentes e as fotos. Dos fornecedores, o nome, o contato, o CNPJ, o preço, o dia da reunião, as notas e as respostas que vocês escreverem. Se quiserem receber por Pix, também a chave e o nome de quem recebe, que guardamos embaralhados. As chaves antigas continuam guardadas, como histórico das trocas.'],
   ['O que a gente não pede', 'Senha de banco, número de cartão ou acesso à conta de vocês. O dinheiro dos presentes vai do banco do convidado para o de vocês, sem passar por aqui. O saldo é o que vocês digitam.'],
   ['Quem vê', 'As contas só aparecem para quem cuida do casamento com vocês. O convidado vê o convite, a lista de presentes e a própria resposta. Quem abre pelo link de um convite também vê o código Pix, e nele está a chave de vocês. Por isso sugerimos a chave aleatória. No mapa das mesas, ele vê o primeiro nome de quem já confirmou apenas se vocês deixarem.'],
   ['O link do convite', 'Cada convite tem um link próprio, sem senha. Quem tiver o link pode responder por aquele convite, então mandem só para a pessoa certa.'],
   ['O link de uma loja', 'Quando vocês colam o link de um produto, o nosso servidor abre aquela página uma vez para ler nome, foto e preço. A loja não recebe nada sobre vocês. O link fica guardado com o presente, e só vocês veem.'],
+  ['A consulta de CNPJ', 'Quando vocês pedem, o nosso servidor pergunta à BrasilAPI, um serviço gratuito, o que o cadastro público diz daquela empresa. Só o CNPJ sai daqui. A resposta aparece na tela e não fica guardada. O CNPJ que vocês escreverem continua junto do fornecedor.'],
+  ['As empresas que usamos', 'O site fica nos servidores da Render, nos Estados Unidos. As fotos que vocês enviam ficam na Cloudinary. A Brevo entrega os nossos e-mails e, para isso, recebe o endereço e o texto de cada um. As taxas do CDI e da poupança vêm do Banco Central, e nada de vocês vai nessa consulta. Os botões de mapa, WhatsApp e busca abrem outros sites, e só quando alguém toca neles.'],
   ['O lembrete na agenda', 'Quando o convidado pede, o celular dele recebe um arquivo com o valor, o mês e o link do convite. Se a agenda dele sincroniza com outro serviço, o lembrete vai junto.'],
-  ['No navegador', 'Só o necessário para manter vocês dentro da conta e lembrar os números que puseram no site. Não há anúncio nem rastreador.'],
+  ['No navegador', 'Um cookie mantém vocês dentro da conta por até 14 dias sem uso. O aparelho também lembra os números que puseram no site até eles chegarem à conta, qual casamento estava aberto, as dicas que dispensaram e o convite de quem parou para trocar a senha. A resposta de uma reunião que ainda não foi salva espera no aparelho, mesmo depois de sair da conta. Não há anúncio nem rastreador.'],
 ];
 ---
-<Base titulo="Privacidade" descricao="O que o Noivos em Dia guarda, quem vê e o que nunca é pedido.">
+<Base titulo="Privacidade" descricao={`O que o ${marca.nome} guarda, quem vê e o que nunca é pedido.`}>
   <header class="topo"><Logo /><div class="topo-fim"><a href="/entrar">Entrar</a></div></header>
   <main class="lisa">
     <h1>O que é de vocês continua de vocês<i class="pt">.</i></h1>

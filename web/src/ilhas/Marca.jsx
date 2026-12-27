@@ -1,7 +1,8 @@
 import { useEffect, useRef } from 'react';
-import { marca } from '../lib/marca.js';
+import { letrasDoLogo, marca } from '../lib/marca.js';
 
-export const Logo = ({ href = '/' }) => <a className="logo" href={href} aria-label={marca.nome}><span>noivos em d<i>ı</i>a</span></a>;
+const { antes, i, depois } = letrasDoLogo();
+export const Logo = ({ href = '/' }) => <a className="logo" href={href} aria-label={marca.nome}><span>{antes}{i && <i>ı</i>}{depois}</span></a>;
 export const Pt = () => <i className="pt">.</i>;
 
 /** Liga um número a uma variável do CSS: a página não permite estilo escrito no HTML. */
