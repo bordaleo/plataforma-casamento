@@ -37,6 +37,16 @@ test('"2 filhos" ocupa dois lugares, e nome de gente não é partido', () => {
   for (const [de, para] of Object.entries(casos)) assert.deepEqual(abrirGrupo(de), para, de);
   for (const nome of ['Vó Dita', 'Seu Osmar', 'Um amigo', '1 filho', 'Dom Pedro 2 da Silva', 'Beto Quatro', 'Maria Dois Irmãos', '3º Sargento', 'João e Maria', 'Tomás']) assert.deepEqual(abrirGrupo(nome), [nome], nome);
 });
+test('idade não vira gente, total já conta quem está escrito, e na dúvida não abre', () => {
+  for (const [texto, pessoas] of [['Ana, Bento 3 anos', 2], ['Tia Nice 2 lugares', 2], ['Tia Nice com 2 lugares', 2], ['Família Souza 4 pessoas', 4], ['Ana e 2 filhos', 3], ['Rita +1', 2], ['Ana e 3 pessoas', 4], ['Tia Nice 1 lugar', 1], ['2 casais', 4], ['Ana e um casal', 3], ['Rita 2 filhos', 3],
+    ['Lia com 8 meses', 1], ['Ana e 2 filhos de 3 anos', 3], ['Rita e 2 filhos e 3 netos', 6], ['3 mosqueteiros', 1], ['Casa 2 fundos', 1], ['Família Souza 4 pessoas e 1 bebê', 5], ['Ana e 2 coleguinhas', 3]]) assert.equal(lerLista(texto).pessoas, pessoas, texto);
+  const casos = { '3 homens': ['Homem 1', 'Homem 2', 'Homem 3'], '2 mulheres': ['Mulher 1', 'Mulher 2'], '2 irmãos': ['Irmão 1', 'Irmão 2'], '2 rapazes': ['Rapaz 1', 'Rapaz 2'], '2 casais': ['Pessoa 1', 'Pessoa 2', 'Pessoa 3', 'Pessoa 4'], '2 lugares': ['Acompanhante 1', 'Acompanhante 2'], 'Bento 3 anos': ['Bento 3 anos'], 'Família Souza 3 pessoas': ['Família Souza', 'Acompanhante 1', 'Acompanhante 2'] };
+  for (const [de, para] of Object.entries(casos)) { assert.deepEqual(abrirGrupo(de), para, de); assert.deepEqual(para.flatMap(abrirGrupo), para, `${de}, aberto de novo`); }
+});
+test('o aviso conta todos os grupos e diz quando um número não foi entendido', () => {
+  for (const x of ['Bento 3 anos', '1 filho', 'Dom Pedro 2 da Silva']) assert.equal(avisoDeGrupos(x), '', x); assert.equal(avisoDeGrupos('3 mosqueteiros'), '“3 mosqueteiros” entra como uma pessoa só.');
+  assert.match(avisoDeGrupos('2 filhos\n2 netos\n2 tios\n2 primos\n2 amigos'), /Tio 1 e Tio 2\. E mais 2 nomes assim: confiram o total\.$/);
+});
 test('a lista mostra e envia o mesmo número de pessoas', () => {
   const texto = 'Tia Rita, 2 filhos\nVó Dita; Seu Osmar';
   assert.deepEqual(lerLista(texto), { convites: 2, pessoas: 5 });

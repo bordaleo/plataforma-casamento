@@ -20,29 +20,44 @@ export const enderecoSugerido = (nome) => doisNomes(nome).join(' e ').normalize(
 export const ehComida = (i) => /jantar|almo[cç]o|buffet|bufê|comida|churrasco/i.test(i.nome);
 
 // "2 filhos", "Rita +1", "Rita e dois filhos", "os 3 netos da Ana": quantas pessoas são e como chamar cada uma até o casal pôr o nome.
+// Na dúvida não abre: só com uma ligação ("e 2 filhos", "+1") ou com uma palavra de gente. "Bento 3 anos" é uma pessoa, e "Tia Nice 2 lugares" são duas.
 const porExtenso = { um: 1, uma: 1, dois: 2, duas: 2, tres: 3, três: 3, quatro: 4, cinco: 5, seis: 6, sete: 7, oito: 8, nove: 9, dez: 10 };
 const grupo = new RegExp(`^(?:(.*\\s|.*\\+))?(\\d{1,3}|${Object.keys(porExtenso).join('|')})(?:\\s+(\\p{L}+)(.*))?$`, 'iu'), liga = /(^|\s)(e|com|mais|\+)$|\+$/i, artigo = /(^|\s)(os|as|meus|minhas|seus|suas)$/i;
-const singular = (p) => p.toLowerCase().replace(/ões$/, 'ão').replace(/res$/, 'r').replace(/s$/, '');
+const idade = /^(anos?|aninhos?|m[eê]s|meses|semanas?|dias?)$/i, vaga = /^(lugar|cadeira|convite)$/;
+const gente = new Set('filho filha filhinho filhinha neto neta bisneto bisneta sobrinho sobrinha primo prima irmao irma tio tia avo cunhado cunhada afilhado afilhada enteado enteada genro nora sogro sogra pai mae namorado namorada noivo noiva marido esposa padrinho madrinha dama pajem amigo amiga colega vizinho vizinha crianca bebe adolescente jovem adulto adulta idoso idosa homem mulher menino menina rapaz moca garoto garota senhor senhora gemeo gemea convidado convidada acompanhante pessoa casal lugar cadeira convite'.split(' '));
+const singular = (p) => p.toLowerCase().replace(/^casais$/, 'casal').replace(/ões$/, 'ão').replace(/ns$/, 'm').replace(/([rz])es$/, '$1').replace(/s$/, '');
+const semSinais = (p) => p.normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+const lugaresPara = (n, nome, deQuem = '') => Array.from({ length: n }, (_, k) => `${nome}${n > 1 ? ` ${k + 1}` : ''}${deQuem}`);
 
 /** Um nome da lista, ou os vários lugares que ele esconde: "2 filhos" vira ["Filho 1", "Filho 2"]. */
 export function abrirGrupo(nome) {
   const so = [nome.trim()], [, comeco = '', numero, oque, resto = ''] = grupo.exec(so[0]) ?? [];
   if (!numero) return so;
-  const emAlgarismo = /\d/.test(numero), n = Math.min(21, emAlgarismo ? Number(numero) : porExtenso[numero.toLowerCase()]);   // 21 já passa do limite de um convite, e a recusa aparece
-  const antes = comeco.trim().replace(artigo, '').trim(), ligado = liga.test(antes), quem = antes.replace(liga, '').trim(), daquem = /^d[aeo]s?$/i.test(oque ?? '');
+  // "2 filhos de 3 anos" são dois filhos; "Bento 3 anos" é o Bento.
+  if (idade.test(oque ?? '')) { const antes = abrirGrupo(comeco.trim().replace(/(^|\s)(de|com|e)$|,$/i, '').trim()); return antes.length > 1 ? antes : so; }
+  const emAlgarismo = /\d/.test(numero), quantos = emAlgarismo ? Number(numero) : porExtenso[numero.toLowerCase()];
+  const antes = comeco.trim().replace(artigo, '').trim(), ligacao = liga.exec(antes)?.[0].trim().toLowerCase(), quem = antes.replace(liga, '').trim(), daquem = /^d[aeo]s?$/i.test(oque ?? '');
+  const palavra = oque && !daquem ? singular(oque) : '', chave = semSinais(palavra), conhecida = gente.has(chave), casal = chave === 'casal', n = Math.min(21, quantos * (casal ? 2 : 1));   // 21 já passa do limite de um convite, e a recusa aparece
+  if (!n) return so;
+  // "Família Souza 4 pessoas" e "Tia Nice com 2 lugares" dizem o total, já com quem está escrito antes.
+  if (quem && ((vaga.test(chave) && (!ligacao || ligacao === 'com')) || (chave === 'pessoa' && !ligacao))) return [quem, ...lugaresPara(n - 1, 'Acompanhante')];
   // "Beto Quatro" é nome de gente, "Dom Pedro 2 da Silva" também; "Um amigo" já é uma pessoa só.
-  if (!n || (!oque && !emAlgarismo) || (quem && !ligado && (!oque || daquem || !emAlgarismo)) || (n === 1 && !ligado && !quem)) return so;
-  const s = singular(oque && !daquem ? oque : 'acompanhante'), cada = s[0].toUpperCase() + s.slice(1), deQuem = daquem ? ` ${oque}${resto}` : /^\s+d[aeo]s?\s/i.test(resto) ? resto : '';
-  return [...(quem ? [quem] : []), ...Array.from({ length: n }, (_, k) => `${cada}${n > 1 ? ` ${k + 1}` : ''}${deQuem}`)];
+  if (!ligacao && (quem ? !conhecida || !emAlgarismo : palavra ? !conhecida : !oque && !emAlgarismo)) return so;
+  if (n === 1 && !ligacao && !quem) return so;
+  const s = casal ? 'pessoa' : !palavra || vaga.test(chave) ? 'acompanhante' : palavra, deQuem = daquem ? ` ${oque}${resto}` : /^\s+d[aeo]s?\s/i.test(resto) ? resto : '';
+  return [...(quem ? abrirGrupo(quem) : []), ...lugaresPara(n, s[0].toUpperCase() + s.slice(1), deQuem)];
 }
 const nomesDe = (linha) => linha.split(/[,;]/).map((x) => x.trim()).filter(Boolean);
 /** A lista pronta para enviar: nenhum grupo entra como uma pessoa só. */
 export const abrirGrupos = (texto) => texto.split('\n').map((l) => nomesDe(l).flatMap(abrirGrupo).join(', ')).join('\n');
 /** Um convite que já existe recebe uma pessoa por linha, com os grupos abertos. */
 export const umaPorLinha = (texto) => texto.split('\n').flatMap(nomesDe).flatMap(abrirGrupo).join('\n');
-/** O que dizer enquanto o casal escreve. Vazio quando cada nome é uma pessoa. */
-export const avisoDeGrupos = (texto) => texto.split('\n').flatMap(nomesDe).map((x) => [x, abrirGrupo(x)]).filter(([x, l]) => l.length > 1 || l[0] !== x).slice(0, 3)
-  .map(([x, l]) => (l.length > 20 ? `“${x}” passa de 20 pessoas, o limite de um convite.` : `“${x}” entra como ${l.length > 4 ? `${l.length} pessoas, de ${l[0]} a ${l.at(-1)}` : juntar(l)}.`)).join(' ');
+/** O que dizer enquanto o casal escreve. Vazio quando cada nome é uma pessoa. Também avisa do número que não foi entendido como gente. */
+export function avisoDeGrupos(texto) {
+  const naoEntendi = (x) => { const [, , numero, oque] = grupo.exec(x) ?? []; return /\d/.test(numero ?? '') && Number(numero) > 1 && !!oque && !idade.test(oque) && !/^d[aeo]s?$/i.test(oque); };
+  const l = texto.split('\n').flatMap(nomesDe).map((x) => [x, abrirGrupo(x)]).filter(([x, g]) => g.length > 1 || g[0] !== x || naoEntendi(x)), resto = l.length - 3;
+  return [...l.slice(0, 3).map(([x, g]) => (g.length > 20 ? `“${x}” passa de 20 pessoas, o limite de um convite.` : `“${x}” entra como ${g.length === 1 && g[0] === x ? 'uma pessoa só' : g.length > 4 ? `${g.length} pessoas, de ${g[0]} a ${g.at(-1)}` : juntar(g)}.`)), ...(resto > 0 ? [`E mais ${resto} ${resto === 1 ? 'nome' : 'nomes'} assim: confiram o total.`] : [])].join(' ');
+}
 
 /** Por que a lista ficou vazia: a busca não achou, ou ninguém está nesta parte dela. */
 export const listaVazia = (busca, filtro) => (busca.trim() ? (filtro === 'Todos' ? 'Ninguém com este nome.' : 'Ninguém com este nome nesta parte da lista.') : { Pendente: 'Todo mundo já respondeu.', Vai: 'Ninguém disse que vai por enquanto.', NaoVai: 'Ninguém disse que não vai.' }[filtro]);
