@@ -156,7 +156,7 @@ export default function Painel() {
         {grupo.telas.length > 1 && <nav className="abas" aria-label={grupo.nome}>{grupo.telas.map(([id, nome]) => <a key={id} href={`#${id}`} aria-current={tela === id ? 'page' : undefined}><Icone nome={abas[id][0]} /><span><b>{nome}</b> <small>{abas[id][1](d, s)}</small></span></a>)}</nav>}
         <Amparo key={`${d.evento.id} ${tela}`}><Tela d={d} s={s} abrir={setJanela} ir={(t) => { location.hash = t; }} agir={agir} fazer={(caminho, campos, opcoes) => agir(caminho, campos, opcoes).then(() => true, (x) => { setRecado({ texto: x.message }); return false; })} subir={(id) => { const n = d.itens.findIndex((i) => i.id === id); semJanela(agir(`/orcamento/${id}/mover`, { para: 'cima' }, { recado: `“${d.itens[n].nome}” agora é o ${n}º.` })); }} pagar={pagar} avisar={(texto) => setRecado({ texto })} /></Amparo>
       </main>
-      <p className="recado" role="status" data-visivel={recado ? '' : undefined}>{recado?.texto}{recado?.desfazer && <> <button type="button" className="elo" onClick={recado.desfazer}>Desfazer</button></>}</p>
+      <p className="recado" role="status" data-visivel={recado ? '' : undefined}>{recado?.texto}{recado?.desfazer && <> <button type="button" className="elo" onClick={() => Promise.resolve(recado.desfazer()).catch((x) => setRecado({ texto: x.message }))}>Desfazer</button></>}</p>
       <Janelas qual={janela} abrir={setJanela} d={d} s={s} eu={eu?.nome} ir={(t) => { setJanela(null); location.hash = t; }} fechar={() => setJanela(null)} agir={agir} pagar={pagar} sair={sair} avisar={(texto) => setRecado({ texto })} />
     </div>
   );

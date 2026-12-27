@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { cabeNoSalao, cadeiras, encaixar, encosta, medidas, montar, ocupacao, passoNaTela, SALAO, sentarTodos, temLugares } from '../src/lib/salao.js';
+import { cabe, cabeNoSalao, cadeiras, encaixar, encosta, medidas, montar, ocupacao, passoNaTela, SALAO, sentarTodos, temLugares } from '../src/lib/salao.js';
 import { painelDeExemplo } from '../src/lib/painel-exemplo.js';
 
 const comId = (pecas) => pecas.map((p, i) => ({ ...p, id: `m${i}` }));
@@ -88,4 +88,9 @@ test('exemplo: as 90 pessoas ficam em mesas inteiras, nenhum convite separado', 
   const { convites } = painelDeExemplo(), r = sentarTodos(convites, comId(montar(90)));
   assert.equal(new Set(Object.values(r)).size, 90);
   for (const c of convites) assert.equal(new Set(c.pessoas.map((p) => r[p.id].split(':')[0])).size, 1);
+});
+test('salão grande: um toque acha o lugar livre em outro canto, e quem arrastou fica perto de onde soltou', () => {
+  const pecas = montar(250).map((p, n) => ({ id: `m${n}`, giro: 0, ...p })), nova = { id: 'nova', tipo: 'Redonda', lugares: 8, giro: 0, x: 0, y: 6 };
+  assert.equal(cabe({ ...nova, ...encaixar(nova, 0, 6, pecas) }, pecas), false);
+  assert.equal(cabe({ ...nova, ...encaixar(nova, 0, 6, pecas, true) }, pecas), true);
 });

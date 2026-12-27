@@ -3,7 +3,7 @@ import { lerReais, parcelar, situacao } from './contas.js';
 import { erros } from './erros.js';
 import { juntar } from './frases.js';
 import { aplicar, escolher, juntarRespostas, soltar } from './fornecedores.js';
-import { formas, somarMeses } from './pagamento.js';
+import { formas, retratoDe, somarMeses } from './pagamento.js';
 import { comLista, mesasNoExemplo } from './painel-exemplo.js';
 
 const falha = (codigo) => { throw Object.assign(new Error(erros[codigo]), { codigo }); };
@@ -68,7 +68,8 @@ const rotas = [
       const lista = JSON.parse(c.lista);
       if (!lista.length || lista.length > 60 || lista.some((p) => !(p.centavos > 0) || !p.vence)) falha('parcelas');
       return { ...d, itens: trocar(d.itens, id, (i) => {
-        if (String(i.parcelas.filter((p) => p.pagoEm).length) !== String(c.pagasAntes)) falha('mudoupagamento');
+        if (como.aVista > lista.reduce((s, p) => s + p.centavos, 0)) falha('valor');
+        if ((c.antes ?? '') !== retratoDe(i)) falha('mudoupagamento');
         return { ...i, ...como, contratado: lista.reduce((s, p) => s + p.centavos, 0), contratadas: contratadas(i), parcelas: lista.map((p, n) => ({ id: novoId(), numero: n + 1, valor: p.centavos, vencimento: p.vence, porFora: !!(p.pago && p.porFora), pagoEm: p.pago ? (p.pagoEm && p.pagoEm <= d.hoje ? p.pagoEm : null) ?? i.parcelas.find((x) => x.id === p.id)?.pagoEm ?? (p.vence < d.hoje ? p.vence : d.hoje) : null })) };
       }) };
     }
@@ -77,7 +78,7 @@ const rotas = [
     const valores = !entrada ? parcelar(total, vezes) : entrada === total ? [total] : [entrada, ...parcelar(total - entrada, vezes)];
     return { ...d, itens: trocar(d.itens, id, (i) => (i.parcelas.some((p) => p.pagoEm) ? falha('pago') : { ...i, ...como, contratado: total, contratadas: contratadas(i), parcelas: valores.map((valor, n) => ({ id: novoId(), numero: n + 1, valor, vencimento: somarMeses(c.primeira, n), pagoEm: null })) })) };
   }],
-  [/^\/orcamento\/([^/]+)\/contrato\/excluir$/, (d, c, id) => ({ ...d, itens: trocar(d.itens, id, (i) => (i.parcelas.some((p) => p.pagoEm) ? falha('pago') : { ...i, contratado: null, contratadas: null, forma: null, aVista: null, parcelas: [] })) })],
+  [/^\/orcamento\/([^/]+)\/contrato\/excluir$/, (d, c, id) => ({ ...d, itens: trocar(d.itens, id, (i) => (i.parcelas.some((p) => p.pagoEm) ? falha('pago') : i.contratado != null && (c?.antes ?? '') !== retratoDe(i) ? falha('mudoupagamento') : { ...i, contratado: null, contratadas: null, forma: null, aVista: null, parcelas: [] })) })],
   [/^\/orcamento\/([^/]+)\/pessoas$/, (d, c, id) => ({ ...d, itens: trocar(d.itens, id, (i) => ({ ...i, contratadas: inteiro(c.pessoas, 1, 5000, 'quantidade') })) })],
   [/^\/orcamento\/([^/]+)\/excluir$/, (d, c, id) => (d.itens.find((i) => i.id === id)?.parcelas.some((p) => p.pagoEm) ? falha('pago') : { ...d, itens: sem(d.itens, id), fornecedores: d.fornecedores.filter((f) => f.itemId !== id) })],
   [/^\/orcamento\/([^/]+)\/mover$/, (d, c, id) => ({ ...d, itens: mover(d.itens, id, c.para) })],

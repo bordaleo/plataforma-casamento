@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { lerReais, reais, taxaDoMes } from '../../lib/contas.js';
 import { contagem, ehComida, paraWhatsApp } from '../../lib/festa.js';
 import { dia, emReais, foraDoContrato } from '../../lib/frases.js';
+import { retratoDe } from '../../lib/pagamento.js';
 import { proposta } from './Festa.jsx';
 import { Escolher, FichaDoFornecedor, itemDe, Opcoes, Reuniao } from './Fornecedores.jsx';
 import { rendimento } from './Inicio.jsx';
@@ -44,7 +45,7 @@ function Item({ d, s, item, nome, agir, ir, abrir, pagar, jantar }) {
       </Formulario>
       {item && d.itens.length > 1 && <section className="contrato-do-item"><h3>{lugar}º na ordem de vocês</h3><Formulario key={lugar} botao="Mudar de lugar" enviar={(x) => agir(`${base}/mover`, x, { manter: true, recado: `“${item.nome}” mudou de lugar.` })}><label>Novo lugar na festa<input name="para" type="number" min="1" max={d.itens.length} defaultValue={lugar} required /></label></Formulario></section>}
       {item && <section className="contrato-do-item">
-        {assinado && !travado && <Apagar pergunta="As parcelas somem, e ele volta a ser só um plano na festa." confirma="Desfazer" agir={() => agir(`${base}/contrato/excluir`, {}, { recado: `“${item.nome}” voltou a ficar em aberto.` })}>Ainda não fechamos este</Apagar>}
+        {assinado && !travado && <Apagar pergunta="As parcelas somem, e ele volta a ser só um plano na festa." confirma="Desfazer" agir={() => agir(`${base}/contrato/excluir`, { antes: retratoDe(item) }, { recado: `“${item.nome}” voltou a ficar em aberto.` })}>Ainda não fechamos este</Apagar>}
         {travado && <p className="miudo">Para tirar da festa, desfaçam antes as parcelas pagas.</p>}
         {!travado && <Apagar pergunta={`O item e as parcelas em aberto somem${propostas ? `, com ${propostas === 1 ? 'o fornecedor anotado nele e as respostas' : `os ${propostas} fornecedores anotados nele e as respostas`}` : ''}. Não dá para desfazer.`} agir={() => agir(`${base}/excluir`)}>Tirar da festa</Apagar>}
       </section>}
