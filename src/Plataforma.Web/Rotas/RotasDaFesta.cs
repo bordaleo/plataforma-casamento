@@ -174,6 +174,13 @@ public static partial class RotasDaFesta
             return Salvo(eventoId);
         });
 
+        // Soltar é para quem escolheu e não pagou. Se a pessoa avisou que pagou neste meio-tempo, nada é solto.
+        g.MapPost("/promessas/{id:guid}/soltar", async (Guid eventoId, Guid id, IFormCollection _, AppDb db) =>
+        {
+            if (!await db.Promessas.AnyAsync(x => x.Id == id)) return Results.NotFound();
+            return await db.Promessas.Where(p => p.Id == id && p.RecebidaEm == null && p.AvisadaEm == null && p.NaoAchadaEm == null).ExecuteDeleteAsync() == 1 ? Salvo(eventoId) : Erro(eventoId, "avisou");
+        });
+
         g.MapPost("/promessas/{id:guid}/excluir", async (Guid eventoId, Guid id, IFormCollection _, AppDb db) =>
         {
             var p = await db.Promessas.FirstOrDefaultAsync(x => x.Id == id);

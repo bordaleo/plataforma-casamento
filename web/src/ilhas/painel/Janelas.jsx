@@ -178,7 +178,7 @@ export default function Janelas({ qual, d, s, eu, ir, fechar, agir, sair }) {
   if (qual.tipo === 'catalogo') return <Janela titulo="Ideias de presente" larga fechar={fechar}><Catalogo d={d} s={s} ate={qual.ate} agir={agir} /></Janela>;
   if (qual.tipo === 'pix') return <Janela titulo="O Pix dos presentes" fechar={fechar}><Pix d={d} agir={agir} /></Janela>;
   const promessa = qual.tipo === 'promessa' && d.presentes.flatMap((p) => p.promessas.map((x) => ({ ...x, presente: p.nome }))).find((x) => x.id === qual.id);
-  if (promessa) return <Janela titulo={reais(promessa.valor)} fechar={fechar}><Promessa x={promessa} quem={d.convites.find((c) => c.id === promessa.conviteId)?.nome} agir={agir} /></Janela>;
+  if (promessa) return <Janela titulo={reais(promessa.valor)} fechar={fechar}><Promessa x={promessa} quem={d.convites.find((c) => c.id === promessa.conviteId)?.nome} soltar={qual.soltar} agir={agir} /></Janela>;
   if (qual.tipo === 'ajustes') return <Janela titulo="Ajustes" fechar={fechar}><Ajustes d={d} agir={agir} sair={sair} /></Janela>;
   return null;
 }

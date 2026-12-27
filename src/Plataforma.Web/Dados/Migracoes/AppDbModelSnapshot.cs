@@ -574,6 +574,10 @@ namespace Plataforma.Web.Dados.Migracoes
                         .HasMaxLength(300)
                         .HasColumnType("character varying(300)");
 
+                    b.Property<string>("Link")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)");
+
                     b.Property<decimal?>("LojaAte")
                         .HasPrecision(14, 2)
                         .HasColumnType("numeric(14,2)");
@@ -599,6 +603,9 @@ namespace Plataforma.Web.Dados.Migracoes
                     b.Property<decimal>("Valor")
                         .HasPrecision(14, 2)
                         .HasColumnType("numeric(14,2)");
+
+                    b.Property<bool>("ValorLivre")
+                        .HasColumnType("boolean");
 
                     b.HasKey("Id");
 
@@ -626,6 +633,9 @@ namespace Plataforma.Web.Dados.Migracoes
 
                     b.Property<Guid>("ConviteId")
                         .HasColumnType("uuid");
+
+                    b.Property<DateTime?>("CriadaEm")
+                        .HasColumnType("timestamp with time zone");
 
                     b.Property<Guid>("EventoId")
                         .HasColumnType("uuid");

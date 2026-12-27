@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useState } from 'react';
 import { enviar, pedir } from '../../lib/api.js';
-import { conviteDeExemplo } from '../../lib/painel-exemplo.js';
+import { comoConvidado, conviteDeExemplo } from '../../lib/painel-exemplo.js';
+import { erros } from '../../lib/erros.js';
+import { lerReais } from '../../lib/contas.js';
 import { semPrefixo } from '../../lib/festa.js';
 import { diaLongo, juntar } from '../../lib/frases.js';
 import { Formulario, Janela } from '../painel/Janela.jsx';
@@ -48,13 +50,15 @@ function Presenca({ d, agir }) {
 export default function Casamento() {
   const [d, setD] = useState(null), [erro, setErro] = useState(''), [presente, setPresente] = useState(null), [pagando, setPagando] = useState(null), [aviso, setAviso] = useState('');
   const [, endereco, codigo] = location.pathname.split('/').filter(Boolean);
-  const exemplo = !endereco, caminho = `/c/${endereco}${codigo ? '/' + codigo : ''}`;
+  // "Ver como o convidado vê": o convite do próprio casal, no mesmo modo do exemplo, em que nada é gravado.
+  const exemplo = !endereco, previa = exemplo && new URLSearchParams(location.search).get('como'), caminho = `/c/${endereco}${codigo ? '/' + codigo : ''}`;
   const carregar = useCallback(async (manter) => {
-    try { const x = exemplo ? conviteDeExemplo() : await pedir(caminho); setD(x); setErro(''); document.title = semPrefixo(x.casamento.nome); }
-    catch (x) { if (manter) return setAviso('Salvo, mas a tela não atualizou. Recarregue a página.'); setErro(x.status === 404 ? 'fora' : 'conexao'); }
+    try { const x = previa ? comoConvidado(await pedir(`/e/${encodeURIComponent(previa)}`)) : exemplo ? conviteDeExemplo() : await pedir(caminho); setD(x); setErro(''); document.title = semPrefixo(x.casamento.nome); }
+    catch (x) { if (manter) return setAviso('Salvo, mas a tela não atualizou. Recarregue a página.'); setErro(previa && [401, 404].includes(x.status) ? 'entrar' : x.status === 404 ? 'fora' : 'conexao'); }
   }, []);
   useEffect(() => { carregar(); }, []);
   useEffect(() => { if (!aviso) return; const t = setTimeout(() => setAviso(''), 5000); return () => clearTimeout(t); }, [aviso]);
+  if (erro === 'entrar') return <main className="primeiro"><h1>Entrem para ver <em>o convite.</em></h1><p>Esta prévia só abre para quem cuida do casamento.</p><a className="botao" href="/entrar?voltar=/painel">Entrar</a></main>;
   if (erro) return <main className="primeiro"><h1>{erro === 'fora' ? <>Este convite <em>não abriu.</em></> : 'Não deu para abrir.'}</h1><p>{erro === 'fora' ? 'O link pode ter mudado ou o site ainda não está no ar. Peça o link de novo ao casal.' : 'Pode ser a conexão.'}</p>{erro !== 'fora' && <button className="botao" onClick={() => carregar()}>Tentar de novo</button>}</main>;
   if (!d) return <p className="abrindo">Abrindo o convite</p>;
   const agir = async (rota, campos, recado) => {
@@ -63,8 +67,10 @@ export default function Casamento() {
       if (dado) {
         const p = d.presentes.find((x) => x.id === dado), partes = Math.floor(Number(campos.partes));
         if (!(partes >= 1 && partes <= p.livres)) throw new Error('Confira a quantidade de partes.');
-        setD({ ...d, presentes: d.presentes.map((x) => (x === p ? { ...x, livres: x.livres - partes } : x)), convite: { ...d.convite, promessas: [...d.convite.promessas, { id: campos.id, presenteId: p.id, presente: p.nome, foto: p.foto, codigo: 'PRESENTEEXEMPLO', copiaECola: 'CONVITE DE EXEMPLO. Este código não é um Pix e não paga ninguém.', avisada: false, partes, valor: p.valor * partes, mes: `${campos.mes}-01`, recebida: false }] } });
-        return recado && setAviso('Combinado. No convite de verdade, isto aparece no painel do casal.');
+        const valor = p.valorLivre ? lerReais(campos.quanto) ?? 0 : p.valor * partes;
+        if (valor < p.valor || valor > 5e6) throw new Error(erros.quantolivre);
+        setD({ ...d, presentes: d.presentes.map((x) => (x === p ? { ...x, livres: x.livres - partes } : x)), convite: { ...d.convite, promessas: [...d.convite.promessas, { id: campos.id, presenteId: p.id, presente: p.nome, foto: p.foto, codigo: 'PRESENTEEXEMPLO', copiaECola: 'CONVITE DE EXEMPLO. Este código não é um Pix e não paga ninguém.', avisada: false, partes, valor, mes: `${campos.mes}-01`, recebida: false }] } });
+        return recado && setAviso(previa ? 'Combinado. É só um teste: nada foi gravado.' : 'Combinado. No convite de verdade, isto aparece no painel do casal.');
       }
       if (avisado) return setD({ ...d, convite: { ...d.convite, promessas: d.convite.promessas.map((x) => (x.id === avisado ? { ...x, avisada: campos.paguei === 'sim' } : x)) } });
       if (largado) {
@@ -87,12 +93,12 @@ export default function Casamento() {
   const daParaDar = d.casamento.data && d.hoje <= d.casamento.data, escolhido = presente && d.presentes.find((p) => p.id === presente.id);
   return (
     <main>
-      {(exemplo || !d.casamento.publicado) && <p className="so-o-casal">{exemplo ? 'Convite de exemplo, com um casal inventado.' : 'Só vocês veem esta página. Ela ainda não está no ar.'}</p>}
-      <Site dados={d} lugares={d.salao && d.convite && <Lugares d={d} agir={agir} avisar={setAviso} />} dar={daParaDar ? (p, partes) => setPresente({ id: p.id, partes }) : undefined} passou={!!d.casamento.data && !daParaDar}
-        meus={<MeusPresentes d={d} pagar={setPagando} desistir={(id) => agir(`/promessas/${id}/desistir`, {}, 'O presente voltou para a lista.')} />} presenca={d.convite && <Presenca d={d} agir={agir} />} />
-      {escolhido && <Janela titulo={escolhido.nome} fechar={() => setPresente(null)}><Dar d={d} p={escolhido} partes={presente.partes} enviarPresente={async (f) => {
+      {(exemplo || !d.casamento.publicado) && <p className="so-o-casal">{previa ? <>É assim que o convidado vê. Podem tocar em tudo: nada é gravado. <a href="/painel#presentes">Voltar ao painel</a></> : exemplo ? 'Convite de exemplo, com um casal inventado.' : 'Só vocês veem esta página. Ela ainda não está no ar.'}</p>}
+      <Site dados={d} lugares={d.salao && d.convite && <Lugares d={d} agir={agir} avisar={setAviso} />} dar={daParaDar ? (p, partes, quanto) => setPresente({ id: p.id, partes, quanto }) : undefined} passou={!!d.casamento.data && !daParaDar}
+        meus={<MeusPresentes d={d} pagar={setPagando} desistir={(id) => agir(`/promessas/${id}/desistir`, {}, 'O presente voltou para a lista.')} lembrete={(id) => (exemplo ? { href: '#meus-presentes', onClick: () => setAviso('No convite de verdade, isto põe um lembrete na agenda do celular.') } : { href: `${caminho}/promessas/${id}/lembrete.ics`, download: 'presente.ics' })} />} presenca={d.convite && <Presenca d={d} agir={agir} />} />
+      {escolhido && <Janela titulo={escolhido.nome} fechar={() => setPresente(null)}><Dar d={d} p={escolhido} partes={presente.partes} quanto={presente.quanto} enviarPresente={async (f) => {
         const jaPaga = d.convite.pix && f.mes === d.hoje.slice(0, 7);
-        await agir(`/presentes/${escolhido.id}`, f, jaPaga ? '' : 'Combinado. A promessa já está no painel do casal.');
+        await agir(`/presentes/${escolhido.id}`, f, jaPaga ? '' : f.mes > d.hoje.slice(0, 7) ? 'Combinado. Em “Seu presente” dá para pôr um lembrete na agenda.' : 'Combinado. O casal já vê no painel.');
         setPresente(null); if (jaPaga) setPagando(f.id);
       }} /></Janela>}
       {pago && <Janela titulo={pago.presente} fechar={() => setPagando(null)}><Pagar d={d} x={pago} avisar={(id, sim) => agir(`/promessas/${id}/paguei`, { paguei: sim ? 'sim' : 'nao' })} /></Janela>}

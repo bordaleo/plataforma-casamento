@@ -32,7 +32,18 @@ export const paraEnviar = (reaisEmCentavos) => (reaisEmCentavos / 100).toFixed(2
 export function comoPresente(c) {
   return { nome: c.nome, descricao: c.descricao, valor: parteDe(c.total, c.partes), partes: c.partes, foto: fotoDe(c.id), loja: c.loja ? { de: c.loja[0], ate: c.loja[1], vistoEm: PRECOS_VISTOS_EM } : null };
 }
-export const campos = (p) => ({ nome: p.nome, descricao: p.descricao ?? '', valor: paraEnviar(p.valor), partes: String(p.partes), foto: p.foto ?? '', lojaDe: p.loja ? paraEnviar(p.loja.de) : '', lojaAte: p.loja ? paraEnviar(p.loja.ate) : '', lojaVistoEm: p.loja?.vistoEm ?? '' });
+export const campos = (p) => ({ nome: p.nome, descricao: p.descricao ?? '', valor: paraEnviar(p.valor), partes: String(p.valorLivre ? 1 : p.partes), foto: p.foto ?? '', lojaDe: p.loja ? paraEnviar(p.loja.de) : '', lojaAte: p.loja ? paraEnviar(p.loja.ate) : '', lojaVistoEm: p.loja?.vistoEm ?? '', livre: p.valorLivre ? 'sim' : '', link: p.link ?? '' });
+
+/** O presente em que cada pessoa escolhe quanto dar. O valor é o mínimo. */
+export const LIVRE = { nome: 'O valor que você quiser', descricao: 'Qualquer valor deixa a festa mais perto.', valor: 2000, partes: 1, valorLivre: true, foto: fotoDe('festa-mesa'), loja: null };
+
+/** Escolhido e nunca pago: o mês combinado passou, ou era para agora e já faz uma semana. Quem avisou que pagou não entra. */
+export function parada(x, hoje) {
+  if (x.recebidaEm || x.avisadaEm || x.naoAchadaEm) return false;
+  if (x.mes.slice(0, 7) < hoje.slice(0, 7)) return true;
+  const escolheu = x.criadaEm && new Date(x.criadaEm).toLocaleDateString('sv-SE');
+  return !!escolheu && x.mes.slice(0, 7) === escolheu.slice(0, 7) && (new Date(hoje) - new Date(escolheu)) / 864e5 >= 7;
+}
 
 /** Presentes que pagam a própria festa, tirados do que o casal ainda não contratou. */
 export function daFesta(itens) {
@@ -84,11 +95,13 @@ export function comparar(p) {
 export function cabeEm(presentes, quanto) {
   const livre = (p) => p.livres > 0;
   if (!quanto) return [...presentes.filter(livre), ...presentes.filter((p) => !livre(p))].map((p) => ({ p, partes: 1 }));
-  return presentes.filter((p) => livre(p) && p.valor <= quanto).map((p) => ({ p, partes: Math.min(p.livres, Math.floor(quanto / p.valor)) })).sort((a, b) => b.p.valor * b.partes - a.p.valor * a.partes);
+  const cabem = presentes.filter((p) => livre(p) && p.valor <= quanto);
+  // O de valor livre sempre cabe, então fica no fim: na frente vem o que ajuda a escolher.
+  return [...cabem.filter((p) => !p.valorLivre).map((p) => ({ p, partes: Math.min(p.livres, Math.floor(quanto / p.valor)) })).sort((a, b) => b.p.valor * b.partes - a.p.valor * a.partes), ...cabem.filter((p) => p.valorLivre).map((p) => ({ p, partes: 1, quanto }))];
 }
 /** As faixas que fazem sentido para esta lista. Menos de duas não ajudam ninguém a escolher. */
 export function valoresParaEscolher(presentes) {
-  const l = presentes.filter((p) => p.livres > 0), uteis = [10000, 15000, 20000, 30000, 50000].filter((v) => l.some((p) => p.valor <= v) && l.some((p) => p.valor > v));
+  const l = presentes.filter((p) => p.livres > 0 && !p.valorLivre), uteis = [10000, 15000, 20000, 30000, 50000].filter((v) => l.some((p) => p.valor <= v) && l.some((p) => p.valor > v));
   return l.length > 4 && uteis.length > 1 ? uteis.slice(0, 4) : [];
 }
 
@@ -106,5 +119,6 @@ export function dicas(d) {
   if (alto) por('acima', `“${alto.p.nome}” está acima da loja`, `Vocês pedem ${reais(alto.c.total)}, e nas lojas custa de ${alto.c.faixa}. O convidado vê essa comparação.`, 'Rever o valor', { abrir: { tipo: 'presente', id: alto.p.id } });
   const semFoto = l.filter((p) => !p.foto);
   if (semFoto.length) por('foto', semFoto.length === 1 ? `Falta a foto de “${semFoto[0].nome}”` : `${semFoto.length} presentes estão sem foto`, 'Com foto, o convidado entende na hora o que está dando.', 'Escolher a foto', { abrir: { tipo: 'presente', id: semFoto[0].id } });
+  if (!l.some((p) => p.valorLivre)) por('livre', 'Deixem um presente de valor livre', 'Tem gente que quer ajudar e não se encaixa em nenhum valor. Neste, cada um escolhe quanto dar.', 'Criar um', { abrir: { tipo: 'presente', ideia: LIVRE } });
   return r;
 }

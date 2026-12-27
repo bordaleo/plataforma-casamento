@@ -7,7 +7,7 @@ public class Formulario(IFormCollection campos)
 {
     public string? Erro { get; private set; }
     public bool Ok => Erro is null;
-    private void Falhou(string codigo) => Erro ??= codigo;
+    public void Falhou(string codigo) => Erro ??= codigo;
 
     /// <summary>Sem espaços nas pontas e sem o caractere nulo, que o PostgreSQL não aceita.</summary>
     public static string Limpo(IFormCollection campos, string nome) => campos[nome].ToString().Replace("\0", "").Trim();

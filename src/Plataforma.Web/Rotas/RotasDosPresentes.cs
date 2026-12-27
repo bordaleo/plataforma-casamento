@@ -18,6 +18,9 @@ namespace Plataforma.Web.Rotas;
 public static partial class RotasDosPresentes
 {
     private const int Maximo = 200;
+    /// <summary>Sem limite para quem dá; o número só existe para a conta de partes continuar a mesma.</summary>
+    private const int PessoasNoLivre = 500;
+    internal const decimal MaximoNoLivre = 50_000;
 
     [GeneratedRegex("^/presentes/[a-z0-9-]{1,40}\\.webp$")]
     private static partial Regex DoCatalogo();
@@ -27,7 +30,12 @@ public static partial class RotasDosPresentes
     private static void Ler(Formulario f, IFormCollection campos, Presente p, DateOnly hoje)
     {
         (p.Nome, p.Descricao, p.Valor, p.Partes) = (f.Texto("nome", 120), f.TextoOpcional("descricao", 200), f.Valor("valor"), f.Inteiro("partes", 1, 500, "quantidade"));
+        p.ValorLivre = campos["livre"] == "sim";
+        if (p.ValorLivre) p.Partes = PessoasNoLivre;
+        if (p.ValorLivre && p.Valor > MaximoNoLivre) f.Falhou("minimolivre");
+        if (campos.ContainsKey("link")) p.Link = LojaPorLink.Link(campos["link"])?.AbsoluteUri is { Length: <= 1000 } link ? link : null;
         (p.LojaDe, p.LojaAte, var visto) = (f.ValorOpcional("lojaDe"), f.ValorOpcional("lojaAte"), f.DataOpcional("lojaVistoEm"));
+        if (p.ValorLivre) (p.LojaDe, p.LojaAte) = (null, null);
         p.LojaDe ??= p.LojaAte;
         p.LojaAte ??= p.LojaDe;
         if (p.LojaAte < p.LojaDe) (p.LojaDe, p.LojaAte) = (p.LojaAte, p.LojaDe);
@@ -68,6 +76,14 @@ public static partial class RotasDosPresentes
         }
 
         g.MapPost("/presentes", (Guid eventoId, IFormCollection campos, AppDb db, Relogio relogio) => Por(eventoId, [campos], db, relogio));
+
+        // Lê a página que o casal colou. Nada é gravado aqui: volta para o formulário, e o casal confere antes de salvar.
+        g.MapPost("/presentes/link", async (Guid eventoId, IFormCollection campos, LojaPorLink loja, CancellationToken ct) =>
+        {
+            if (LojaPorLink.Link(campos["link"]) is not { } link) return Erro(eventoId, "linkdaloja");
+            if (await loja.Ler(link, ct) is not { } x) return Erro(eventoId, "lojafechada");
+            return Results.Json(new { x.Nome, Preco = x.Preco is { } p ? Painel.Centavos(p) : (long?)null, Foto = x.Foto is null ? null : new { Tipo = Imagem.Tipo(x.Foto), Dados = Convert.ToBase64String(x.Foto) } });
+        }).RequireRateLimiting("link");
 
         g.MapPost("/presentes/varios", (Guid eventoId, IFormCollection campos, AppDb db, Relogio relogio) =>
         {

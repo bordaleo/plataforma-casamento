@@ -1,9 +1,10 @@
 import { useMemo, useRef, useState } from 'react';
 import { catalogo, outrasFotos } from '../../lib/catalogo.js';
+import { enviar } from '../../lib/api.js';
 import { lerReais, reais } from '../../lib/contas.js';
 import { mesComAno } from '../../lib/festa.js';
-import { dia } from '../../lib/frases.js';
-import { campos, comoPresente, comparar, daFesta, dadas, divisaoBoa, doCatalogo, fotoDe, gostos, mesmoProduto, montarLista, paraEnviar, parecidoCom, parteDe } from '../../lib/presentes.js';
+import { dia, juntar } from '../../lib/frases.js';
+import { LIVRE, campos, comoPresente, comparar, daFesta, dadas, divisaoBoa, doCatalogo, fotoDe, gostos, mesmoProduto, montarLista, paraEnviar, parecidoCom, parteDe } from '../../lib/presentes.js';
 import { paraWhatsApp } from '../../lib/festa.js';
 import { Apagar, Formulario } from './Janela.jsx';
 
@@ -26,13 +27,36 @@ function Fotos({ foto, escolher, fechar }) {
   );
 }
 
+/** A foto da loja vem em texto, dentro da resposta: vira arquivo e passa pelo mesmo caminho da foto do celular. */
+function arquivoDaLoja({ tipo, dados }) { return new File([Uint8Array.from(atob(dados), (c) => c.charCodeAt(0))], 'loja', { type: tipo }); }
+
+/** Colar o link da loja preenche nome, foto e preço. O casal confere antes de salvar. */
+function DaLoja({ d, trouxe, guardar }) {
+  const [link, setLink] = useState(''), [indo, setIndo] = useState(false), [diz, setDiz] = useState(null);
+  const buscar = async () => {
+    if (!link.trim() || indo) return;
+    const inteiro = 'https://' + link.trim().replace(/^https?:\/\//i, '');   // "www.loja..." também vale
+    setLink(inteiro); setIndo(true); setDiz(null);
+    try {
+      if (d.exemplo) throw new Error('No exemplo não dá para visitar lojas. Na conta de vocês, funciona.');
+      const x = await enviar(`/e/${d.evento.id}/presentes/link`, { link: inteiro });
+      const foto = x.foto && await reduzir(arquivoDaLoja(x.foto)).catch(() => null);
+      trouxe({ ...x, foto, link: inteiro });
+      const faltou = [!x.nome && 'o nome', !x.preco && 'o preço', !foto && 'a foto'].filter(Boolean);
+      setDiz({ bom: true, texto: faltou.length ? `Achamos. Só faltou ${juntar(faltou)}: ponham aqui embaixo.` : 'Achamos nome, foto e preço. Confiram antes de salvar.' });
+    } catch (x) { if (x.codigo === 'lojafechada') guardar(inteiro); setDiz({ texto: x.message }); }
+    setIndo(false);
+  };
+  return <div className="da-loja"><label>Já acharam em uma loja? Colem o link<span className="link-e-botao"><input type="text" inputMode="url" name="loja" value={link} placeholder="https://" autoComplete="off" onChange={(e) => setLink(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); buscar(); } }} /><button type="button" className="quieto" disabled={indo || !link.trim()} onClick={buscar}>{indo ? 'Buscando' : 'Buscar'}</button></span></label><p role="status" className={diz && !diz.bom ? 'erro' : 'miudo'}>{diz?.texto}</p></div>;
+}
+
 /** Um presente. Enquanto o casal escreve o nome, a foto, o preço de loja e a divisão já vêm sugeridos. */
 export function Presente({ d, p, ideia, agir }) {
-  const base = p ?? ideia, [nome, setNome] = useState(base?.nome ?? ''), [total, setTotal] = useState(base ? paraEnviar(base.valor * base.partes) : ''), [partes, setPartes] = useState(base?.partes ?? 1);
+  const base = p ?? ideia, [nome, setNome] = useState(base?.nome ?? ''), [total, setTotal] = useState(base ? paraEnviar(base.valorLivre ? base.valor : base.valor * base.partes) : ''), [partes, setPartes] = useState(base?.valorLivre ? 1 : base?.partes ?? 1), [livre, setLivre] = useState(!!base?.valorLivre), [link, setLink] = useState(base?.link ?? '');
   const [foto, setFoto] = useState(base?.foto ?? null), [arquivo, setArquivo] = useState(null), [mexeuNaFoto, setMexeuNaFoto] = useState(!!base?.foto), [vendoFotos, setVendoFotos] = useState(false);
   const emTexto = (l) => ({ de: l ? paraEnviar(l.de) : '', ate: l ? paraEnviar(l.ate) : '', vistoEm: l?.vistoEm ?? null });
   const [precos, setPrecos] = useState(emTexto(base?.loja)), [mexeuNaLoja, setMexeuNaLoja] = useState(!!base), caixa = useRef(null), [compara, setCompara] = useState(!!base?.loja || !base);
-  const inteiro = lerReais(total) ?? 0, n = Math.max(1, Math.floor(Number(partes) || 1)), valor = inteiro ? parteDe(inteiro, n) : 0, achado = useMemo(() => parecidoCom(nome), [nome]);
+  const inteiro = lerReais(total) ?? 0, n = livre ? 1 : Math.max(1, Math.floor(Number(partes) || 1)), valor = inteiro ? parteDe(inteiro, n) : 0, achado = useMemo(() => parecidoCom(nome), [nome]);
   // Um campo vazio copia o outro; os dois vazios são "sem comparação".
   const de = lerReais(precos.de) || lerReais(precos.ate), ate = lerReais(precos.ate) || de;
   const loja = de ? { de: Math.min(de, ate), ate: Math.max(de, ate), vistoEm: precos.vistoEm ?? d.hoje } : null;
@@ -41,26 +65,57 @@ export function Presente({ d, p, ideia, agir }) {
     if (!mexeuNaFoto) setFoto(s?.foto ?? null);
     if (!mexeuNaLoja) setPrecos(emTexto(mesmoProduto(t, c) ? s.loja : null));
   };
+  // O que veio de um link sai quando entra outro: preço e foto de um produto nunca ficam no nome do seguinte.
+  const doLink = useRef({}), antes = useRef(null);
+  const daLoja = (x) => {
+    const preco = x.preco ? paraEnviar(x.preco) : '';
+    if (x.nome) setNome(x.nome);
+    if (x.foto) { setFoto(x.foto.previa); setArquivo(x.foto.arquivo); setMexeuNaFoto(true); }
+    else if (!mexeuNaFoto || foto === doLink.current.foto) { setFoto(null); setArquivo(null); }
+    setPrecos({ de: preco, ate: preco, vistoEm: preco ? d.hoje : null });
+    if (preco) { setTotal(preco); setCompara(true); setPartes(divisaoBoa(x.preco)); }
+    else if (total && total === doLink.current.preco) { setTotal(''); setPartes(1); }
+    doLink.current = { preco, foto: x.foto?.previa };
+    setMexeuNaLoja(true); setLivre(false); setLink(x.link);
+    const f = caixa.current?.querySelector('form'); if (f) f.dataset.mexeu = '';
+  };
+  const quemDa = (sim) => {
+    if (sim === livre) return;
+    setLivre(sim);
+    if (sim) {   // o mínimo começa baixo; o valor de antes fica guardado para quem voltar atrás
+      antes.current = { nome, total, partes, foto, arquivo };
+      setTotal(paraEnviar(LIVRE.valor)); if (!foto) setFoto(LIVRE.foto); if (!nome) setNome(LIVRE.nome);
+    } else {
+      const a = antes.current ?? { nome: '', total: '', partes: 1, foto: null, arquivo: null };
+      setTotal(a.total); setPartes(a.partes);
+      if (nome === LIVRE.nome) setNome(a.nome); if (foto === LIVRE.foto) { setFoto(a.foto); setArquivo(a.arquivo); }
+    }
+  };
   const c = compara && loja && valor ? comparar({ valor, partes: n, loja }) : null, boa = divisaoBoa(inteiro);
   const salvar = async (f) => {
-    const dados = { ...campos({ nome, descricao: f.descricao, valor, partes: n, foto: arquivo ? base?.foto : foto, loja: compara ? loja : null }), id: f.id };
+    const dados = { ...campos({ nome, descricao: f.descricao, valor, partes: n, foto: arquivo ? base?.foto : foto, loja: compara && !livre ? loja : null, valorLivre: livre, link }), id: f.id };
     const id = p?.id ?? f.id;
     await agir(p ? `/presentes/${p.id}` : '/presentes', dados, arquivo ? true : undefined);
     if (arquivo) await agir(`/presentes/${id}/foto`, d.exemplo ? { foto: arquivo, previa: foto } : { foto: arquivo });
   };
   // O formulário fica montado atrás da galeria: o que já foi escrito não se perde.
   return <>{vendoFotos && <Fotos foto={foto} escolher={(f, a) => { setFoto(f); setArquivo(a); setMexeuNaFoto(true); const x = caixa.current?.querySelector('form'); if (x) x.dataset.mexeu = ''; }} fechar={() => setVendoFotos(false)} />}<div className="formulario-do-presente" ref={caixa} hidden={vendoFotos}><Formulario botao={p ? 'Salvar' : 'Pôr na lista'} enviar={salvar}>
+    {!livre && <DaLoja d={d} trouxe={daLoja} guardar={setLink} />}
     <button type="button" className="foto-a-escolher" onClick={() => setVendoFotos(true)}>{foto ? <img src={foto} alt="" /> : <i aria-hidden="true"></i>}<span>{foto ? 'Trocar a foto' : 'Escolher uma foto'}</span></button>
     <label>O presente<input name="nome" maxLength="120" value={nome} onChange={(e) => escrever(e.target.value)} placeholder="Jogo de panelas" required /></label>
     <label>Uma frase sobre ele<input name="descricao" maxLength="200" defaultValue={base?.descricao ?? ''} placeholder={achado?.descricao ?? 'Opcional'} /></label>
-    <div className="lado-a-lado"><label>Valor inteiro<span className="com-cifra">R$<input name="total" inputMode="decimal" value={total} onChange={(e) => setTotal(e.target.value)} placeholder={achado ? paraEnviar(achado.total) : '390'} required /></span></label>
+    <fieldset className="escolhas"><legend>Quem escolhe o valor?</legend><div className="fichas"><label><input type="radio" name="quem" checked={!livre} onChange={() => quemDa(false)} /><span>Nós</span></label><label><input type="radio" name="quem" checked={livre} onChange={() => quemDa(true)} /><span>Quem dá</span></label></div></fieldset>
+    {livre ? <label>A partir de<span className="com-cifra">R$<input name="total" inputMode="decimal" value={total} onChange={(e) => setTotal(e.target.value)} placeholder="20" required /></span><small>Cada pessoa escolhe quanto dar, deste valor para cima. Pode receber de quantas pessoas quiserem.</small></label>
+    : <><div className="lado-a-lado"><label>Valor inteiro<span className="com-cifra">R$<input name="total" inputMode="decimal" value={total} onChange={(e) => setTotal(e.target.value)} placeholder={achado ? paraEnviar(achado.total) : '390'} required /></span></label>
       <label>Dividir entre quantas pessoas<input name="pessoas" type="number" min="1" max="500" value={partes} onChange={(e) => setPartes(e.target.value)} required /></label></div>
     {!total && achado && <button type="button" className="quieto" onClick={() => { setTotal(paraEnviar(achado.total)); setPartes(achado.partes); }}>Usar {reais(achado.total)} em {achado.partes} {achado.partes === 1 ? 'parte' : 'partes'}</button>}
     {valor > 0 && <p className="cada-uma">Cada pessoa dá <strong>{reais(valor)}</strong>.{n === 1 && boa > 1 && <> <button type="button" className="elo" onClick={() => setPartes(boa)}>Dividir em {boa} de {reais(parteDe(inteiro, boa))}</button></>}</p>}
-    <label className="marcar"><input type="checkbox" checked={compara} onChange={(e) => setCompara(e.target.checked)} /> Mostrar quanto custa nas lojas</label>
+    </>}
+    {!livre && <><label className="marcar"><input type="checkbox" checked={compara} onChange={(e) => setCompara(e.target.checked)} /> Mostrar quanto custa nas lojas</label>
     {compara && <><div className="lado-a-lado">{[['de', 'De'], ['ate', 'Até']].map(([k, r]) => <label key={k}>{r}<span className="com-cifra">R$<input name={k} inputMode="decimal" value={precos[k]} onChange={(e) => { setMexeuNaLoja(true); setPrecos({ ...precos, [k]: e.target.value, vistoEm: d.hoje }); }} placeholder="Opcional" /></span></label>)}</div>
       {!loja && achado?.loja && <button type="button" className="quieto" onClick={() => { setMexeuNaLoja(true); setPrecos(emTexto(comoPresente(achado).loja)); }}>Usar o preço de “{achado.nome}”</button>}
-      <p className="miudo">{!loja ? 'Olhem em uma loja e escrevam o preço que viram. O convidado compara.' : c?.como === 'acima' ? `Vocês pedem ${reais(c.total)}, acima das lojas. O convidado vai notar.` : `Preço visto em ${mesComAno(loja.vistoEm)}. O convidado vê esta faixa ao lado do presente.`}</p></>}
+      <p className="miudo">{!loja ? 'Olhem em uma loja e escrevam o preço que viram. O convidado compara.' : c?.como === 'acima' ? `Vocês pedem ${reais(c.total)}, acima das lojas. O convidado vai notar.` : `Preço visto em ${mesComAno(loja.vistoEm)}. O convidado vê esta faixa ao lado do presente.`}</p></>}</>}
+    {link.startsWith('https://') && <p className="miudo"><a className="elo" href={link} target="_blank" rel="noreferrer">Abrir na loja</a>. Só vocês veem este link. <button type="button" className="elo" onClick={() => setLink('')}>Tirar</button></p>}
   </Formulario>
     {p && <Apagar pergunta="O presente some da lista dos convidados." agir={() => agir(`/presentes/${p.id}/excluir`)}>Tirar da lista</Apagar>}</div></>;
 }
@@ -117,7 +172,10 @@ export function Pix({ d, agir }) {
   </>;
 }
 
-export function Promessa({ x, quem, agir }) {
+export function Promessa({ x, quem, agir, soltar }) {
+  if (soltar) return <><p>“{x.presente}” volta para a lista, e outra pessoa pode dar. Avisem {quem}: quem guardou o código Pix ainda consegue pagar por ele.</p>
+    <Formulario botao="Soltar o presente" enviar={() => agir(`/promessas/${x.id}/soltar`, {}, { recado: 'O presente voltou para a lista.' })} />
+    <div className="botoes"><a className="quieto" target="_blank" rel="noreferrer" href={paraWhatsApp(`Oi, ${quem}! A gente colocou “${x.presente}” de volta na lista, tá? Se ainda quiser dar, é só escolher de novo no convite. E se já tiver mandado, avisa a gente!`)}>Avisar {quem}</a></div></>;
   return <><p>Presente de {quem}: {reais(x.valor)} para “{x.presente}”{!x.avisadaEm && !x.recebidaEm && `, combinado para ${mesComAno(x.mes)}`}.</p>{x.recado && <p>“{x.recado}”</p>}
     {x.recebidaEm ? <><p>Chegou em {dia(x.recebidaEm)} e já está na conta.</p><Apagar pergunta="O valor sai da conta e a promessa volta a ficar em aberto." confirma="Desfazer" agir={() => agir(`/promessas/${x.id}`, { recebido: 'nao' })}>Não chegou ainda</Apagar></>
       : <>{x.avisadaEm ? <><p>Procurem no extrato por <strong>{reais(x.valor)}</strong>. Quase todo banco mostra o código <strong>{x.codigo}</strong>.</p>

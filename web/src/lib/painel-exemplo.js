@@ -46,7 +46,7 @@ export function painelDeExemplo() {
   const salao = montar(casal.convidados).map((p, i) => ({ ...p, id: `s${i}` }));
   // Os primeiros convites já têm mesa; o resto fica para quem abrir o exemplo sentar.
   const sentados = sentarNoExemplo(convites, salao, sentarTodos(convites.slice(0, 30), salao));
-  const promessa = (id, dono, partes, valor, mes, recado = null) => ({ id, conviteId: convites.find((c) => c.nome.includes(dono)).id, partes, valor, mes: maisMeses(mes, 1), recado, codigo: `PRESENTE${id.toUpperCase()}`, avisadaEm: null, recebidaEm: null });
+  const promessa = (id, dono, partes, valor, mes, recado = null) => ({ criadaEm: null, naoAchadaEm: null, id, conviteId: convites.find((c) => c.nome.includes(dono)).id, partes, valor, mes: maisMeses(mes, 1), recado, codigo: `PRESENTE${id.toUpperCase()}`, avisadaEm: null, recebidaEm: null });
   const h = new Date();
   return comLista({
     exemplo: true,
@@ -77,8 +77,14 @@ export function painelDeExemplo() {
 
 /** O convite que o site mostra sem cadastro. */
 export function conviteDeExemplo() {
-  const d = painelDeExemplo(), c = d.convites[0];
-  const ocupadas = [...ocupacao(d.convites.slice(1), d.salao).values()].map(({ pessoa: p, estado }) => ({ mesaId: p.mesaId, cadeira: p.cadeira, nome: estado === 'confirmada' ? primeiroNome(p.nome) : null, confirmada: estado === 'confirmada' }));
-  return { hoje: d.hoje, aberto: true, salao: { pecas: d.salao, escolher: true, ocupadas }, casamento: d.evento, convite: { ...c, respondido: false, recado: null, comoPresentear: null, pix: { nome: 'Marina Alves, pessoa inventada' }, pessoas: c.pessoas.map((p) => ({ ...p, resposta: 'Pendente', mesaId: null, cadeira: null })), promessas: [] },
+  const d = painelDeExemplo();
+  return { ...comoConvidado(d), casamento: d.evento };
+}
+
+/** O convite como um convidado abriria, montado com o que está no painel. Nada do que for tocado nele é gravado. */
+export function comoConvidado(d) {
+  const e = d.evento, c = d.convites[0] ?? { id: 'teste', nome: 'Convidado de teste', pessoas: [{ id: 'teste', nome: 'Convidado de teste', restricao: null }] };
+  const ocupadas = [...ocupacao(d.convites.slice(1), d.salao).values()].map(({ pessoa: p, estado }) => ({ mesaId: p.mesaId, cadeira: p.cadeira, nome: e.mostrarNomes && estado === 'confirmada' ? primeiroNome(p.nome) : null, confirmada: estado === 'confirmada' }));
+  return { hoje: d.hoje, aberto: !!e.data && d.hoje <= (e.confirmarAte && e.confirmarAte < e.data ? e.confirmarAte : e.data), salao: d.salao.some((p) => p.lugares > 0) ? { pecas: d.salao, escolher: e.escolherLugar, ocupadas } : null, casamento: e, convite: { ...c, respondido: false, recado: null, comoPresentear: e.pix ? null : e.comoPresentear, pix: e.pix && { nome: d.exemplo ? 'Marina Alves, pessoa inventada' : e.pix.nome }, pessoas: c.pessoas.map((p) => ({ ...p, resposta: 'Pendente', mesaId: null, cadeira: null })), promessas: [] },
     presentes: d.presentes.map((p) => ({ ...p, livres: p.partes - p.promessas.reduce((s, x) => s + x.partes, 0) })) };
 }

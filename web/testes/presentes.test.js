@@ -3,7 +3,7 @@ import { existsSync } from 'node:fs';
 import test from 'node:test';
 import { catalogo, outrasFotos } from '../src/lib/catalogo.js';
 import { painelDeExemplo } from '../src/lib/painel-exemplo.js';
-import { cabeEm, comoPresente, comparar, dicas, divisaoBoa, gostos, mesmoProduto, montarLista, parecidoCom, parteDe } from '../src/lib/presentes.js';
+import { LIVRE, cabeEm, campos, comoPresente, comparar, dicas, divisaoBoa, gostos, mesmoProduto, montarLista, parada, parecidoCom, parteDe } from '../src/lib/presentes.js';
 
 test('todo item do catálogo tem foto e custa o que custa na loja', () => {
   for (const c of catalogo) {
@@ -59,6 +59,24 @@ test('comparação e conselhos dizem a verdade sobre a lista', () => {
   const p = { id: 'a', nome: 'Panelas', valor: 60000, partes: 1, foto: null, promessas: [], loja: { de: 28500, ate: 49000, vistoEm: '2026-12-27' } };
   assert.equal(comparar(p).como, 'acima'); assert.equal(comparar({ ...p, loja: null }), null);
   const d = { presentes: [p], convites: [{ id: 'c1' }, { id: 'c2' }] }, ids = dicas(d).map((x) => x.id);
-  assert.deepEqual(ids, ['dividir', 'vagas', 'acima', 'foto']);
+  assert.deepEqual(ids, ['dividir', 'vagas', 'acima', 'foto', 'livre']);
   assert.deepEqual(dicas({ presentes: [], convites: [] }), []);
+});
+
+test('valor livre: fica no fim do "quanto cabe", leva o valor pensado e nunca se compara', () => {
+  const l = [{ ...LIVRE, id: 'v', livres: 500, partes: 500 }, { id: 'a', nome: 'Tacas', valor: 4000, partes: 1, livres: 1 }];
+  const c = cabeEm(l, 5000);
+  assert.deepEqual(c.map((x) => x.p.id), ['a', 'v']); assert.equal(c[1].quanto, 5000);
+  assert.deepEqual(cabeEm(l, 1000), []);   // abaixo do mínimo do casal
+  assert.equal(campos({ ...LIVRE, partes: 500 }).livre, 'sim');
+});
+test('presente parado: o mês passou, ou era para agora e já faz uma semana; quem avisou não entra', () => {
+  const x = { mes: '2027-03-01', criadaEm: '2027-01-10T15:00:00Z', avisadaEm: null, naoAchadaEm: null, recebidaEm: null };
+  assert.equal(parada(x, '2027-03-31'), false);   // o mês combinado ainda não acabou
+  assert.equal(parada(x, '2027-04-01'), true);
+  assert.equal(parada({ ...x, avisadaEm: '2027-03-02T00:00:00Z' }, '2027-04-01'), false);
+  assert.equal(parada({ ...x, naoAchadaEm: '2027-03-02T00:00:00Z' }, '2027-04-01'), false);
+  const agora = { ...x, criadaEm: '2027-03-05T15:00:00Z' };
+  assert.equal(parada(agora, '2027-03-11'), false); assert.equal(parada(agora, '2027-03-12'), true);
+  assert.equal(parada({ ...x, criadaEm: null }, '2027-03-31'), false);
 });

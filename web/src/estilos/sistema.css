@@ -122,3 +122,10 @@
 @media (min-width: 1021px) { .quem-senta-agora { position: sticky; top: 0; z-index: 1; } }
 @media (max-width: 1020px) { .sistema:has(.quem-senta-agora) .recado { bottom: 124px; } .quem-senta-agora { position: fixed; z-index: 30; inset: auto 12px 24px; box-shadow: 0 0 0 3px var(--branco); } }
 @media (max-width: 860px) { .sistema:has(.quem-senta-agora) .recado { bottom: calc(180px + env(safe-area-inset-bottom)); } .quem-senta-agora { bottom: calc(80px + env(safe-area-inset-bottom)); } }
+/* Celular bem estreito: cada botão do menu ocupa a largura da própria palavra. */
+@media (max-width: 370px) { .topo.do-sistema nav { grid-template-columns: repeat(5, auto); justify-content: space-between; } .topo.do-sistema nav a { padding: 0 4px; font-size: 12.5px; letter-spacing: -.02em; } }
+
+/* Presentes escolhidos e nunca pagos */
+.parados { padding: clamp(22px, 2.600vw, 34px); border-radius: var(--raio); background: var(--nevoa); } .parados h2 { font-size: clamp(26px, 2.400vw, 34px); margin-bottom: 8px; } .parados > p { max-width: 40em; } .conteudo > .parados { margin-top: 20px; }
+.parados ul { margin-top: 14px; } .parados li { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; padding: 12px 0; border-top: 1px solid var(--linha); } .parados li > img { width: 56px; height: 56px; object-fit: cover; border-radius: 12px; } .parados .abrir { flex: 1 1 220px; } .parados li > div { display: flex; gap: 8px; } .parados .abrir span { display: block; }
+.da-loja { display: grid; gap: 6px; padding-bottom: 4px; } .da-loja p:empty { display: none; } .link-e-botao { display: flex; gap: 8px; } .link-e-botao input { flex: 1 1 0; min-width: 0; } .link-e-botao .quieto { min-height: 54px; }

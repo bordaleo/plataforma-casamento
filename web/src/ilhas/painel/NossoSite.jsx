@@ -20,8 +20,8 @@ export default function NossoSite({ d, abrir, agir }) {
   return (
     <>
       <header className="cabeca-da-tela"><h1>{e.publicado ? <>O site está no ar<Pt /></> : <>O convite é um site só de vocês<Pt /></>}</h1>
-        {e.publicado ? <div className="botoes"><a className="botao" href={link} target="_blank" rel="noreferrer">Abrir o site</a><button className="quieto" onClick={() => navigator.clipboard?.writeText(link).then(() => setCopiou(true), () => {})}>{copiou ? 'Link copiado' : 'Copiar o link geral'}</button></div>
-          : <p>Preencham o que já souberem. O que ficar em branco não aparece.</p>}
+        {e.publicado ? <div className="botoes"><a className="botao" href={link} target="_blank" rel="noreferrer">Abrir o site</a><button className="quieto" onClick={() => navigator.clipboard?.writeText(link).then(() => setCopiou(true), () => {})}>{copiou ? 'Link copiado' : 'Copiar o link geral'}</button><a className="quieto" href={d.exemplo ? '/casamento' : `/casamento?como=${e.id}`} target="_blank" rel="noreferrer">Ver como o convidado vê</a></div>
+          : <><p>Preencham o que já souberem. O que ficar em branco não aparece.</p><div className="botoes"><a className="quieto" href={d.exemplo ? '/casamento' : `/casamento?como=${e.id}`} target="_blank" rel="noreferrer">Ver como o convidado vê</a></div></>}
         {e.publicado && <p>Este link é para divulgar. Para responder presença, cada convite tem um link próprio, na tela Convidados.</p>}</header>
       <div className="montar-site">
         <div ref={caixa} onInput={ler}>

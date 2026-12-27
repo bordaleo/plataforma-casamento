@@ -28,6 +28,7 @@ export async function enviar(caminho, campos = {}, repetindo = false) {
   if (r.status === 409) throw Object.assign(new Error('Outra pessoa mexeu nisto agora mesmo. Confiram como ficou e tentem de novo.'), { codigo: 'conflito' });
   if (r.status === 429) throw new Error('Muitas tentativas seguidas. Esperem um minuto.');
   if (!r.ok) throw new Error('Não deu para salvar. Tentem de novo.');
+  if (r.status === 200) return r.json();   // só responde, sem gravar nada
   const para = r.headers.get('X-Para') ?? '/', erro = new URL(para, location.origin).searchParams.get('erro');
   if (erro) throw Object.assign(new Error(erros[erro] ?? 'Não deu para salvar. Confiram os campos.'), { codigo: erro });
   return para;

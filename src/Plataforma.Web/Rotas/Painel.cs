@@ -143,8 +143,8 @@ public static class Painel
                 Salao = pecas,
                 Presentes = presentes.Select(p => new
                 {
-                    p.Id, p.Nome, p.Descricao, Valor = Centavos(p.Valor), p.Partes, p.Foto, Loja = RotasDosPresentes.Loja(p),
-                    Promessas = p.Promessas.OrderBy(x => x.Mes).ThenBy(x => x.Id).Select(x => new { x.Id, x.ConviteId, x.Partes, Valor = Centavos(x.Valor), x.Mes, x.Recado, x.Codigo, x.AvisadaEm, x.RecebidaEm }),
+                    p.Id, p.Nome, p.Descricao, Valor = Centavos(p.Valor), p.Partes, p.Foto, p.ValorLivre, p.Link, Loja = RotasDosPresentes.Loja(p),
+                    Promessas = p.Promessas.OrderBy(x => x.Mes).ThenBy(x => x.Id).Select(x => new { x.Id, x.ConviteId, x.Partes, Valor = Centavos(x.Valor), x.Mes, x.Recado, x.Codigo, x.CriadaEm, x.AvisadaEm, x.NaoAchadaEm, x.RecebidaEm }),
                 }),
             });
         }).RequireAuthorization().AddEndpointFilter<SomenteMembros>();

@@ -190,6 +190,10 @@ public class Presente : IDoEvento
     public string? Descricao { get; set; }
     public decimal Valor { get; set; }
     public int Partes { get; set; } = 1;
+    /// <summary>Quem dá escolhe quanto. Aí Valor é o mínimo e Partes, quantas pessoas ainda podem dar.</summary>
+    public bool ValorLivre { get; set; }
+    /// <summary>Página do produto na loja, para o casal achar de novo na hora de comprar. O convidado não vê.</summary>
+    public string? Link { get; set; }
     /// <summary>Uma foto do catálogo (/presentes/panelas.webp) ou a que o casal mandou.</summary>
     public string? Foto { get; set; }
     /// <summary>Quanto um parecido custa nas lojas, para o convidado comparar. Sempre com o dia em que alguém viu o preço.</summary>
@@ -214,6 +218,8 @@ public class Promessa : IDoEvento
     public decimal Valor { get; set; }
     /// <summary>Sempre o dia 1 do mês escolhido.</summary>
     public DateOnly Mes { get; set; }
+    /// <summary>Quando o convidado escolheu. Vazio nas promessas de antes de existir este campo.</summary>
+    public DateTime? CriadaEm { get; set; } = DateTime.UtcNow;
     public string? Recado { get; set; }
     /// <summary>O convidado disse que mandou o Pix. Só o casal, olhando o banco, diz que chegou.</summary>
     public DateTime? AvisadaEm { get; set; }

@@ -22,7 +22,8 @@ function lerItem(c) {
 }
 const lerPresente = (c, hoje) => {
   const de = c.lojaDe ? dinheiro(c.lojaDe) : null, ate = c.lojaAte ? dinheiro(c.lojaAte) : de;
-  return { nome: texto(c.nome), descricao: opcional(c.descricao), valor: dinheiro(c.valor), partes: inteiro(c.partes, 1, 500), loja: de ? { de: Math.min(de, ate), ate: Math.max(de, ate), vistoEm: c.lojaVistoEm || hoje } : null, ...('foto' in c && { foto: c.foto || null }) };
+  if (c.livre === 'sim' && dinheiro(c.valor) > 5e6) falha('minimolivre');
+  return { nome: texto(c.nome), descricao: opcional(c.descricao), valor: dinheiro(c.valor), partes: c.livre === 'sim' ? 500 : inteiro(c.partes, 1, 500), valorLivre: c.livre === 'sim', link: c.link || null, loja: de && c.livre !== 'sim' ? { de: Math.min(de, ate), ate: Math.max(de, ate), vistoEm: c.lojaVistoEm || hoje } : null, ...('foto' in c && { foto: c.foto || null }) };
 };
 function mover(l, id, para) {
   const de = l.findIndex((x) => x.id === id), resto = sem(l, id), n = Number(para);
@@ -94,6 +95,7 @@ const rotas = [
     return { ...d, presentes: d.presentes.map((x) => ({ ...x, promessas: trocar(x.promessas, id, (y) => ({ ...y, recebidaEm: sim ? d.hoje : null, ...(c.recebido === 'procurar' && { avisadaEm: null }) })) })),
       aportes: sim ? [{ id, quem: d.convites.find((v) => v.id === p.conviteId).nome, valor: p.valor, data: d.hoje, nota: `Presente: ${p.presente}`, presente: true }, ...aportes] : aportes };
   }],
+  [/^\/promessas\/([^/]+)\/soltar$/, (d, c, id) => (d.presentes.some((x) => x.promessas.some((y) => y.id === id && (y.avisadaEm || y.recebidaEm || y.naoAchadaEm))) ? falha('avisou') : { ...d, presentes: d.presentes.map((x) => ({ ...x, promessas: sem(x.promessas, id) })) })],
   [/^\/promessas\/([^/]+)\/excluir$/, (d, c, id) => ({ ...d, presentes: d.presentes.map((x) => ({ ...x, promessas: sem(x.promessas, id) })) })],
 ];
 

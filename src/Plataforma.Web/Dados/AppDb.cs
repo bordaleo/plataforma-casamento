@@ -134,6 +134,7 @@ public class AppDb(DbContextOptions<AppDb> opcoes) : IdentityUserContext<Usuario
             e.Property(x => x.Nome).HasMaxLength(120);
             e.Property(x => x.Descricao).HasMaxLength(200);
             e.Property(x => x.Foto).HasMaxLength(300);
+            e.Property(x => x.Link).HasMaxLength(1000);
             e.ToTable(t => t.HasCheckConstraint("CK_Presentes_Valor", "\"Valor\" > 0 and \"Partes\" > 0"));
             e.ToTable(t => t.HasCheckConstraint("CK_Presentes_Loja", "(\"LojaDe\" is null and \"LojaAte\" is null and \"LojaVistoEm\" is null) or (\"LojaDe\" > 0 and \"LojaAte\" >= \"LojaDe\" and \"LojaVistoEm\" is not null)"));
         });

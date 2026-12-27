@@ -86,7 +86,7 @@ public static class RotasDoConvidado
             {
                 relogio.Hoje, Aberto = Aberto(e, relogio.Hoje),
                 Casamento = new { e.Nome, e.Data, Hora = e.Hora?.ToString("HH:mm"), e.Local, e.EnderecoDoLocal, e.Traje, e.Recado, e.ConfirmarAte, Foto = Foto(e), e.Publicado },
-                Presentes = presentes.Select(p => new { p.Id, p.Nome, p.Descricao, Valor = Painel.Centavos(p.Valor), p.Partes, Foto = p.Foto?.StartsWith("/e/") == true ? $"/c/{e.Endereco}/presentes/{p.Id}/foto{p.Foto[p.Foto.IndexOf('?')..]}" : p.Foto, Loja = RotasDosPresentes.Loja(p), Livres = p.Partes - p.Promessas.Sum(x => x.Partes) }),
+                Presentes = presentes.Select(p => new { p.Id, p.Nome, p.Descricao, Valor = Painel.Centavos(p.Valor), p.Partes, p.ValorLivre, Foto = p.Foto?.StartsWith("/e/") == true ? $"/c/{e.Endereco}/presentes/{p.Id}/foto{p.Foto[p.Foto.IndexOf('?')..]}" : p.Foto, Loja = RotasDosPresentes.Loja(p), Livres = p.Partes - p.Promessas.Sum(x => x.Partes) }),
                 Convite = convite is null ? null : new
                 {
                     convite.Nome, convite.Recado, ComoPresentear = conta is null ? e.ComoPresentear : null, Pix = conta is null ? null : new { conta.Nome }, Respondido = convite.RespondidoEm is not null,
@@ -101,6 +101,15 @@ public static class RotasDoConvidado
                 },
             });
         });
+
+        app.MapGet("/c/{endereco}/{codigo}/promessas/{id:guid}/lembrete.ics", async (string endereco, string codigo, Guid id, HttpContext http, AppDb db, Relogio relogio, IConfiguration config) =>
+        {
+            if (await Abrir(db, http, endereco) is not { } e || await Achar(db, codigo) is not { } c
+                || await db.Promessas.AsNoTracking().Include(x => x.Presente).FirstOrDefaultAsync(x => x.Id == id && x.ConviteId == c.Id && x.RecebidaEm == null) is not { } p) return Results.NotFound();
+            http.Response.Headers.CacheControl = "no-store";
+            var ics = Lembrete.Ics(p, e.Nome, $"{Endereco(config, http.Request)}/c/{e.Endereco}/{c.Codigo}#meus-presentes", Lembrete.Dia(p.Mes, relogio.Hoje, e.Data), DateTime.UtcNow);
+            return Results.File(System.Text.Encoding.UTF8.GetBytes(ics), "text/calendar; charset=utf-8", "presente.ics");
+        }).RequireRateLimiting("convidado");
 
         var g = app.MapGroup("/c/{endereco}/{codigo}").RequireRateLimiting("convidado");
 
@@ -162,12 +171,21 @@ public static class RotasDoConvidado
             if (p is null) return Results.NotFound();
             // O casal mudou o valor com a página aberta: ninguém promete nem paga um valor que não viu.
             if (campos.ContainsKey("valor") && campos["valor"] != Painel.Centavos(p.Valor).ToString(CultureInfo.InvariantCulture)) return Voltar(pagina, "erro", "precomudou");
+            // Quem viu um presente de valor livre não pode acabar com o valor fixo de outro, nem o contrário.
+            if (campos.ContainsKey("quanto") != p.ValorLivre) return Voltar(pagina, "erro", "precomudou");
+            var valor = p.Valor * partes;
+            if (p.ValorLivre)
+            {
+                (partes, valor) = (1, f.Valor("quanto"));
+                if (!f.Ok) return Voltar(pagina, "erro", f.Erro!);
+                if (valor < p.Valor || valor > RotasDosPresentes.MaximoNoLivre) return Voltar(pagina, "erro", "quantolivre");
+            }
             // O mesmo envio repetido fica com o que está na tela agora, a menos que o casal já tenha recebido.
             var ja = p.Promessas.FirstOrDefault(x => x.Id == envio && x.ConviteId == c.Id);
             if (ja?.RecebidaEm is not null || ja?.AvisadaEm is not null) return Voltar(pagina, "aviso", "prometido");
             if (p.Promessas.Where(x => x != ja).Sum(x => x.Partes) + partes > p.Partes) return Voltar(pagina, "erro", "acabou");
-            if (ja is not null) (ja.Partes, ja.Valor, ja.Mes, ja.Recado) = (partes, p.Valor * partes, mes, recado);
-            else db.Add(new Promessa { Id = envio, PresenteId = id, ConviteId = c.Id, Partes = partes, Valor = p.Valor * partes, Mes = mes, Recado = recado });
+            if (ja is not null) (ja.Partes, ja.Valor, ja.Mes, ja.Recado) = (partes, valor, mes, recado);
+            else db.Add(new Promessa { Id = envio, PresenteId = id, ConviteId = c.Id, Partes = partes, Valor = valor, Mes = mes, Recado = recado });
             try { await db.SaveChangesAsync(); }
             catch (DbUpdateException) { return Results.Conflict(); }
             await t.CommitAsync();
