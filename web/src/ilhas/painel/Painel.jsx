@@ -2,7 +2,9 @@ import { Component, useCallback, useEffect, useMemo, useRef, useState } from 're
 import { agirNoExemplo } from '../../lib/agir-no-exemplo.js';
 import { enviar, pedir } from '../../lib/api.js';
 import { reais, situacao } from '../../lib/contas.js';
+import { contagem } from '../../lib/festa.js';
 import { emReais } from '../../lib/frases.js';
+import { quandoVence } from '../../lib/pagamento.js';
 import { painelDeExemplo } from '../../lib/painel-exemplo.js';
 import { Logo, Pt } from '../Marca.jsx';
 import Convidados from './Convidados.jsx';
@@ -15,16 +17,25 @@ import Janelas from './Janelas.jsx';
 import Mesas from './Mesas.jsx';
 import NossoSite from './NossoSite.jsx';
 import Presentes from './Presentes.jsx';
+import { Icone } from './pecas.jsx';
 
 // Cinco lugares no menu; o que é do mesmo assunto fica em abas dentro dele.
 const menu = [
   { nome: 'Início', icone: <path d="M3 9.5 10 4l7 5.5V17H3z" />, telas: [['inicio', 'Início', Inicio]] },
   { nome: 'Dinheiro', icone: <><circle cx="10" cy="10" r="7" /><path d="M10 6v8M12.2 7.600c-.5-.7-1.300-1-2.200-1-1.300 0-2.200.6-2.200 1.600 0 2.300 4.500 1.200 4.500 3.500 0 1-1 1.700-2.300 1.700-1 0-1.900-.4-2.400-1.100" /></>, telas: [['dinheiro', 'Guardado', Guardado], ['pagar', 'A pagar', Pagar]] },
-  { nome: 'Festa', icone: <path d="M9 5h8M9 10h8M9 15h8M3.500 5h.1M3.500 10h.1M3.500 15h.1" />, telas: [['festa', 'A lista', Festa], ['fornecedores', 'Fornecedores', Fornecedores], ['fechar', 'Podemos fechar?', Fechar]] },
+  { nome: 'Festa', icone: <path d="M9 5h8M9 10h8M9 15h8M3.500 5h.1M3.500 10h.1M3.500 15h.1" />, telas: [['festa', 'A lista', Festa], ['fornecedores', 'Fornecedores', Fornecedores], ['fechar', 'Testar proposta', Fechar]] },
   { nome: 'Convidados', icone: <path d="M7.5 9.5a2.8 2.8 0 1 0 0-5.6 2.8 2.8 0 0 0 0 5.6M2.5 16.5c.4-3 2.3-4.5 5-4.5s4.6 1.5 5 4.5M13 4.3a2.6 2.6 0 0 1 0 5M14.800 12.400c1.600.6 2.500 2 2.700 4.100" />, telas: [['convidados', 'Lista', Convidados], ['mesas', 'Mesas', Mesas], ['presentes', 'Presentes', Presentes]] },
   { nome: 'Convite', icone: <path d="M3 5h14v10H3zM3 6l7 5 7-5" />, telas: [['site', 'Convite', NossoSite]] },
 ];
 const telas = Object.fromEntries(menu.flatMap((m) => m.telas.map(([id, , Tela]) => [id, { Tela, grupo: m }])));
+/** O desenho de cada aba e o que está acontecendo nela agora: a aba diz por que vale a pena abrir. */
+const abas = {
+  dinheiro: ['cofre', (d, s) => reais(s.guardado)], pagar: ['papel', (d, s) => (s.abertas[0] ? `${s.abertas[0].vencimento < d.hoje ? 'Parcela' : 'A próxima'} ${quandoVence(d.hoje, s.abertas[0].vencimento)}` : 'Nada a vencer')],
+  festa: ['festa', (d) => (d.itens.length ? `${d.itens.filter((i) => i.contratado != null).length} de ${d.itens.length} fechados` : 'Comecem por aqui')], fornecedores: ['conversa', (d) => { const n = d.fornecedores.filter((f) => f.situacao !== 'Descartado').length; return n ? `${n} em vista` : 'Orçamentos e reuniões'; }], fechar: ['certo', () => 'Antes de assinar'],
+  convidados: ['gente', (d) => { const n = contagem(d.convites); return n.total ? `${n.total} ${n.total === 1 ? 'pessoa' : 'pessoas'}` : 'Comecem por aqui'; }],
+  mesas: ['mesa', (d) => { if (!d.salao.some((p) => p.lugares > 0)) return 'Montar o salão'; const n = d.convites.flatMap((c) => c.pessoas).filter((p) => p.resposta !== 'NaoVai' && !p.mesaId).length; return n ? `${n} sem lugar` : 'Todos com lugar'; }],
+  presentes: ['presente', (d) => { const n = d.presentes.flatMap((p) => p.promessas).filter((p) => p.avisadaEm && !p.recebidaEm && !p.naoAchadaEm).length; return n ? `${n} Pix para conferir` : d.presentes.length ? `${d.presentes.length} na lista` : 'Montar a lista'; }],
+};
 const telaDaUrl = () => (location.hash.slice(1) in telas ? location.hash.slice(1) : 'inicio');
 
 const contaDoSite = () => { try { const c = JSON.parse(localStorage.conta); return Array.isArray(c.itens) && c.guardado >= 0 ? c : null; } catch { return null; } };
@@ -116,12 +127,17 @@ export default function Painel() {
     catch (x) { const volta = buscar(d.evento.id).catch(() => {}); if (x.codigo) await volta; throw x; }   // a outra pessoa mexeu: mostra como ficou antes de tentar de novo
     // Daqui para baixo já está gravado: falha ao atualizar a tela não pode parecer falha ao salvar.
     if (!manter) setJanela((j) => (j === daqui ? null : j));   // uma janela aberta depois não fecha por causa desta resposta
-    const pagou = /^\/parcelas\//.test(caminho) && campos.pago === 'sim';
     if (opcoes.recado !== undefined) setRecado(opcoes.recado ? { texto: opcoes.recado, desfazer: opcoes.desfazer } : null);
-    else setRecado({ desfazer: pagou && !manter ? () => semJanela(agir(caminho, { ...campos, pago: 'nao' })) : null, texto: pagou ? 'Anotado como pago.' : caminho === '/aportes' || campos?.recebido === 'sim' ? 'Anotado. A conta já mudou.' : caminho === '/saldo' ? 'Saldo conferido.' : caminho.endsWith('/excluir') ? 'Apagado.' : 'Salvo.' });
+    else setRecado({ texto: caminho === '/aportes' || campos?.recebido === 'sim' ? 'Anotado. A conta já mudou.' : caminho === '/saldo' ? 'Saldo conferido.' : caminho.endsWith('/excluir') ? 'Apagado.' : 'Salvo.' });
     if (!exemplo) try { await buscar(d.evento.id); } catch { setRecado({ texto: 'Salvo, mas a tela não atualizou. Recarreguem a página.' }); }
   };
   const semJanela = (p) => p.catch((x) => setRecado({ texto: x.message }));
+  /** Marca uma parcela, ou desmarca. Dá para voltar atrás nos dois casos. */
+  const pagar = (id, sim, manter = false) => {
+    const p = d.itens.flatMap((i) => i.parcelas).find((x) => x.id === id), fora = p?.porFora;
+    const mandar = (paga) => ({ pago: paga ? 'sim' : 'nao', ...(paga && p?.pagoEm && { pagoEm: p.pagoEm }), voltar: '/painel' }), volta = () => semJanela(agir(`/parcelas/${id}`, mandar(!sim), { manter: true, recado: 'Voltou como estava.' }));
+    return semJanela(agir(`/parcelas/${id}`, mandar(sim), { manter, recado: sim ? (fora ? 'Anotado como pago com dinheiro de outro lugar.' : 'Anotado como pago. O dinheiro já mudou.') : 'A parcela voltou a ficar em aberto.', desfazer: volta }));
+  };
   const sair = async () => {
     try { if (!exemplo) await enviar('/conta/sair'); location.href = '/'; }
     catch { setJanela(null); setRecado({ texto: 'Não deu para sair. Tentem de novo.' }); }
@@ -137,11 +153,11 @@ export default function Painel() {
       </header>
       <main className="conteudo" data-tela={tela}>
         {exemplo && <p className="faixa do-exemplo">Um casal inventado. Podem mexer em tudo: nada é gravado. <a className="elo" href="/criar-conta">Criar a nossa conta</a></p>}
-        {grupo.telas.length > 1 && <nav className="abas" aria-label={grupo.nome}>{grupo.telas.map(([id, nome]) => <a key={id} href={`#${id}`} aria-current={tela === id ? 'page' : undefined}>{nome}</a>)}</nav>}
-        <Amparo key={`${d.evento.id} ${tela}`}><Tela d={d} s={s} abrir={setJanela} ir={(t) => { location.hash = t; }} agir={agir} fazer={(caminho, campos, opcoes) => agir(caminho, campos, opcoes).then(() => true, (x) => { setRecado({ texto: x.message }); return false; })} subir={(id) => { const n = d.itens.findIndex((i) => i.id === id); semJanela(agir(`/orcamento/${id}/mover`, { para: 'cima' }, { recado: `“${d.itens[n].nome}” agora é o ${n}º.` })); }} pagar={(id, sim) => semJanela(agir(`/parcelas/${id}`, { pago: sim ? 'sim' : 'nao', voltar: '/painel' }))} /></Amparo>
+        {grupo.telas.length > 1 && <nav className="abas" aria-label={grupo.nome}>{grupo.telas.map(([id, nome]) => <a key={id} href={`#${id}`} aria-current={tela === id ? 'page' : undefined}><Icone nome={abas[id][0]} /><span><b>{nome}</b> <small>{abas[id][1](d, s)}</small></span></a>)}</nav>}
+        <Amparo key={`${d.evento.id} ${tela}`}><Tela d={d} s={s} abrir={setJanela} ir={(t) => { location.hash = t; }} agir={agir} fazer={(caminho, campos, opcoes) => agir(caminho, campos, opcoes).then(() => true, (x) => { setRecado({ texto: x.message }); return false; })} subir={(id) => { const n = d.itens.findIndex((i) => i.id === id); semJanela(agir(`/orcamento/${id}/mover`, { para: 'cima' }, { recado: `“${d.itens[n].nome}” agora é o ${n}º.` })); }} pagar={pagar} avisar={(texto) => setRecado({ texto })} /></Amparo>
       </main>
       <p className="recado" role="status" data-visivel={recado ? '' : undefined}>{recado?.texto}{recado?.desfazer && <> <button type="button" className="elo" onClick={recado.desfazer}>Desfazer</button></>}</p>
-      <Janelas qual={janela} abrir={setJanela} d={d} s={s} eu={eu?.nome} ir={(t) => { setJanela(null); location.hash = t; }} fechar={() => setJanela(null)} agir={agir} sair={sair} avisar={(texto) => setRecado({ texto })} />
+      <Janelas qual={janela} abrir={setJanela} d={d} s={s} eu={eu?.nome} ir={(t) => { setJanela(null); location.hash = t; }} fechar={() => setJanela(null)} agir={agir} pagar={pagar} sair={sair} avisar={(texto) => setRecado({ texto })} />
     </div>
   );
 }

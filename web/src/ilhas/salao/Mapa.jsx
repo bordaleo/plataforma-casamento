@@ -16,10 +16,11 @@ const Resumo = ({ m, estados }) => <><strong>{m.nome}</strong>{temLugares(m) && 
 /**
  * O mapa do salão em maquete, com a mesma coisa em lista para teclado, leitor de tela e aparelho sem 3D.
  * `nomes`: Map("mesaId:cadeira" -> nome). `cartao(id, { verDaqui })` devolve o que aparece ao lado da mesa.
+ * `cheias`: Set com as mesas sem lugar; com ele, o número de cada mesa fica à vista e o das cheias, apagado.
  * `sentando`: quem está procurando cadeira; o mapa sai da vista de cima, onde não dá para tocar nelas.
  * Sem `aoCadeira` as cadeiras só mostram; sem `aoMover` a vista de cima não arrasta. `ref` ganha { verDaqui, focar }.
  */
-export default function Mapa({ pecas: guardadas, estados = TUDO.estados, acesas = TUDO.acesas, nomes, cartao, foco, aoFocar, aoCadeira, aoMover, planta = false, noite = false, altura, sentando, ref }) {
+export default function Mapa({ pecas: guardadas, estados = TUDO.estados, acesas = TUDO.acesas, nomes, cartao, foco, aoFocar, aoCadeira, aoMover, planta = false, noite = false, altura, sentando, aoPegar, podePegar, semLista = false, cheias, ref }) {
   const caixa = useRef(null), tela = useRef(null), cartaoRef = useRef(null), motor = useRef(null), lugar = useRef(null), agora = useRef({}), jaFocou = useRef(false);
   const [fase, setFase] = useState('espera'), [ativa, setAtiva] = useState(null), [deCima, setDeCima] = useState(planta), [escuro, setEscuro] = useState(noite), [proprio, setProprio] = useState(null);
   const [cadeira, setCadeira] = useState(null), [sentado, setSentado] = useState(false), [lista, setLista] = useState(false);
@@ -37,8 +38,8 @@ export default function Mapa({ pecas: guardadas, estados = TUDO.estados, acesas 
     querer.current.delete(id); setMovidas(new Map(querer.current));
   }
   const tocar = (mesaId, c) => { setCadeira([mesaId, c]); aoCadeira?.(mesaId, c); };
-  agora.current = { focar, tocar, verDaqui, mover, aoMover, dados: { pecas, estados, acesas } };
-  useImperativeHandle(ref, () => ({ verDaqui: (m, c) => agora.current.verDaqui(m, c), focar: (id) => agora.current.focar(id) }), []);
+  agora.current = { focar, tocar, verDaqui, mover, aoMover, aoPegar, podePegar, dados: { pecas, estados, acesas, cheias } };
+  useImperativeHandle(ref, () => ({ verDaqui: (m, c) => agora.current.verDaqui(m, c), focar: (id) => agora.current.focar(id), apontado: (x, y) => motor.current?.apontado(x, y) ?? null, realcar: (id) => motor.current?.realcar(id) }), []);
 
   /* O 3D só é baixado quando o mapa chega perto da tela. */
   useEffect(() => {
@@ -48,7 +49,7 @@ export default function Mapa({ pecas: guardadas, estados = TUDO.estados, acesas 
       try {
         const { criarSalao } = await import('../../lib/salao3d.js'); await document.fonts?.ready; if (!vivo) return;
         const usa = (nome) => (...a) => agora.current[nome]?.(...a);
-        motor.current = criarSalao(tela.current, { reduzir: matchMedia('(prefers-reduced-motion: reduce)').matches, aoTocarMesa: usa('focar'), aoTocarCadeira: usa('tocar'), aoMover: usa('mover'), podeMover: () => !!agora.current.aoMover, aoPassar: (id, pos) => { lugar.current = pos; setAtiva(id); prender(); } });
+        motor.current = criarSalao(tela.current, { reduzir: matchMedia('(prefers-reduced-motion: reduce)').matches, aoTocarMesa: usa('focar'), aoTocarCadeira: usa('tocar'), aoMover: usa('mover'), aoPegar: usa('aoPegar'), podePegar: (...a) => !!agora.current.podePegar?.(...a), podeMover: () => !!agora.current.aoMover, aoPassar: (id, pos) => { lugar.current = pos; setAtiva(id); prender(); } });
         motor.current.atualizar(agora.current.dados); setFase('pronto');
       } catch (erro) { console.warn('Mapa sem 3D:', erro); if (vivo) { setFase('falhou'); setLista(true); } }
     }, { rootMargin: '300px' });
@@ -57,7 +58,7 @@ export default function Mapa({ pecas: guardadas, estados = TUDO.estados, acesas 
   }, []);
 
   const pronto = fase === 'pronto';
-  useEffect(() => { if (pronto) motor.current?.atualizar({ pecas, estados, acesas }); }, [pronto, pecas, estados, acesas]);
+  useEffect(() => { if (pronto) motor.current?.atualizar({ pecas, estados, acesas, cheias }); }, [pronto, pecas, estados, acesas, cheias]);
   useEffect(() => setDeCima(planta), [planta]); useEffect(() => { if (sentando) setDeCima(false); }, [sentando]); useEffect(() => setEscuro(noite), [noite]);
   useEffect(() => { if (pronto) motor.current?.planta(deCima); }, [pronto, deCima]);
   useEffect(() => { if (pronto) motor.current?.noite(escuro); }, [pronto, escuro]);
@@ -100,7 +101,7 @@ export default function Mapa({ pecas: guardadas, estados = TUDO.estados, acesas 
     <div className="salao" ref={caixa} data-noite={escuro || undefined} data-sentado={sentado || undefined}>
       {fase !== 'falhou' && <div className="salao-palco">
         <div className="salao-tela" ref={tela} data-fase={fase} tabIndex={0} role="group" onKeyDown={tecla}
-          aria-label={deCima && aoMover ? 'Salão visto de cima. Com uma peça escolhida, as setas mudam a peça de lugar.' : 'Maquete do salão. As setas giram, mais e menos aproximam. Todas as cadeiras estão em “Ver em lista”.'} />
+          aria-label={deCima && aoMover ? 'Salão visto de cima. Com uma peça escolhida, as setas mudam a peça de lugar.' : `Maquete do salão. As setas giram, mais e menos aproximam. ${semLista ? 'As mesas também estão em cartões, logo abaixo.' : 'Todas as cadeiras estão em “Ver em lista”.'}`} />
         {!pronto && <p className="salao-espera"><i />Montando o salão</p>}
         {conteudo && !(deCima && noCartao) && <div className="salao-cartao" ref={cartaoRef} data-fixo={noCartao || undefined}>{conteudo}</div>}
         {pronto && !deCima && (focada || sentado) && <div className="salao-volta">
@@ -115,10 +116,10 @@ export default function Mapa({ pecas: guardadas, estados = TUDO.estados, acesas 
       </div>}
       {fase === 'falhou' && <p className="salao-aviso">Este aparelho não mostra a maquete. As mesas e cadeiras estão todas aqui embaixo.</p>}
       <p className="so-leitor" role="status">{fala}</p>
-      {deCima && pronto && aoMover && !movel && <p className="salao-dica">Toquem em uma peça para escolher e depois arrastem.</p>}
+      {deCima && pronto && aoMover && !movel && <p className="salao-dica">Toquem em uma peça para mudar ou arrastar.</p>}
       {deCima && !movel && noCartao && <div className="salao-mover"><div className="salao-ficha">{conteudo}</div>{tirar}</div>}
-      {movel && <div className="salao-mover" role="group" aria-label={`Mudar ${movel.nome} de lugar`}><div className="salao-ficha">{noCartao ? conteudo : <strong>{movel.nome}</strong>}</div>{tirar}{[['Esquerda', -1, 0], ['Direita', 1, 0], ['Para cima', 0, -1], ['Para baixo', 0, 1]].map(([t, x, y]) => <button type="button" key={t} onClick={() => empurrar(x, y)}>{t}</button>)}</div>}
-      <details className="salao-lista" open={lista} onToggle={(e) => setLista(e.currentTarget.open)}>
+      {movel && <div className="salao-mover" role="group" aria-label={`Mudar ${movel.nome} de lugar`}><span>Arrastem {movel.nome}, ou empurrem:</span>{[['para a esquerda', -1, 0, '←'], ['para a direita', 1, 0, '→'], ['para cima', 0, -1, '↑'], ['para baixo', 0, 1, '↓']].map(([t, x, y, seta]) => <button type="button" key={t} aria-label={`Empurrar ${t}`} onClick={() => empurrar(x, y)}>{seta}</button>)}</div>}
+      {(!semLista || fase === 'falhou') && <details className="salao-lista" open={lista} onToggle={(e) => setLista(e.currentTarget.open)}>
         <summary>Ver em lista</summary>
         {lista && aoCadeira && <p className="miudo">Círculo vazio é cadeira livre.</p>}
         {lista && <ul>{naLista.map((m) => <li key={m.id}>
@@ -127,7 +128,7 @@ export default function Mapa({ pecas: guardadas, estados = TUDO.estados, acesas 
             const chave = chaveDe(m.id, i), estado = estados.get(chave) ?? 'livre', nome = nomes?.get(chave), Peca = aoCadeira ? 'button' : 'span';
             return <li key={i}><Peca {...(aoCadeira && { type: 'button', 'aria-pressed': estado === 'escolhida' || estado === 'chamada', onClick: () => tocar(m.id, i) })} data-estado={estado}><i aria-hidden="true" /><span className="so-leitor">Cadeira </span>{i + 1}{nome ? <b>{nome}</b> : estado !== 'livre' && <b aria-hidden="true">ocupada</b>}<span className="so-leitor">, {LIDO[estado]}</span></Peca></li>;
           })}</ol>}</li>)}</ul>}
-      </details>
+      </details>}
     </div>
   );
 }

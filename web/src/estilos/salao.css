@@ -24,7 +24,7 @@
 @media (hover: hover) { .salao-botoes button:not(:disabled):hover { background: var(--ouro); } }
 
 .salao-aviso { font-weight: 600; } .salao-dica { min-height: 44px; align-content: center; font-size: 16px; }
-.salao-mover { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; } .salao-ficha { display: grid; gap: 4px; margin-right: 12px; font-size: 16px; line-height: 1.35; } .salao-mover button { min-height: 44px; padding: 0 16px; border: 1.5px solid var(--borda); border-radius: 99px; background: none; font-size: 16px; font-weight: 600; }
+.salao-mover { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; } .salao-ficha { display: grid; gap: 4px; margin-right: 12px; font-size: 16px; line-height: 1.35; } .salao-mover > span { margin-right: 8px; font-weight: 600; } .salao-mover button { min-width: 52px; min-height: 48px; padding: 0 16px; border: 1.5px solid var(--borda); border-radius: 99px; background: none; font-size: 16px; font-weight: 600; }
 .salao-lista summary { display: inline-flex; align-items: center; min-height: 44px; padding: 0 22px; border: 1.5px solid; border-radius: 99px; font-weight: 650; cursor: pointer; list-style: none; } .salao-lista summary::-webkit-details-marker { display: none; }
 .salao-lista > ul { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); gap: 28px 32px; padding-top: 14px; }
 .salao-mesa { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 12px; width: 100%; min-height: 44px; padding: 8px 0; border: 0; background: none; text-align: left; font-size: 16px; } .salao-mesa strong { font-size: 20px; } .salao-mesa[aria-pressed=true] strong { text-decoration: underline 3px var(--ouro); text-underline-offset: 5px; }
@@ -38,5 +38,5 @@
   .salao-palco { height: min(var(--altura), 125cqi); }
   .salao-botoes { position: static; translate: none; justify-self: center; box-shadow: none; background: var(--nevoa); }
   .salao-cartao, .salao-cartao[data-fixo] { inset: auto 12px 12px; width: auto; max-width: none; transform: none; } .salao-volta { left: 10px; top: 10px; }
-  .salao-mover { display: grid; grid-template-columns: 1fr 1fr; }
+  .salao-mover > span { flex: 1 1 100%; } .salao-mover button { flex: 1; }
 }

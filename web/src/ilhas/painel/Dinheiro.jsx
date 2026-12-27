@@ -1,11 +1,13 @@
-import { useDeferredValue, useMemo, useState } from 'react';
+import { useDeferredValue, useMemo, useRef, useState } from 'react';
 import { reais, situacao, taxaDoMes } from '../../lib/contas.js';
 import { dia, emReais, mesDe } from '../../lib/frases.js';
-import { Pt } from '../Marca.jsx';
+import { andamento, formas, jurosDe, noQue, quandoVence } from '../../lib/pagamento.js';
+import { Pt, useVar } from '../Marca.jsx';
 import { Barras } from '../PodemosFechar.jsx';
 import Regua from '../Regua.jsx';
 import Curva from './Curva.jsx';
 import { porAlto, rendimento } from './Inicio.jsx';
+import { Parcelas } from './Pagamento.jsx';
 import { Folhinha, Icone, Trilha } from './pecas.jsx';
 
 const percento = (n) => `${n.toLocaleString('pt-BR')}%`;
@@ -44,7 +46,7 @@ export function Guardado({ d, s, abrir, fazer }) {
   return (
     <>
       <header className="cabeca-da-tela no-vinho"><h1>{reais(s.guardado)} guardados<Pt /></h1>
-        <p>{[s.rendeu > 0 && `${reais(s.rendeu)} vieram de rendimento`, presentes > 0 && `${reais(presentes)} de presentes`, s.pago > 0 && (s.semOrigem ? `${reais(s.pago)} já pagaram contas: ${reais(s.semOrigem)} a mais do que está anotado aqui. De onde veio` : `${reais(s.pago)} já pagaram contas, então no banco há ${reais(s.caixa)}`)].filter(Boolean).join('. ') || 'Cada depósito que vocês anotarem aparece aqui.'}{(s.rendeu > 0 || presentes > 0 || s.pago > 0) && (s.semOrigem ? '?' : '.')}</p>
+        <p>{[s.rendeu > 0 && `${reais(s.rendeu)} vieram de rendimento`, presentes > 0 && `${reais(presentes)} de presentes`, s.pagoDaqui > 0 && (s.semOrigem ? `${reais(s.pagoDaqui)} já pagaram contas: ${reais(s.semOrigem)} a mais do que está anotado aqui. De onde veio` : `${reais(s.pagoDaqui)} já pagaram contas, então no banco há ${reais(s.caixa)}`)].filter(Boolean).join('. ') || 'Cada depósito que vocês anotarem aparece aqui.'}{(s.rendeu > 0 || presentes > 0 || s.pagoDaqui > 0) && (s.semOrigem ? '?' : '.')}</p>
         <div className="botoes"><button className="botao ouro" onClick={() => abrir({ tipo: 'aporte', valor: s.semOrigem })}>{s.semOrigem ? 'Anotar o que entrou' : 'Guardar dinheiro'}</button><button className="quieto" onClick={() => abrir({ tipo: 'saldo' })}>Conferir o saldo</button></div>
         {d.aportes.length > 0 && <><Curva d={d} s={vista} />{futuro && <Simular d={d} s={s} porMes={porMes} mudar={setMexido} fazer={(...x) => fazer(...x).then((ok) => { if (ok) setMexido(null); })} />}{!d.evento.data && <p className="miudo">Sem a data da festa, o caminho mostra os próximos 12 meses.</p>}</>}</header>
       <div className="cartoes"><NesteMes d={d} s={s} abrir={abrir} /><Onde d={d} s={s} abrir={abrir} /></div>
@@ -55,22 +57,44 @@ export function Guardado({ d, s, abrir, fazer }) {
   );
 }
 
-/** As parcelas e se o dinheiro chega até elas. */
+const Parte = ({ id, valor, nome }) => <span ref={useVar('--peso', valor)} data-fatia={id}><b>{reais(valor)}</b><span>{nome}</span></span>;
+
+/** Uma compra e as parcelas dela, que se marcam ali mesmo. */
+function Compra({ i, hoje, abrir, pagar }) {
+  const a = andamento(i, hoje), juros = jurosDe(i.contratado, i.aVista);
+  return <li className="compra" id={`c-${i.id}`} data-paga={a.proxima ? undefined : ''}>
+    <header><div><h3>{i.nome}</h3><p>{a.quantas > 1 ? `${a.quantas} vezes` : 'De uma vez'}{i.forma ? ` ${noQue(i.forma)}` : ''}{juros?.aMais > 0 ? `, com ${reais(juros.aMais)} de juros` : ''}{i.fornecedor ? `. ${i.fornecedor}` : ''}</p></div>
+      <div className="compra-total"><b>{reais(i.contratado)}</b><span>{!a.proxima ? 'Tudo pago' : a.falta === i.contratado ? 'Nada pago ainda' : `Faltam ${reais(a.falta)}`}</span></div>
+      <button className="quieto" onClick={() => abrir({ tipo: 'pagamento', id: i.id })} aria-label={`Mudar o pagamento de ${i.nome}`}><Icone nome="lapis" />Mudar</button></header>
+    <Parcelas lista={i.parcelas} hoje={hoje} nome={i.nome} marcar={(p, n, sim) => pagar(p.id, sim)} />
+  </li>;
+}
+
+/** O que já foi fechado, o que vence e se o dinheiro chega até lá. */
 export function Pagar({ d, s, pagar, ir, abrir }) {
-  const inicio = new Date(d.hoje + 'T12:00:00'), { linhas, furo, pior } = s, passou = d.evento.data && d.evento.data < d.hoje;
+  const ultimo = useRef(0), umaVez = (id) => { if (performance.now() - ultimo.current < 900) return; ultimo.current = performance.now(); pagar(id, true); };   // o botão muda de parcela depois do toque: dois toques seguidos pagam uma só
+  const inicio = new Date(d.hoje + 'T12:00:00'), { linhas, furo, pior } = s, passou = d.evento.data && d.evento.data < d.hoje, [todas, setTodas] = useState(false);
   // Só fala em combinado quando existe um, e só quando ainda dá tempo de guardar.
   const guardando = !s.mesesDeCaixa || !s.plano ? null : d.evento.porMes ? `guardando os ${reais(s.plano)} por mês` : `no ritmo dos últimos três meses, de ${reais(s.plano)} por mês`;
   const maiuscula = (t) => t[0].toUpperCase() + t.slice(1), so = maiuscula(guardando ?? 'só com o que já está guardado');
-  const pagas = d.itens.flatMap((i) => i.parcelas.filter((p) => p.pagoEm).map((p) => ({ ...p, item: i.nome })));
+  const fechados = d.itens.filter((i) => i.contratado != null), aFechar = d.itens.filter((i) => i.contratado == null && i.previsto > 0).reduce((t, i) => t + i.previsto, 0), p = s.abertas[0], de = p && d.itens.find((i) => i.id === p.itemId);
+  const ordenados = [...fechados].sort((a, b) => (andamento(a, d.hoje).proxima?.vencimento ?? '9999').localeCompare(andamento(b, d.hoje).proxima?.vencimento ?? '9999'));
+  const registrar = <button className="botao ouro grande" onClick={() => abrir({ tipo: 'pagamento' })}><Icone nome="mais" />Registrar pagamento</button>;
+  if (!fechados.length) return <header className="cabeca-da-tela no-vinho"><h1>O que vocês já fecharam?</h1><p>Anotem cada contrato ou compra: quanto foi, se foi no Pix ou em parcelas, e quando vence. O dinheiro de vocês se ajusta sozinho.</p><div className="botoes">{registrar}<button className="quieto" onClick={() => ir('fechar')}>Testar uma proposta antes</button></div></header>;
+  const partes = [['Vai', s.pago, 'já pagos'], ['Pendente', s.comprometido, 'em parcelas a vencer'], ['Fora', aFechar, 'ainda sem fechar']].filter((x) => x[1]);
   return (
     <>
-      <header className="cabeca-da-tela no-vinho"><h1>{furo ? `${pior === furo ? 'Faltam' : 'Faltam até'} ${reais(-pior.saldo)}` : s.abertas.length ? `Falta pagar ${reais(s.comprometido)}` : 'Nada para pagar'}<Pt /></h1>
-        <p>{furo ? `${so}, o dinheiro acaba em ${mesDe(d.hoje, furo.mes)}${pior === furo ? '' : `, e o mês mais apertado é ${mesDe(d.hoje, pior.mes)}`}.${passou ? '' : ` Dá tempo de mudar as parcelas${s.mesesDeCaixa ? ' ou o quanto guardam' : ''}.`}` : s.abertas.length ? `${so}, o dinheiro chega a tempo em todos os meses.` : 'As parcelas aparecem aqui quando vocês registram um contrato na festa.'}</p>
-        <div className="botoes">{!s.abertas.length ? <button className="botao ouro" onClick={() => ir('festa')}>Registrar um contrato na festa</button> : furo && !d.evento.porMes && s.mesesDeCaixa > 0 && <button className="botao ouro" onClick={() => abrir({ tipo: 'plano' })}>Combinar quanto guardar</button>}<button className={s.abertas.length && !furo ? 'botao ouro' : 'quieto'} onClick={() => ir('fechar')}>Testar um contrato novo</button></div>
-        {s.abertas.length > 0 && <div className="meses-do-caixa"><h2>Quanto sobra no banco em cada mês</h2><Barras linhas={linhas} inicio={inicio} furo={pior} festa={d.evento.data ? s.ateLa : null} /><p className="miudo">{guardando ? `Contando ${reais(s.plano)} por mês` : 'Contando só o que já está guardado'} e as parcelas já assinadas, sem o rendimento.{!d.evento.data && ' São 12 meses, porque ainda não há data.'}</p></div>}</header>
-      {s.abertas.length > 0 && <section><h2 className="subtitulo">Para pagar</h2>
-        <ul className="contas">{s.abertas.map((p) => <li key={p.id}><button className="abrir" onClick={() => abrir({ tipo: 'item', id: p.itemId })} aria-label={`Ver o contrato: ${p.item}`}><Folhinha data={p.vencimento} /><span className="quem"><strong>{p.item}</strong><span data-atrasada={p.vencimento < d.hoje ? '' : undefined}>{p.vencimento < d.hoje ? `Venceu em ${dia(p.vencimento)}` : `Parcela ${p.numero}, vence em ${dia(p.vencimento)}`}</span></span><b>{reais(p.valor)}</b></button><button className="botao" onClick={() => pagar(p.id, true)} aria-label={`Marcar como paga: ${p.item}, ${dia(p.vencimento)}`}>Já pagamos</button></li>)}</ul></section>}
-      {pagas.length > 0 && <details className="pagas"><summary>Já pagas</summary><ul className="contas">{pagas.map((p) => <li key={p.id}><div><strong>{p.item}</strong><span>Paga em {dia(p.pagoEm)}</span></div><b>{reais(p.valor)}</b><button className="quieto" onClick={() => pagar(p.id, false)}>Desfazer</button></li>)}</ul></details>}
+      <header className="cabeca-da-tela no-vinho"><h1>{!p ? 'Nada para pagar agora' : p.vencimento < d.hoje ? 'Tem parcela atrasada' : `A próxima parcela ${quandoVence(d.hoje, p.vencimento)}`}<Pt /></h1>
+        <p>{p ? `${p.item}: ${reais(p.valor)}${de.forma ? ` ${noQue(de.forma)}` : ''}, no dia ${dia(p.vencimento)}.` : 'Tudo o que vocês fecharam está pago.'}</p>
+        <div className="botoes">{registrar}{p && <button className="quieto" onClick={() => umaVez(p.id)}>Já pagamos esta</button>}</div>
+        <div className="respostas do-dinheiro">{partes.map(([id, v, nome]) => <Parte key={id} id={id} valor={v} nome={nome} />)}</div></header>
+      {furo && <div className="faixa alerta"><p><strong>Em {mesDe(d.hoje, furo.mes)} faltam {reais(-furo.saldo)} para as parcelas.</strong> {so}, o dinheiro não chega{pior === furo ? '' : `. O mês mais apertado é ${mesDe(d.hoje, pior.mes)}, com ${reais(-pior.saldo)} a menos`}.{passou ? '' : ` Ainda dá para mudar as parcelas${s.mesesDeCaixa ? ' ou o quanto guardam' : ''}.`}</p>{s.mesesDeCaixa > 0 && <button className="botao" onClick={() => abrir({ tipo: 'plano' })}>Mudar o quanto guardamos</button>}</div>}
+      {s.abertas.length > 1 && <section><h2 className="subtitulo">As próximas a vencer</h2>
+        <ul className="contas">{s.abertas.slice(0, todas ? undefined : 3).map((x) => { const i = d.itens.find((y) => y.id === x.itemId); return <li key={x.id}><button className="abrir" onClick={() => abrir({ tipo: 'pagamento', id: x.itemId })} aria-label={`Ver o pagamento de ${x.item}`}><Folhinha data={x.vencimento} /><span className="quem"><strong>{x.item}</strong><span data-atrasada={x.vencimento < d.hoje ? '' : undefined}>{i.parcelas.length > 1 ? `${x.numero}ª de ${i.parcelas.length}` : 'Parcela única'}{i.forma ? `, ${formas[i.forma].nome}` : ''}. {maiuscula(quandoVence(d.hoje, x.vencimento))}</span></span><b>{reais(x.valor)}</b></button><button className="botao" onClick={() => umaVez(x.id)} aria-label={`Marcar como paga: ${x.item}, ${dia(x.vencimento)}`}><Icone nome="certo" />Já pagamos</button></li>; })}</ul>
+        {s.abertas.length > 3 && <button className="quieto" onClick={() => setTodas(!todas)}>{todas ? 'Mostrar só as próximas' : `Ver as ${s.abertas.length}`}</button>}</section>}
+      <section><h2 className="subtitulo">Tudo o que vocês fecharam</h2><p className="como-funciona">Toquem em uma parcela para dizer que ela foi paga. Tocar de novo desfaz.</p>
+        <ul className="compras">{ordenados.map((i) => <Compra key={i.id} i={i} hoje={d.hoje} abrir={abrir} pagar={pagar} />)}</ul></section>
+      {s.abertas.length > 0 && <section className="cartao no-vinho meses-do-caixa"><h2>Quanto sobra no banco em cada mês</h2><Barras linhas={linhas} inicio={inicio} furo={pior} festa={d.evento.data ? s.ateLa : null} /><p className="miudo">{guardando ? `Contando ${reais(s.plano)} por mês` : 'Contando só o que já está guardado'} e as parcelas daqui, sem o rendimento.{!d.evento.data && ' São 12 meses, porque ainda não há data.'}</p><button className="botao ouro" onClick={() => ir('fechar')}>Testar uma proposta nova</button></section>}
     </>
   );
 }
