@@ -1,6 +1,6 @@
 Testes automáticos em 27/12/2026
 
-Servidor (C# com PostgreSQL de verdade): 110 aprovados, 0 com falha
+Servidor (C# com PostgreSQL de verdade): 111 aprovados, 0 com falha
 Contas, mesas e regras do site (JavaScript): 64 aprovados, 0 com falha
 Maquete 3D (navegador): 18 certos, 0 errados
 Caminhos completos no navegador, com contas de teste: 4 de 4

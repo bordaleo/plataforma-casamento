@@ -91,4 +91,19 @@ public class DinheiroGuardado(Site site)
         Para(await Mandar(n, e + "/saldo", new(envio)));
         Assert.Equal("Guardado", (await Json(n, "/api" + e)).GetProperty("aportes")[0].GetProperty("tipo").GetString());
     }
+
+    [Fact]
+    public async Task Quando_o_Banco_Central_diz_que_nada_mudou_pede_de_outro_jeito()
+    {
+        using var http = new HttpClient(new Preso()) { BaseAddress = new("http://banco.test/") };
+        Assert.Equal((13.65m, new DateOnly(2026, 12, 23)), await Taxas.Buscar(http, 4389, default));
+    }
+
+    /// <summary>Um endereço preso em 304, como o de verdade em 27/12/2026; o seguinte responde com dois dias.</summary>
+    private sealed class Preso : HttpMessageHandler
+    {
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage r, CancellationToken ct) => Task.FromResult(r.RequestUri!.AbsolutePath.EndsWith("/1")
+            ? new HttpResponseMessage(System.Net.HttpStatusCode.NotModified)
+            : new HttpResponseMessage { Content = new StringContent("""[{"data":"22/12/2026","valor":"13.60"},{"data":"23/12/2026","valor":"13.65"}]""") });
+    }
 }

@@ -1,3 +1,4 @@
+using System.Net;
 using System.Globalization;
 using System.Text.Json;
 
@@ -24,8 +25,8 @@ public class Taxas(IConfiguration config, ILogger<Taxas> log) : BackgroundServic
             var deu = false;
             try
             {
-                var cdi = Ler(await http.GetStringAsync("bcdata.sgs.4389/dados/ultimos/1?formato=json", ct));
-                var poupanca = Ler(await http.GetStringAsync("bcdata.sgs.195/dados/ultimos/1?formato=json", ct));
+                var cdi = await Buscar(http, 4389, ct);
+                var poupanca = await Buscar(http, 195, ct);
                 Atuais = new(cdi.Valor, poupanca.Valor, cdi.Dia);
                 deu = true;
             }
@@ -38,13 +39,25 @@ public class Taxas(IConfiguration config, ILogger<Taxas> log) : BackgroundServic
         }
     }
 
-    /// <summary>Lê [{"data":"23/12/2026","valor":"13.65"}] e recusa número fora do possível.</summary>
+    /// <summary>O Banco Central às vezes prende um endereço em "304, nada mudou" para quem não tem nada guardado. Pedir um dia a mais troca o endereço.</summary>
+    public static async Task<(decimal Valor, DateOnly Dia)> Buscar(HttpClient http, int serie, CancellationToken ct)
+    {
+        for (var dias = 1; ; dias++)
+        {
+            using var r = await http.GetAsync($"bcdata.sgs.{serie}/dados/ultimos/{dias}?formato=json", ct);
+            if (r.StatusCode == HttpStatusCode.NotModified && dias < 5) continue;
+            return Ler(await r.EnsureSuccessStatusCode().Content.ReadAsStringAsync(ct));
+        }
+    }
+
+    /// <summary>Lê o dia mais novo de [{"data":"23/12/2026","valor":"13.65"}] e recusa número fora do possível.</summary>
     public static (decimal Valor, DateOnly Dia) Ler(string json)
     {
         using var d = JsonDocument.Parse(json);
-        var x = d.RootElement[0];
+        static DateOnly Dia(JsonElement x) => DateOnly.ParseExact(x.GetProperty("data").GetString()!, "dd/MM/yyyy", CultureInfo.InvariantCulture);
+        var x = d.RootElement.EnumerateArray().MaxBy(Dia);
         var valor = decimal.Parse(x.GetProperty("valor").GetString()!, NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture);
         if (valor is <= 0 or > 60) throw new FormatException($"Taxa fora do esperado: {valor}");
-        return (valor, DateOnly.ParseExact(x.GetProperty("data").GetString()!, "dd/MM/yyyy", CultureInfo.InvariantCulture));
+        return (valor, Dia(x));
     }
 }
