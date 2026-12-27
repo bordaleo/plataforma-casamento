@@ -1,4 +1,12 @@
-Testes automaticos, versao final da noite de 26/12/2026
-26/12/2026 03:29
-Aprovado!  – Com falha:     0, Aprovado:    47, Ignorado:     0, Total:    47, Duração: 10 s - Plataforma.Testes.dll (net10.0)
-Aprovado!  – Com falha:     0, Aprovado:    21, Ignorado:     0, Total:    21, Duração: 7 s - Plataforma.Testes.dll (net10.0)
+Testes automáticos em 27/12/2026
+
+Servidor (C# com PostgreSQL de verdade): 110 aprovados, 0 com falha
+Contas, mesas e regras do site (JavaScript): 64 aprovados, 0 com falha
+Maquete 3D (navegador): 18 certos, 0 errados
+Caminhos completos no navegador, com contas de teste: 4 de 4
+  1. do site à conta, dinheiro, festa, contrato, segunda pessoa e senha
+  2. lista, mesas, site no ar, resposta do convidado e presente
+  3. saldo do banco com parcela paga, desfazer, salão e exemplo no celular
+  4. contrato por pessoa, janela que não perde o texto e troca de cadeira
+
+Não testado: celular simples de verdade, leitor de tela, e-mails e fotos com chaves reais.

@@ -625,3 +625,74 @@ Dúvidas para o dono:
 5. Quando publicar? Antes, faltam chaves próprias de e-mail e fotos, privacidade, termos e um contato.
 
 Ainda falta: mapa de mesas, check-in no dia, mural de recados, álbum da festa, "Esta foto foi você" e página de erro no visual novo.
+
+## Mapa de mesas em 3D (27/12/2026)
+
+Pedido: "de vez apartamento ser as mesas de quem vai sentar em qual lugar, ao a pessoa confirmar o assento lá fica verde". Entra junto com o site e o painel novos, a pedido do dono.
+
+O que o vídeo de referência faz (site de um prédio): passar o mouse no andar abre um cartão, clicar aproxima a câmera, o apartamento vira uma maquete que gira, e clicar em um cômodo entra nele.
+
+Como ficaria aqui:
+- Maquete do salão, com mesas, cadeiras, pista, palco e bolo. Passar em uma mesa mostra quem está nela; clicar aproxima.
+- Cadeira livre fica clara, reservada pelo casal fica dourada, e confirmada pelo convidado fica verde, também com uma pessoa sentada (para quem não distingue cores).
+- **As velas acendem com o dinheiro:** a mesa ganha luz quando o que o casal guardou já paga aqueles lugares. Junta o mapa com a ideia principal do produto.
+- "Ver daqui": a câmera senta na cadeira e mostra como a festa aparece dali.
+- O casal escolhe a regra: ele marca os lugares ou cada convidado escolhe pelo próprio convite. O nome de quem já sentou só aparece aos outros se o casal quiser.
+- Quem avisa que não vai libera a cadeira na hora. Duas pessoas nunca ficam no mesmo lugar: quem garante é o banco de dados.
+- "Montar para nós" cria as mesas em volta da pista, e "Sentar todo mundo" preenche mantendo cada convite junto.
+- Lista por mesa para imprimir, com as restrições de comida, para o cerimonial e o buffet.
+- No dia: uma página para o convidado achar a própria mesa pelo celular.
+- O 3D só carrega quando a pessoa abre o mapa, e existe uma versão em lista para celular fraco e leitor de tela.
+- Onde entra: dentro de Convidados no painel, e depois da resposta de presença no convite.
+
+## Sim e Ponto: identidade, site, painel e mesas (27/12/2026)
+
+Pedidos do dono nesta etapa: tirar toda parte travada na rolagem, dar uma identidade ao produto (nome, logo e estilo), um painel com menos coisa e menos números, mais atenção ao dinheiro guardado, e o mapa de mesas junto.
+
+**Identidade**
+- Nome: **Sim e Ponto**. Frase: "Casem sem dever nada a ninguém." O logo é "sim e" com um ponto dourado. Os domínios pareciam livres em 27/12/2026; o INPI ainda não foi consultado e nada foi registrado.
+- O ponto é o motivo de tudo: o círculo que enche com o dinheiro, as fotos redondas, a situação de cada item e o fim dos títulos.
+- Cores fixas: ouro, bordô, branco e quase preto. Verde só para quem confirmou. Uma letra só, a Gabarito.
+- O convite do casal continua com o próprio visual, como o dono pediu.
+- Saíram do servidor todas as telas da primeira versão e a demonstração antiga. Continuam no histórico do git.
+
+**Site**: sem nenhuma parte presa na rolagem. O visitante mexe na conta, senta em uma cadeira da maquete, testa um contrato e vê o convite no celular.
+
+**Painel**: cinco lugares no menu (Início, Dinheiro, Festa, Convidados, Convite). O Início mostra quanto juntaram, quanto guardaram no mês, quanto rende, quanto terão no dia e uma única coisa para resolver.
+
+**Dinheiro guardado**
+- Combinado por mês, onde o dinheiro está e como rende: percentual do CDI, poupança ou parado.
+- As taxas vêm do Banco Central. O rendimento aparece sempre como estimativa, já com o desconto do imposto. Sem a taxa, o painel não mostra número.
+- "Conferir o saldo": o casal digita o que aparece no banco e diz se a diferença rendeu ou foi depósito esquecido.
+- Gráfico do que já juntaram, com o caminho até o dia da festa e a meta.
+
+**Mesas**: feito como descrito na seção anterior, com maquete 3D, versão em lista, troca de lugar tocando em duas pessoas, "Sentar todo mundo", arrumar as mesas, velas que acendem com o dinheiro e lista para imprimir. O convite mostra ou deixa escolher a cadeira, e no dia serve para achar a mesa.
+
+**Pacotes novos**: three (MIT), para a maquete; só é baixado quando ela chega perto da tela. Fonte Gabarito (OFL-1.1). **Retirados**: gsap, lenis, Tailwind e Blazor, que ficaram sem uso.
+
+**Ideias novas que ficam para depois**
+- Mandar para o convidado a foto da vista da cadeira dele.
+- Presente que acende a vela de uma mesa inteira ("a mesa da Vó").
+- Check-in no dia: a cadeira pisca quando a pessoa chega, e o buffet vê quantos já sentaram.
+- Fornecedor recebe um link só de leitura com mesas e restrições.
+
+Dúvidas para o dono, além das anteriores (as de cor e do nome Valsar ficaram resolvidas por esta etapa):
+1. O nome Sim e Ponto fica? Antes de usar, falta consultar o INPI.
+2. O mapa de mesas entra no grátis ou no Completo? Hoje o site diz Completo, mas nada é bloqueado no sistema.
+
+**Decisões tomadas durante a revisão (27/12/2026)**
+- A taxa por presente **saiu do site**. Hoje a plataforma não recebe presente nenhum: ele vai direto do convidado para o casal. As contas de taxa das seções anteriores continuam valendo como estudo, para quando a plataforma receber o dinheiro.
+- Entrou a página `/privacidade`, que só descreve o que o sistema faz hoje. Faltam termos de uso, contato e o botão de apagar a conta, e o texto precisa da aprovação do dono antes de publicar.
+- O painel de exemplo funciona inteiro no navegador do visitante: dá para guardar dinheiro, pôr itens e sentar gente sem conta, e nada é gravado.
+- Marcar uma parcela como paga mostra "Desfazer" por alguns segundos.
+- "Conferir o saldo" pergunta quais parcelas foram pagas quando há menos dinheiro no banco do que o esperado, para não descontar a mesma parcela duas vezes.
+- Contrato assinado trava o preço do item: mudar a lista de convidados não muda um valor já assinado.
+
+3. (dúvida) Quando a plataforma passar a receber os presentes, haverá taxa? Quem paga, o casal ou o convidado?
+
+### Segunda revisão (27/12/2026)
+
+- O contrato por pessoa pergunta para quantas pessoas ele foi fechado. Quem passa desse número entra na conta pelo preço por pessoa.
+- “Dá para a festa inteira” só aparece quando nenhuma parcela vence sem dinheiro e todo item tem preço.
+- O que já foi pago fica reservado para o contrato pago, seja qual for a ordem da lista.
+- Trocar alguém de cadeira diz quem saiu e oferece Desfazer. Se a outra pessoa do casal mexeu antes, o pedido é recusado e a tela mostra como ficou.

@@ -1,144 +1,91 @@
 # O que foi feito
 
-Plataforma de casamento com nome provisório **Já Cabe**. A ideia: o casal vê qual festa já cabe no dinheiro guardado e confere cada contrato antes de assinar, para não se endividar.
+**Sim e Ponto** (nome proposto, ainda não registrado): o casal guarda dinheiro, vê o que ele já paga e confere cada contrato antes de assinar. A frase do site é "Casem sem dever nada a ninguém."
 
-Prints tirados em 26/12/2026. Casal, convidados, fornecedores e valores são inventados.
+Prints de 27/12/2026. Casal, convidados, fornecedores e valores são inventados.
 
 ## Como testar
 
-1. Abra http://localhost:5180/entrar. Se não abrir, rode na pasta do projeto:
+1. Abra http://localhost:5180. Se não abrir, rode na pasta do projeto:
 
 ```powershell
 .\abrir.ps1
 ```
 
-2. Entre com `marina@exemplo.test` ou `davi@exemplo.test`. A senha está em [.local/login-de-teste.txt](.local/login-de-teste.txt) e é a mesma para as duas contas.
-3. Para começar do zero, use **Criar conta** com um e-mail inventado. Nenhum e-mail é enviado.
+2. Sem conta: use **Abrir um exemplo** na página inicial. O painel inteiro funciona e nada é gravado.
+3. Com conta: entre com `marina@exemplo.test` ou `davi@exemplo.test`. A senha está em [.local/login-de-teste.txt](.local/login-de-teste.txt) e vale para as duas.
+4. Para começar do zero, crie uma conta com um e-mail inventado. Nenhum e-mail é enviado.
 
 O login só existe neste computador. Pode mexer à vontade.
 
-## Resumo
+## Situação de cada parte
 
 | Parte | Situação |
 |---|---|
-| Conta, entrada, nova senha e convite para o parceiro | Funciona. Os e-mails ficam em arquivo, nada é enviado |
-| Se fosse hoje (a festa que já cabe) | Funciona |
-| Dinheiro guardado, orçamento, contratos e parcelas | Funciona |
+| Site, contas, convite para o par, nova senha | Funciona. Os e-mails ficam em arquivo, nada é enviado |
+| Dinheiro guardado, meta, rendimento e contratos | Funciona. O dinheiro continua no banco do casal |
 | Podemos fechar? | Funciona |
-| Foto do evento | Funciona, guardada neste computador |
-| Convidado confirma e dá presente | **Demonstração**: nada é salvo nem cobrado |
+| Convidados, convite por família e respostas | Funciona. O convidado não cria conta |
+| Mapa de mesas em 3D | Funciona, com versão em lista |
+| Presentes | O convidado **promete** um valor e um mês. Nada é cobrado |
+| Planos pagos e Mercado Pago | Ainda não existem. Está tudo liberado |
 | Publicação na internet | Configuração escrita, nunca testada |
-| Mesas, planos pagos, Mercado Pago, lista e site reais de convidados | Ainda não existem |
 
-Na última rodada, os 68 testes automáticos passaram. Eles conferem as contas de dinheiro e que um casal não vê nem altera os dados de outro.
+## O site
 
-## Os 3 estilos
+Nada fica preso na rolagem. O visitante mexe na própria conta, senta em uma cadeira do mapa e testa um contrato antes de criar conta.
 
-São três visuais com as mesmas telas e os mesmos números. Os prints desta parte são os **desenhos de comparação**, por isso aparecem com "Nome provisório" e com pequenas diferenças do sistema. O sistema usa hoje o **C**.
+![Página inicial](prints/01-inicio.jpg)
+![Quanto o dinheiro já paga](prints/02-quanto-ja-da.jpg)
+![Mapa de mesas no site](prints/03-mesas-no-site.jpg)
+![O convite no celular](prints/04-convite-no-site.jpg)
 
-### A: Cartaz de rua
-Azul, amarelo e vermelho, com letras enormes. É o mais popular e chamativo. Ponto fraco: nomes longos apertam a capa.
+## O sistema
 
-![Estilo A, painel do casal no computador](prints/estilo-a-painel-computador.png)
-![Estilo A, site do convidado no computador](prints/estilo-a-convidado-computador.png)
+### Início
+Quanto já juntaram, quanto guardaram no mês, quanto rende, quanto terão no dia da festa e uma única coisa para resolver.
 
-### B: Caderneta
-Verde-garrafa, com cara de livro de contas. É o mais claro para ler dinheiro. Ponto fraco: é o menos festivo.
+![Início](prints/05-painel.jpg)
 
-![Estilo B, painel do casal no computador](prints/estilo-b-painel-computador.png)
-![Estilo B, site do convidado no computador](prints/estilo-b-convidado-computador.png)
+### Dinheiro
+- Quem guardou, quanto e quando, com o caminho até a festa em um gráfico.
+- Onde o dinheiro está e como rende. As taxas vêm do Banco Central, e o rendimento é sempre estimativa, já sem o imposto.
+- **Conferir o saldo:** o casal digita o que aparece no banco e a tela ajuda a explicar a diferença.
+- **A pagar:** as parcelas e quanto sobra em cada mês.
 
-### C: Mesa posta (recomendado)
-As mesas, vistas de cima, se enchem conforme o casal guarda dinheiro. É o único em que o desenho explica a ideia do produto. Ponto fraco: roxo com laranja pode lembrar banco digital.
+![Dinheiro guardado](prints/06-dinheiro.jpg)
 
-![Estilo C, painel do casal no computador](prints/estilo-c-painel-computador.png)
-![Estilo C, site do convidado no computador](prints/estilo-c-convidado-computador.png)
+### Festa
+A lista em ordem de importância. O dinheiro paga de cima para baixo, e as setas mudam a ordem. Em **Podemos fechar?**, o casal põe a proposta do fornecedor antes de assinar e vê o mês mais apertado.
 
-### Os três no celular
+![A lista da festa](prints/07-festa.jpg)
+![Podemos fechar?](prints/08-podemos-fechar.jpg)
 
-| | A: Cartaz de rua | B: Caderneta | C: Mesa posta |
+### Convidados e mesas
+- Convite por família, com um link só dela.
+- Maquete do salão: dourado é lugar guardado, **verde é quem confirmou**. As velas acendem nas mesas que o dinheiro já paga.
+- "Sentar todo mundo" mantém cada família junta. Também dá para sentar um por um, mudar as mesas de lugar e imprimir a lista com as restrições de comida.
+- O casal decide se os convidados escolhem a própria cadeira.
+
+![Mapa de mesas](prints/09-mesas.jpg)
+![Uma mesa de perto](prints/10-mesa-de-perto.jpg)
+
+### Convite
+Continua com o visual que você aprovou. O convidado responde, vê a cadeira dele e pode prometer um presente.
+
+![Convite](prints/11-convite.jpg)
+
+## No celular
+
+| Site | Início | Mesas | Convite |
 |---|---|---|---|
-| Painel | ![A, painel](prints/estilo-a-painel-celular.png) | ![B, painel](prints/estilo-b-painel-celular.png) | ![C, painel](prints/estilo-c-painel-celular.png) |
-| Convidado | ![A, convidado](prints/estilo-a-convidado-celular.png) | ![B, convidado](prints/estilo-b-convidado-celular.png) | ![C, convidado](prints/estilo-c-convidado-celular.png) |
-
-Para usar outro no sistema, troque `"Estilo": "c"` por `"a"` ou `"b"` em [appsettings.json](src/Plataforma.Web/appsettings.json) e abra o sistema de novo.
-
-## As telas do sistema
-
-Daqui em diante, os prints são do sistema funcionando.
-
-### 1. Página inicial
-Explica a ideia e leva para o cadastro ou para a demonstração do convidado.
-
-![Página inicial](prints/01-inicio.png)
-
-### 2. Conta e convite para o parceiro
-- Criar conta, entrar, sair e trocar a senha esquecida.
-- Convidar o parceiro para cuidar do mesmo casamento.
-- Uma pessoa pode participar de vários eventos.
-
-![Criar conta](prints/02-criar-conta.png)
-
-### 3. Painel: "Se fosse hoje"
-- Mostra o que o dinheiro guardado já cobre, na ordem escolhida pelo casal.
-- As mesas se enchem lugar por lugar, e a tela diz quanto falta para a próxima pessoa.
-- Mostra quanto guardar por mês, o progresso da meta e os próximos pagamentos.
-
-![Painel do casal](prints/03-painel.png)
-
-### 4. Dinheiro guardado
-O casal anota quanto guardou, quem guardou e quando. O dinheiro continua na conta deles: a plataforma não recebe nada.
-
-![Dinheiro guardado](prints/04-dinheiro-guardado.png)
-
-### 5. Orçamento
-- Cada item mostra o previsto, o contratado e o pago.
-- As setas mudam a ordem de importância, e isso muda o que cabe no painel.
-- Há um total por categoria, e um item pode ser contado por lugar ou por hora.
-
-![Orçamento](prints/05-orcamento.png)
-
-### 6. Contrato e parcelas
-Dentro de cada item ficam o fornecedor, o valor fechado e as parcelas, que podem ser marcadas como pagas.
-
-![Item com contrato e parcelas](prints/06-item.png)
-
-### 7. Podemos fechar?
-O casal digita um contrato antes de assinar e vê o efeito mês a mês. A resposta muda enquanto digita, e nada é salvo.
-
-Exemplo de R$ 4.000 em 6 parcelas, que cabe:
-
-![Contrato que cabe](prints/07-podemos-fechar.png)
-
-Exemplo de R$ 60.000 em 6 parcelas, que não cabe. A tela mostra o mês em que falta dinheiro:
-
-![Contrato que não cabe](prints/07-nao-cabe.png)
-
-### 8. Ajustes
-Nome, data, meta, foto e quem cuida do casamento.
-
-![Ajustes](prints/08-ajustes.png)
-
-### 9. O que o convidado vê (demonstração)
-O convidado confirma presença e, se quiser, escolhe quanto dar e em que mês.
-
-![Convite](prints/09-convite.png)
-
-Depois de responder, ele vê o que mudou para o casal e um exemplo da lembrança que chegaria após a festa.
-
-![Resposta do convidado](prints/10-resposta-do-convidado.png)
-
-### No celular
-
-| Painel | Orçamento | Podemos fechar? | Convite | Resposta |
-|---|---|---|---|---|
-| ![Painel](prints/03-painel-celular.png) | ![Orçamento](prints/05-orcamento-celular.png) | ![Podemos fechar?](prints/07-podemos-fechar-celular.png) | ![Convite](prints/09-convite-celular.png) | ![Resposta](prints/10-resposta-do-convidado-celular.png) |
+| ![Site](prints/12-inicio-celular.jpg) | ![Painel](prints/13-painel-celular.jpg) | ![Mesas](prints/14-mesas-celular.jpg) | ![Convite](prints/15-convite-celular.jpg) |
 
 ## O que ainda está fraco
 
-- No celular, a tabela "Por categoria" do orçamento não cabe inteira: é preciso arrastar para o lado para ver o valor pago.
-- No painel do computador, o valor "Guardado menos o já pago" quebra em duas linhas.
-- O cadastro ainda não confirma se o e-mail é mesmo da pessoa.
+- O mapa 3D nunca foi testado em um celular simples de verdade, só no computador imitando um. Sem placa de vídeo, a imagem fica lenta; por isso existe a versão em lista.
+- O cadastro não confirma se o e-mail é mesmo da pessoa.
+- Faltam termos de uso, contato e o botão de apagar a conta.
 - Fotos e e-mails reais dependem de chaves próprias do Cloudinary e do Brevo.
 
-A lista completa de pendências, as ideias e os custos estão no [PLANO.md](PLANO.md).
+As ideias, custos, pendências e dúvidas estão no [PLANO.md](PLANO.md). O resultado dos testes está em [testes-resultado.txt](testes-resultado.txt).
