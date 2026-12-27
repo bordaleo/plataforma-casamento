@@ -63,7 +63,7 @@ npm --prefix web test
 
 ## Fotos
 
-As fotos são do Unsplash, com a autoria em [web/fotos/CREDITOS.md](web/fotos/CREDITOS.md).
+As fotos são do Unsplash e do Pexels, com a autoria em [web/fotos/CREDITOS.md](web/fotos/CREDITOS.md).
 
 ---
 
