@@ -4,7 +4,7 @@ import { enviar } from '../../lib/api.js';
 import { lerReais, reais } from '../../lib/contas.js';
 import { mesComAno } from '../../lib/festa.js';
 import { dia, juntar } from '../../lib/frases.js';
-import { LIVRE, campos, comoPresente, comparar, daFesta, dadas, divisaoBoa, doCatalogo, fotoDe, gostos, mesmoProduto, montarLista, paraEnviar, parecidoCom, parteDe } from '../../lib/presentes.js';
+import { LIVRE, campos, comoPresente, comparar, daFesta, dadas, divisaoBoa, doCatalogo, fotoDe, gostos, mesmoProduto, montarLista, paraALista, paraEnviar, parecidoCom, parteDe } from '../../lib/presentes.js';
 import { paraWhatsApp } from '../../lib/festa.js';
 import { Apagar, Formulario } from './Janela.jsx';
 
@@ -55,7 +55,7 @@ export function Presente({ d, p, ideia, agir }) {
   const base = p ?? ideia, [nome, setNome] = useState(base?.nome ?? ''), [total, setTotal] = useState(base ? paraEnviar(base.valorLivre ? base.valor : base.valor * base.partes) : ''), [partes, setPartes] = useState(base?.valorLivre ? 1 : base?.partes ?? 1), [livre, setLivre] = useState(!!base?.valorLivre), [link, setLink] = useState(base?.link ?? '');
   const [foto, setFoto] = useState(base?.foto ?? null), [arquivo, setArquivo] = useState(null), [mexeuNaFoto, setMexeuNaFoto] = useState(!!base?.foto), [vendoFotos, setVendoFotos] = useState(false);
   const emTexto = (l) => ({ de: l ? paraEnviar(l.de) : '', ate: l ? paraEnviar(l.ate) : '', vistoEm: l?.vistoEm ?? null });
-  const [precos, setPrecos] = useState(emTexto(base?.loja)), [mexeuNaLoja, setMexeuNaLoja] = useState(!!base), caixa = useRef(null), [compara, setCompara] = useState(!!base?.loja || !base);
+  const [precos, setPrecos] = useState(emTexto(base?.loja)), [mexeuNaLoja, setMexeuNaLoja] = useState(!!base), [compara, setCompara] = useState(!!base?.loja || !base);
   const inteiro = lerReais(total) ?? 0, n = livre ? 1 : Math.max(1, Math.floor(Number(partes) || 1)), valor = inteiro ? parteDe(inteiro, n) : 0, achado = useMemo(() => parecidoCom(nome), [nome]);
   // Um campo vazio copia o outro; os dois vazios são "sem comparação".
   const de = lerReais(precos.de) || lerReais(precos.ate), ate = lerReais(precos.ate) || de;
@@ -77,7 +77,6 @@ export function Presente({ d, p, ideia, agir }) {
     else if (total && total === doLink.current.preco) { setTotal(''); setPartes(1); }
     doLink.current = { preco, foto: x.foto?.previa };
     setMexeuNaLoja(true); setLivre(false); setLink(x.link);
-    const f = caixa.current?.querySelector('form'); if (f) f.dataset.mexeu = '';
   };
   const quemDa = (sim) => {
     if (sim === livre) return;
@@ -92,6 +91,8 @@ export function Presente({ d, p, ideia, agir }) {
     }
   };
   const c = compara && loja && valor ? comparar({ valor, partes: n, loja }) : null, boa = divisaoBoa(inteiro);
+  // Foto, sugestões e botões não são campos do formulário: compara com o que a janela tinha ao abrir.
+  const escolhas = [nome, total, String(partes), livre, link, foto, arquivo, precos.de, precos.ate, compara], [comoAbriu] = useState(escolhas), mudou = escolhas.some((x, k) => x !== comoAbriu[k]);
   const salvar = async (f) => {
     const dados = { ...campos({ nome, descricao: f.descricao, valor, partes: n, foto: arquivo ? base?.foto : foto, loja: compara && !livre ? loja : null, valorLivre: livre, link }), id: f.id };
     const id = p?.id ?? f.id;
@@ -99,7 +100,7 @@ export function Presente({ d, p, ideia, agir }) {
     if (arquivo) await agir(`/presentes/${id}/foto`, d.exemplo ? { foto: arquivo, previa: foto } : { foto: arquivo });
   };
   // O formulário fica montado atrás da galeria: o que já foi escrito não se perde.
-  return <>{vendoFotos && <Fotos foto={foto} escolher={(f, a) => { setFoto(f); setArquivo(a); setMexeuNaFoto(true); const x = caixa.current?.querySelector('form'); if (x) x.dataset.mexeu = ''; }} fechar={() => setVendoFotos(false)} />}<div className="formulario-do-presente" ref={caixa} hidden={vendoFotos}><Formulario botao={p ? 'Salvar' : 'Pôr na lista'} enviar={salvar}>
+  return <>{vendoFotos && <Fotos foto={foto} escolher={(f, a) => { setFoto(f); setArquivo(a); setMexeuNaFoto(true); }} fechar={() => setVendoFotos(false)} />}<div className="formulario-do-presente" hidden={vendoFotos}><Formulario botao={p ? 'Salvar' : 'Pôr na lista'} enviar={salvar} mudou={mudou}>
     {!livre && <DaLoja d={d} trouxe={daLoja} guardar={setLink} />}
     <button type="button" className="foto-a-escolher" onClick={() => setVendoFotos(true)}>{foto ? <img src={foto} alt="" /> : <i aria-hidden="true"></i>}<span>{foto ? 'Trocar a foto' : 'Escolher uma foto'}</span></button>
     <label>O presente<input name="nome" maxLength="120" value={nome} onChange={(e) => escrever(e.target.value)} placeholder="Jogo de panelas" required /></label>
@@ -128,11 +129,10 @@ export function Catalogo({ d, s, ate, agir }) {
   const [marcados, setMarcados] = useState([]);
   const lista = solto ? todos : montarLista(gosto, { convites: d.convites.length, itens, jaTem: d.presentes });
   const vagas = lista.reduce((n, p) => n + p.partes, 0);
-  const vai = lista.filter((p) => (solto ? marcados.includes(p.nome) : !fora.includes(p.nome))), ids = useMemo(() => new Map(), []);
+  const vai = lista.filter((p) => (solto ? marcados.includes(p.chave) : !fora.includes(p.chave))), ids = useMemo(() => new Map(), []);
   const troca = (l, set, x) => set(l.includes(x) ? l.filter((y) => y !== x) : [...l, x]);
   const por = async () => {
-    const prontos = vai.map((p) => { if (!ids.has(p.nome)) ids.set(p.nome, crypto.randomUUID()); return { ...campos(p), id: ids.get(p.nome) }; });
-    await agir('/presentes/varios', { lista: JSON.stringify(prontos) }, { recado: `${vai.length} ${vai.length === 1 ? 'presente entrou' : 'presentes entraram'} na lista.` });
+    await agir('/presentes/varios', { lista: JSON.stringify(paraALista(vai, ids)) }, { recado: `${vai.length} ${vai.length === 1 ? 'presente entrou' : 'presentes entraram'} na lista.` });
   };
   return (
     <div className="montar-lista">
@@ -142,8 +142,8 @@ export function Catalogo({ d, s, ate, agir }) {
           <button type="button" className="elo" onClick={() => setSolto(true)}>Prefiro escolher um por um</button></>}
       {lista.length > 0 && <><h3>{solto ? 'Ideias' : d.convites.length && vagas >= d.convites.length ? `Uma lista para ${d.convites.length} convites` : 'Uma lista para começar'}</h3>
         {!solto && <p className="miudo">Valores variados, para todo bolso. Desmarquem o que não quiserem; depois dá para mudar tudo.</p>}
-        <ul className="ideias-com-foto">{lista.map((p) => { const sim = vai.includes(p); return <li key={p.nome}><button type="button" aria-pressed={sim} onClick={() => (solto ? troca(marcados, setMarcados, p.nome) : troca(fora, setFora, p.nome))}><img src={p.foto} alt="" loading="lazy" /><strong>{p.nome}</strong><span>{reais(p.valor)}{p.partes > 1 && `, ${p.partes} partes`}</span></button></li>; })}</ul>
-        <div className="por-na-lista"><Formulario botao={vai.length ? `Pôr ${vai.length} na lista` : 'Escolham pelo menos um'} enviar={() => (vai.length ? por() : Promise.reject(new Error('Escolham pelo menos um presente.')))} /></div></>}
+        <ul className="ideias-com-foto">{lista.map((p) => { const sim = vai.includes(p); return <li key={p.chave}><button type="button" aria-pressed={sim} onClick={() => (solto ? troca(marcados, setMarcados, p.chave) : troca(fora, setFora, p.chave))}><img src={p.foto} alt="" loading="lazy" /><strong>{p.nome}</strong><span>{reais(p.valor)}{p.partes > 1 && `, ${p.partes} partes`}</span></button></li>; })}</ul>
+        <div className="por-na-lista"><Formulario botao={vai.length ? `Pôr ${vai.length} na lista` : 'Escolham pelo menos um'} enviar={() => (vai.length ? por() : Promise.reject(new Error('Escolham pelo menos um presente.')))} mudou={marcados.length + gosto.length + fora.length > 0} /></div></>}
       {!solto && gosto.length > 0 && !lista.length && <p className="vazio">{gosto.includes('festa') ? 'Ponham primeiro o jantar, o DJ ou a foto na tela Festa. Depois a gente divide em partes para os convidados.' : 'Tudo o que combina com isso já está na lista de vocês.'}</p>}
       {solto && !lista.length && <p className="vazio">Tudo o que a gente sugere já está na lista de vocês.</p>}
     </div>
@@ -173,14 +173,16 @@ export function Pix({ d, agir }) {
 }
 
 export function Promessa({ x, quem, agir, soltar }) {
+  // O erro fica na janela: o botão que falhou pode sair da tela quando os dados novos chegam.
+  const [erro, setErro] = useState(''), tentar = (...o) => { setErro(''); return agir(...o).catch((e) => setErro(e.message)); };
   if (soltar) return <><p>“{x.presente}” volta para a lista, e outra pessoa pode dar. Avisem {quem}: quem guardou o código Pix ainda consegue pagar por ele.</p>
     <Formulario botao="Soltar o presente" enviar={() => agir(`/promessas/${x.id}/soltar`, {}, { recado: 'O presente voltou para a lista.' })} />
     <div className="botoes"><a className="quieto" target="_blank" rel="noreferrer" href={paraWhatsApp(`Oi, ${quem}! A gente colocou “${x.presente}” de volta na lista, tá? Se ainda quiser dar, é só escolher de novo no convite. E se já tiver mandado, avisa a gente!`)}>Avisar {quem}</a></div></>;
-  return <><p>Presente de {quem}: {reais(x.valor)} para “{x.presente}”{!x.avisadaEm && !x.recebidaEm && `, combinado para ${mesComAno(x.mes)}`}.</p>{x.recado && <p>“{x.recado}”</p>}
-    {x.recebidaEm ? <><p>Chegou em {dia(x.recebidaEm)} e já está na conta.</p><Apagar pergunta="O valor sai da conta e a promessa volta a ficar em aberto." confirma="Desfazer" agir={() => agir(`/promessas/${x.id}`, { recebido: 'nao' })}>Não chegou ainda</Apagar></>
+  return <><p>Presente de {quem}: {reais(x.valor)} para “{x.presente}”{!x.avisadaEm && !x.recebidaEm && `, combinado para ${mesComAno(x.mes)}`}.</p>{x.recado && <p>“{x.recado}”</p>}{erro && <p className="erro" role="alert">{erro}</p>}
+    {x.recebidaEm ? <><p>Chegou em {dia(x.recebidaEm)} e já está na conta.</p><Apagar pergunta="O valor sai da conta e a promessa volta a ficar em aberto." confirma="Desfazer" agir={() => tentar(`/promessas/${x.id}`, { recebido: 'nao' })}>Não chegou ainda</Apagar></>
       : <>{x.avisadaEm ? <><p>Procurem no extrato por <strong>{reais(x.valor)}</strong>. Quase todo banco mostra o código <strong>{x.codigo}</strong>.</p>
-        <div className="botoes"><button type="button" className="botao" onClick={() => agir(`/promessas/${x.id}`, { recebido: 'sim' }).catch(() => {})}>Chegou</button><a className="quieto" target="_blank" rel="noreferrer" href={paraWhatsApp(`Oi, ${quem}! A gente não achou aqui o Pix de ${reais(x.valor)} do presente “${x.presente}”. Consegue ver no seu banco se ele saiu?`)}>Perguntar</a></div>
-        <Apagar pergunta="O convite volta a mostrar o Pix para pagar. Só façam isso depois de conferir o extrato." confirma="Não chegou" agir={() => agir(`/promessas/${x.id}`, { recebido: 'procurar' }, { recado: 'O presente voltou a ficar em aberto.' })}>Não achei no banco</Apagar></>
-        : <button type="button" className="botao" onClick={() => agir(`/promessas/${x.id}`, { recebido: 'sim' }).catch(() => {})}>Já chegou</button>}
-        <Apagar pergunta="O presente volta para a lista." agir={() => agir(`/promessas/${x.id}/excluir`)}>Apagar a promessa</Apagar></>}</>;
+        <div className="botoes"><button type="button" className="botao" onClick={() => tentar(`/promessas/${x.id}`, { recebido: 'sim' })}>Chegou</button><a className="quieto" target="_blank" rel="noreferrer" href={paraWhatsApp(`Oi, ${quem}! A gente não achou aqui o Pix de ${reais(x.valor)} do presente “${x.presente}”. Consegue ver no seu banco se ele saiu?`)}>Perguntar</a></div>
+        <Apagar pergunta="O convite volta a mostrar o Pix para pagar. Só façam isso depois de conferir o extrato." confirma="Não chegou" agir={() => tentar(`/promessas/${x.id}`, { recebido: 'procurar' }, { recado: 'O presente voltou a ficar em aberto.' })}>Não achei no banco</Apagar></>
+        : <button type="button" className="botao" onClick={() => tentar(`/promessas/${x.id}`, { recebido: 'sim' })}>Já chegou</button>}
+        {!x.avisadaEm && <Apagar pergunta="O presente volta para a lista." agir={() => tentar(`/promessas/${x.id}/excluir`)}>Apagar a promessa</Apagar>}</>}</>;
 }

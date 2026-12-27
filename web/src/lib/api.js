@@ -10,6 +10,9 @@ export async function pedir(caminho) {
   return dados;
 }
 
+/** O servidor respondeu que esta conta não é mais da pessoa. Sem rede não há resposta, e nada se conclui. */
+export const saiuDaConta = (erro) => erro?.status === 404;
+
 /** Envia um formulário. Devolve para onde o servidor mandou ir ou lança um erro já em português. */
 export async function enviar(caminho, campos = {}, repetindo = false) {
   if (!token) await pedir('/eu').catch(() => {});
@@ -27,6 +30,7 @@ export async function enviar(caminho, campos = {}, repetindo = false) {
   }
   if (r.status === 409) throw Object.assign(new Error('Outra pessoa mexeu nisto agora mesmo. Confiram como ficou e tentem de novo.'), { codigo: 'conflito' });
   if (r.status === 429) throw new Error('Muitas tentativas seguidas. Esperem um minuto.');
+  if (r.status === 404) throw Object.assign(new Error(erros.sumiu), { codigo: 'sumiu' });   // tentar de novo não traz de volta o que foi apagado
   if (!r.ok) throw new Error('Não deu para salvar. Tentem de novo.');
   if (r.status === 200) return r.json();   // só responde, sem gravar nada
   const para = r.headers.get('X-Para') ?? '/', erro = new URL(para, location.origin).searchParams.get('erro');

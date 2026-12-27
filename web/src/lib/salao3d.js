@@ -314,7 +314,7 @@ export function criarSalao(el, { aoPassar, aoTocarMesa, aoTocarCadeira, aoPegar,
     return item;
   };
   function atualizar(dados) {
-    pecas = dados.pecas; acesas = dados.acesas ?? new Set(); cheias = dados.cheias ?? null;
+    pecas = dados.pecas; acesas = dados.acesas ?? new Set(); cheias = dados.cheias ?? null; avisos = dados.avisos ?? null;
     const antes = itens; itens = new Map(pecas.map((p) => [p.id, lerItem(p, dados.estados ?? new Map(), antes.get(p.id))]));
     for (const [id, g] of soltas) if (!itens.has(id)) { cena.remove(g); g.userData.propria?.dispose(); soltas.delete(id); }
     for (const [id, i] of itens) if (!i.mesa && !soltas.has(id)) soltas.set(id, peca3d(i.p.tipo));
@@ -384,7 +384,8 @@ export function criarSalao(el, { aoPassar, aoTocarMesa, aoTocarCadeira, aoPegar,
     // Aparelho lento: primeiro baixa a nitidez, depois fica só com as formas simples.
     if (animacoes.size && agora - ultimo < 250) { lentos = agora - ultimo > 42 ? lentos + 1 : 0; if (lentos > 12) { lentos = 0; if (razao > 1) desenho.setPixelRatio(razao = max(1, razao * 0.75)); else simples = true; } } ultimo = agora;
     for (const [nome, a] of [...animacoes]) { a.inicio ||= agora; const t = min(1, (agora - a.inicio) / a.dur); a.passo(t); if (t === 1 && animacoes.get(nome) === a) { animacoes.delete(nome); a.fim?.(); } }
-    if (rotulos) { matRotulo.uniforms.solto.value = planta ? 0 : 32 / pxPorMetro(); rotulos.visible = planta ? !arraste?.andou : !!cheias && !sentado; } apontar(); desenho.render(cena, camera); avisar(); if (animacoes.size) pedir();
+    if (rotulos) { matRotulo.uniforms.solto.value = planta ? 0 : 32 / pxPorMetro(); matRotulo.uniforms.tamanho.value = max(1, 28 / pxPorMetro());   // de cima, no celular, o número continua do tamanho de um texto
+     rotulos.visible = planta ? !arraste?.andou : !!cheias && !sentado; } apontar(); desenho.render(cena, camera); avisar(); if (animacoes.size) pedir();
   }
 
   /* Câmera: um alvo, dois giros, quanto cabe na altura da tela (meia) e a lente. Trocar a lente mantém o tamanho. */
@@ -451,17 +452,18 @@ export function criarSalao(el, { aoPassar, aoTocarMesa, aoTocarCadeira, aoPegar,
   }
 
   /* Nomes por cima das peças, só na vista de cima */
-  let rotulos = null, folhaDeNomes = null, nomesAntes = '', cheias = null;   // `cheias`: com ela, os números também aparecem na maquete, de frente para quem olha
-  const matRotulo = guardar(new ShaderMaterial({ transparent: true, depthTest: false, uniforms: { mapa: { value: null }, giro: { value: 0 }, solto: { value: 0 } }, vertexShader: 'attribute vec4 casa; varying vec2 u; uniform float giro; uniform float solto; void main(){ u=vec2((casa.z+uv.x)/6.,1.-(casa.w+1.-uv.y)/14.); vec2 p=position.xy*vec2(3.3,.98); if(solto>0.){ vec4 c=viewMatrix*vec4(casa.x,.9,casa.y,1.); c.xy+=p*solto; gl_Position=projectionMatrix*c; return; } vec2 q=vec2(p.x*cos(giro)-p.y*sin(giro),-p.x*sin(giro)-p.y*cos(giro)); gl_Position=projectionMatrix*viewMatrix*vec4(casa.x+q.x,1.6,casa.y+q.y,1.); }', fragmentShader: 'uniform sampler2D mapa; varying vec2 u; void main(){ gl_FragColor=texture2D(mapa,u); if(gl_FragColor.a<.02) discard; }' }));
+  let rotulos = null, folhaDeNomes = null, nomesAntes = '', avisos = null, cheias = null;   // `cheias`: com ela, os números também aparecem na maquete, de frente para quem olha
+  const matRotulo = guardar(new ShaderMaterial({ transparent: true, depthTest: false, uniforms: { mapa: { value: null }, giro: { value: 0 }, solto: { value: 0 }, tamanho: { value: 1 } }, vertexShader: 'attribute vec4 casa; varying vec2 u; uniform float giro; uniform float solto; uniform float tamanho; void main(){ u=vec2((casa.z+uv.x)/6.,1.-(casa.w+1.-uv.y)/14.); vec2 p=position.xy*vec2(3.3,.98); if(solto>0.){ vec4 c=viewMatrix*vec4(casa.x,.9,casa.y,1.); c.xy+=p*solto; gl_Position=projectionMatrix*c; return; } p*=tamanho; vec2 q=vec2(p.x*cos(giro)-p.y*sin(giro),-p.x*sin(giro)-p.y*cos(giro)); gl_Position=projectionMatrix*viewMatrix*vec4(casa.x+q.x,1.6,casa.y+q.y,1.); }', fragmentShader: 'uniform sampler2D mapa; varying vec2 u; void main(){ gl_FragColor=texture2D(mapa,u); if(gl_FragColor.a<.02) discard; }' }));
   function rotular() {
-    const lista = [...itens.values()].filter((i) => planta || i.mesa).slice(0, 84), apagada = (i) => !planta && cheias?.has(i.p.id), nomes = lista.map((i) => `${i.p.nome}${apagada(i) ? '*' : ''}`).join('|');
+    const apagada = (i) => !planta && cheias?.has(i.p.id), lista = [...itens.values()].filter((i) => planta || i.mesa).slice(0, 84).sort((a, b) => !!apagada(b) - !!apagada(a)),   // as cheias primeiro, para nunca cobrirem as outras
+      aviso = (i) => (!planta && avisos?.get(i.p.id)) || '', nomes = lista.map((i) => `${i.p.nome}${apagada(i) ? '*' : ''}${aviso(i)}`).join('|');
     if (nomes !== nomesAntes) {
       nomesAntes = nomes; folhaDeNomes?.dispose();
       folhaDeNomes = textura(1536, 1064, (c) => lista.forEach((item, i) => {
-        const { p, mesa } = item; c.globalAlpha = apagada(item) ? 0.42 : 1;
-        const x = (i % 6) * 256 + 128, y = Math.floor(i / 6) * 76 + 38, curto = p.nome.match(/^mesa\s+(\d+)$/i)?.[1] ?? p.nome; let t = 40;
-        c.textAlign = 'center'; c.textBaseline = 'middle'; do c.font = `650 ${t}px "Gabarito Variable", sans-serif`; while (c.measureText(curto).width > 216 && (t -= 3) > 17);
-        const l = min(240, max(60, c.measureText(curto).width + 34)); c.fillStyle = mesa ? '#fff' : VINHO; c.beginPath(); c.roundRect(x - l / 2, y - 30, l, 60, 30); c.fill(); c.fillStyle = mesa ? VINHO : '#fff'; c.fillText(curto, x, y + 3, 224);
+        const { p, mesa } = item; c.globalAlpha = !apagada(item) ? 1 : aviso(item) ? 0.72 : 0.42;
+        const x = (i % 6) * 256 + 128, y = Math.floor(i / 6) * 76 + 38, curto = p.nome.match(/^mesa\s+(\d+)$/i)?.[1] ?? p.nome, escrito = aviso(item) ? `${curto} ${aviso(item)}` : curto; let t = 40;
+        c.textAlign = 'center'; c.textBaseline = 'middle'; do c.font = `650 ${t}px "Gabarito Variable", sans-serif`; while (c.measureText(escrito).width > 216 && (t -= 3) > 17);
+        const l = min(240, max(60, c.measureText(escrito).width + 34)); c.fillStyle = mesa ? '#fff' : VINHO; c.beginPath(); c.roundRect(x - l / 2, y - 30, l, 60, 30); c.fill(); c.fillStyle = mesa ? VINHO : '#fff'; c.fillText(escrito, x, y + 3, 224);
       }));
       folhaDeNomes.colorSpace = ''; matRotulo.uniforms.mapa.value = folhaDeNomes;
     }

@@ -1,9 +1,9 @@
 import { Component, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { agirNoExemplo } from '../../lib/agir-no-exemplo.js';
-import { enviar, pedir } from '../../lib/api.js';
+import { enviar, pedir, saiuDaConta } from '../../lib/api.js';
 import { reais, situacao } from '../../lib/contas.js';
-import { contagem } from '../../lib/festa.js';
-import { emReais } from '../../lib/frases.js';
+import { contagem, daquiAMeses } from '../../lib/festa.js';
+import { levarConta } from '../../lib/levar.js';
 import { quandoVence } from '../../lib/pagamento.js';
 import { painelDeExemplo } from '../../lib/painel-exemplo.js';
 import { Logo, Pt } from '../Marca.jsx';
@@ -30,7 +30,7 @@ const menu = [
 const telas = Object.fromEntries(menu.flatMap((m) => m.telas.map(([id, , Tela]) => [id, { Tela, grupo: m }])));
 /** O desenho de cada aba e o que está acontecendo nela agora: a aba diz por que vale a pena abrir. */
 const abas = {
-  dinheiro: ['cofre', (d, s) => reais(s.guardado)], pagar: ['papel', (d, s) => (s.abertas[0] ? `${s.abertas[0].vencimento < d.hoje ? 'Parcela' : 'A próxima'} ${quandoVence(d.hoje, s.abertas[0].vencimento)}` : 'Nada a vencer')],
+  dinheiro: ['cofre', (d, s) => reais(s.guardado)], pagar: ['papel', (d, s) => (s.abertas[0] ? `${s.abertas[0].vencimento < d.hoje ? 'Parcela' : 'A próxima'} ${quandoVence(d.hoje, s.abertas[0].vencimento)}` : s.aMais ? `Faltam ${reais(s.aMais)} de quem entrou depois` : 'Nada a vencer')],
   festa: ['festa', (d) => (d.itens.length ? `${d.itens.filter((i) => i.contratado != null).length} de ${d.itens.length} fechados` : 'Comecem por aqui')], fornecedores: ['conversa', (d) => { const n = d.fornecedores.filter((f) => f.situacao !== 'Descartado').length; return n ? `${n} em vista` : 'Orçamentos e reuniões'; }], fechar: ['certo', () => 'Antes de assinar'],
   convidados: ['gente', (d) => { const n = contagem(d.convites); return n.total ? `${n.total} ${n.total === 1 ? 'pessoa' : 'pessoas'}` : 'Comecem por aqui'; }],
   mesas: ['mesa', (d) => { if (!d.salao.some((p) => p.lugares > 0)) return 'Montar o salão'; const n = d.convites.flatMap((c) => c.pessoas).filter((p) => p.resposta !== 'NaoVai' && !p.mesaId).length; return n ? `${n} sem lugar` : 'Todos com lugar'; }],
@@ -48,24 +48,25 @@ class Amparo extends Component {
   render() { return this.state.caiu ? <header className="cabeca-da-tela"><h1>Esta parte não abriu<Pt /></h1><p>O que vocês guardaram continua salvo, e o resto do painel funciona.</p><button className="botao" onClick={() => this.setState({ caiu: false })}>Tentar de novo</button></header> : this.props.children; }
 }
 
+const guardarConta = (c) => { try { if (c) localStorage.conta = JSON.stringify(c); else localStorage.removeItem('conta'); } catch { /* navegador sem armazenamento */ } };
+const levar = (conta, evento, quem) => levarConta(conta, { evento, quem, hoje: async () => (await pedir(`/e/${evento}`)).hoje, enviar: (caminho, campos) => enviar(`/e/${evento}${caminho}`, campos), guardar: guardarConta });
+
 /** Cria o casamento e, se a pessoa quiser, leva os números que ela montou no site. */
-async function comecar({ levar, id, ...campos }, conta, nome) {
-  const evento = await enviar('/eventos', { ...campos, id, tipo: 'Casamento' });
-  // Cada valor leva um número próprio, tirado do envio: repetir não grava duas vezes.
-  const parte = (n) => id && id.slice(0, -2) + n.toString(16).padStart(2, '0');
-  let recado = 'Pronto. A conta de vocês começou.';
-  if (levar && conta) try {
-    if (conta.guardado) await enviar(`${evento}/aportes`, { id: parte(255), quem: nome, valor: emReais(conta.guardado), data: new Date().toLocaleDateString('sv-SE'), nota: 'O que já tínhamos', tipo: 'Inicial' });
-    if (conta.porMes > 0) await enviar(`${evento}/guardar`, { porMes: emReais(conta.porMes), onde: '', rende: 'NaoInformado' });
-    for (const [n, i] of conta.itens.entries()) await enviar(`${evento}/orcamento`, { id: parte(n), categoria: 'Festa', descricao: i.nome, previsto: emReais(i.valor), unidades: i.unidades ?? '', minimo: 1 });
-  } catch { recado = 'A conta começou, mas parte dos números do site não veio. Confiram a lista.'; }
-  localStorage.removeItem('conta');
-  return recado;
+async function comecar({ levar: quer, ...campos }, conta, nome) {
+  const para = await enviar('/eventos', { ...campos, tipo: 'Casamento' });
+  if (!quer || !conta) { guardarConta(null); return 'Pronto. A conta de vocês começou.'; }
+  return await levar(conta, para.split(/[/?#]/)[2], nome) ? 'Pronto. A conta de vocês começou.' : 'A conta começou, mas parte dos números do site não chegou. Eles continuam guardados aqui.';
+}
+
+/** Parte da conta montada no site não chegou: ela continua no aparelho até o casal decidir. */
+function FaltaTrazer({ trazer, deixar }) {
+  const [indo, setIndo] = useState(false);
+  return <p className="faixa do-exemplo">Parte dos números que vocês puseram no site ainda não chegou aqui. <button type="button" className="elo" disabled={indo} onClick={async () => { setIndo(true); await trazer(); setIndo(false); }}>{indo ? 'Trazendo' : 'Trazer o que falta'}</button> <button type="button" className="elo" disabled={indo} onClick={deixar}>Não precisa</button></p>;
 }
 
 function Primeiro({ nome, pronto }) {
-  const conta = useMemo(contaDoSite, []), dia = useMemo(() => { if (!(conta?.meses > 0)) return ''; const h = new Date(); return new Date(Date.UTC(h.getFullYear(), h.getMonth() + conta.meses, Math.min(h.getDate(), 28))).toISOString().slice(0, 10); }, []);
-  return <main className="primeiro"><h1>{nome ? `Oi, ${nome}.` : 'Oi.'} Quem vai casar?</h1><Formulario botao="Começar" enviar={async (c) => pronto(await comecar(c, conta, nome))}>
+  const conta = useMemo(contaDoSite, []), dia = useMemo(() => (conta?.meses > 0 ? daquiAMeses(new Date().toLocaleDateString('sv-SE'), conta.meses) : ''), []);
+  return <main className="primeiro"><h1>{nome ? `Oi, ${nome}.` : 'Oi.'} Quem vai casar?</h1><p>Quem casa com você já começou a conta? Abra o link que recebeu, em vez de começar outra.</p><Formulario botao="Começar" enviar={async (c) => pronto(await comecar(c, conta, nome))}>
     {conta && <label className="marcar"><input type="checkbox" name="levar" defaultChecked /> Levar a conta que montei no site: {reais(conta.guardado)} e {conta.itens.length} itens</label>}
     <label>Nomes do casal<input name="nome" maxLength="120" placeholder="Marina e Davi" required /></label><label>Data<input name="data" type="date" defaultValue={dia} /><small>{dia ? 'Um palpite, pelos meses que vocês puseram no site. Troquem ou deixem em branco.' : 'Se ainda não sabem, deixem em branco.'}</small></label>
     <label>Quanto querem juntar<span className="com-cifra">R$<input name="meta" inputMode="decimal" placeholder="38.000" /></span><small>Um chute serve. Dá para mudar quando quiserem.</small></label></Formulario></main>;
@@ -74,16 +75,17 @@ function Primeiro({ nome, pronto }) {
 export default function Painel() {
   const [d, setD] = useState(null);
   const [eu, setEu] = useState(null);
-  const [falhou, setFalhou] = useState(false);
+  const [falhou, setFalhou] = useState(false), [fora, setFora] = useState(false);
   const [tela, setTela] = useState(telaDaUrl);
   const [janela, setJanela] = useState(null);
   const [recado, setRecado] = useState(null);   // { texto, desfazer }
+  const [doSite, setDoSite] = useState(contaDoSite);   // os números montados no site que ainda não chegaram à conta
   const atual = useRef(null); atual.current = d;   // duas ações seguidas no exemplo partem sempre do último estado
   const exemplo = useMemo(() => new URLSearchParams(location.search).has('exemplo'), []);
 
   // As respostas podem chegar fora de ordem: só vale a última busca, e só a do casamento que está aberto.
   const vez = useRef(0), evento = useRef(null);
-  const buscar = useCallback(async (id, serve = () => true) => { if (id !== evento.current) return; const n = ++vez.current, x = await pedir(`/e/${id}`); if (n === vez.current && id === evento.current && serve()) setD(x); }, []);
+  const buscar = useCallback(async (id, serve = () => true) => { if (id !== evento.current) return; const n = ++vez.current, x = await pedir(`/e/${id}`).catch((erro) => { if (saiuDaConta(erro) && id === evento.current) { evento.current = null; localStorage.removeItem('evento'); setD(null); setFora(true); } throw erro; }); if (n === vez.current && id === evento.current && serve()) setD(x); }, []);
 
   const aberta = useRef(null);
   aberta.current = !exemplo && !janela && d ? d.evento.id : null;
@@ -114,8 +116,9 @@ export default function Painel() {
   useEffect(() => { const f = () => { setTela(telaDaUrl()); scrollTo(0, 0); }; addEventListener('hashchange', f); return () => removeEventListener('hashchange', f); }, []);
   useEffect(() => { if (!recado) return; const t = setTimeout(() => setRecado(null), recado.desfazer ? 9000 : 4500); return () => clearTimeout(t); }, [recado]);
 
+  if (fora) return <main className="primeiro"><h1>Você não faz mais parte desta conta.</h1><p>Se foi engano, peça um link novo a quem ficou nela.</p><a className="botao" href="/">Ir para a página inicial</a></main>;
   if (falhou) return <main className="primeiro"><h1>Não deu para abrir.</h1><p>Pode ser a conexão. O que vocês guardaram continua salvo.</p><button className="botao" onClick={() => carregar()}>Tentar de novo</button></main>;
-  if (!d) return eu && !eu.eventos.length ? <Primeiro nome={eu.nome} pronto={async (r) => { await carregar(); setRecado({ texto: r }); }} /> : <p className="abrindo">Abrindo a conta de vocês</p>;
+  if (!d) return eu && !eu.eventos.length ? <Primeiro nome={eu.nome} pronto={async (r) => { await carregar(); setDoSite(contaDoSite()); setRecado({ texto: r }); }} /> : <p className="abrindo">Abrindo a conta de vocês</p>;
 
   const s = situacao(d), { Tela, grupo } = telas[tela];
   /** `opcoes`: true ou { manter } deixa a janela aberta; { recado, desfazer } troca o aviso, e recado vazio não avisa nada. */
@@ -143,6 +146,14 @@ export default function Painel() {
     catch { setJanela(null); setRecado({ texto: 'Não deu para sair. Tentem de novo.' }); }
   };
 
+  const trazer = async () => {
+    // O valor por mês que o casal já pôs aqui vale mais que o do site.
+    const foi = await levar({ ...doSite, porMes: d.evento.porMes > 0 ? 0 : doSite.porMes }, d.evento.id, eu.nome);
+    setDoSite(contaDoSite());
+    await buscar(d.evento.id).catch(() => {});
+    setRecado({ texto: foi ? 'Pronto. Os números do site chegaram.' : 'Ainda faltou uma parte. Tentem de novo daqui a pouco.' });
+  };
+
   return (
     <div className="sistema">
       <header className="topo do-sistema">
@@ -153,6 +164,7 @@ export default function Painel() {
       </header>
       <main className="conteudo" data-tela={tela}>
         {exemplo && <p className="faixa do-exemplo">Um casal inventado. Podem mexer em tudo: nada é gravado. <a className="elo" href="/criar-conta">Criar a nossa conta</a></p>}
+        {!exemplo && doSite?.levada?.evento === d.evento.id && <FaltaTrazer trazer={trazer} deixar={() => { guardarConta(null); setDoSite(null); }} />}
         {grupo.telas.length > 1 && <nav className="abas" aria-label={grupo.nome}>{grupo.telas.map(([id, nome]) => <a key={id} href={`#${id}`} aria-current={tela === id ? 'page' : undefined}><Icone nome={abas[id][0]} /><span><b>{nome}</b> <small>{abas[id][1](d, s)}</small></span></a>)}</nav>}
         <Amparo key={`${d.evento.id} ${tela}`}><Tela d={d} s={s} abrir={setJanela} ir={(t) => { location.hash = t; }} agir={agir} fazer={(caminho, campos, opcoes) => agir(caminho, campos, opcoes).then(() => true, (x) => { setRecado({ texto: x.message }); return false; })} subir={(id) => { const n = d.itens.findIndex((i) => i.id === id); semJanela(agir(`/orcamento/${id}/mover`, { para: 'cima' }, { recado: `“${d.itens[n].nome}” agora é o ${n}º.` })); }} pagar={pagar} avisar={(texto) => setRecado({ texto })} /></Amparo>
       </main>

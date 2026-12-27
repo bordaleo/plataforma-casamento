@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { fluxo, lerReais, maiorQueCabe, pagamentos, parcelar, podemosFechar, seFosseHoje, situacao, mesesRestantes, historico, projetar, taxaDoMes } from '../src/lib/contas.js';
+import { conferirSaldo, fluxo, pagaPeloBanco, lerReais, maiorQueCabe, pagamentos, parcelar, podemosFechar, seFosseHoje, situacao, mesesRestantes, historico, projetar, taxaDoMes } from '../src/lib/contas.js';
 import { casal, itens, parcelasDoCartorio, ritmo } from '../src/lib/exemplo.js';
+import { agirNoExemplo } from '../src/lib/agir-no-exemplo.js';
 import { painelDeExemplo } from '../src/lib/painel-exemplo.js';
 
 test('o exemplo do site: 7.400 pagam cartório, DJ e 23 lugares; o próximo custa 140', () => {
@@ -185,4 +186,19 @@ test('tudo pago com dinheiro não anotado não vira falta para a festa', () => {
 test('contrato com desconto ou taxa: quem está nele tem lugar, e só quem passa paga o preço por pessoa', () => {
   const lugaresDe = (total, por, contratadas, lista) => festaDe({ aportes: [{ tipo: 'Inicial', data: '2026-12-01', valor: total }], itens: [{ ...contrato(1, total, [[total, '2026-12-02', '2026-12-02']]), porPessoa: por, contratadas, unidades: lista, minimo: 1 }] }).festa.itens[0];
   assert.deepEqual([[300000, 40000, 10, 20], [450000, 16000, 10, 20], [1200000, 16000, 80, 90]].map((x) => { const c = lugaresDe(...x); return [c.cobertas, c.falta]; }), [[10, 40000], [10, 16000], [80, 16000]]);
+});
+test('conferir o saldo: a parcela que já foi paga por fora entra agora como paga pelo banco, sem retirada falsa', () => {
+  let d = agirNoExemplo(painelDeExemplo(), '/orcamento/foto/contrato', { lista: JSON.stringify([{ centavos: 100000, vence: '2026-01-10', pago: true, porFora: true }, { centavos: 330000, vence: '2099-01-10' }]) });
+  const id = d.itens.find((i) => i.id === 'foto').parcelas[0].id; d = agirNoExemplo(d, `/parcelas/${id}`, { pago: 'nao' });
+  const antes = situacao(d), saldo = antes.caixa - 100000, c = conferirSaldo(antes, saldo);
+  assert.deepEqual([c.mudou, c.pagas.map((x) => x.id), c.resta], [-100000, [id], 0]);
+  for (const x of c.pagas) d = agirNoExemplo(d, `/parcelas/${x.id}`, pagaPeloBanco);
+  assert.equal(situacao(d).caixa, saldo);
+  d = agirNoExemplo(d, '/saldo', { saldo: String(saldo / 100), foi: 'Retirada', quem: 'Os dois' });
+  assert.deepEqual([situacao(d).guardado, d.aportes.some((a) => a.tipo === 'Retirada')], [antes.guardado, false]);
+});
+test('conferir o saldo: o que sobra da diferença, e o que o casal desmarca', () => {
+  const s = { caixa: 50000, abertas: [{ id: 'a', valor: 10000 }, { id: 'b', valor: 30000 }, { id: 'c', valor: 90000 }] }, c = (saldo, m) => { const x = conferirSaldo(s, saldo, m); return [x.mudou, x.cabem.map((p) => p.id).join(''), x.pagas.map((p) => p.id).join(''), x.resta]; };
+  assert.deepEqual(c(20000), [-30000, 'ba', 'b', 0]); assert.deepEqual(c(20000, new Set()), [-30000, 'ba', '', -30000]); assert.deepEqual(c(20000, new Set(['a', 'b'])), [-30000, 'ba', 'ba', 10000]);
+  assert.deepEqual(c(60000), [10000, '', '', 10000]); assert.equal(conferirSaldo(s, null).mudou, null);
 });

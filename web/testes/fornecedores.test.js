@@ -4,7 +4,7 @@ import { agirNoExemplo as agir } from '../src/lib/agir-no-exemplo.js';
 import { agora } from '../src/lib/agora.js';
 import { caminhoAte, contagemDoDia, sabadosAte } from '../src/lib/caminho.js';
 import { situacao } from '../src/lib/contas.js';
-import { efeito, escolher, falarCom, fotoDoItem, frasesDoEfeito, juntarRespostas, pessoasNaConta, quemProcurar, roteiro, semResposta, tipoDe, tipos, totalDe } from '../src/lib/fornecedores.js';
+import { efeito, escolher, falarCom, fotoDoItem, frasesDoEfeito, juntarRespostas, pessoasNaConta, quemFaz, quemProcurar, recadoDaEscolha, roteiro, semResposta, tipoDe, tipos, totalDe } from '../src/lib/fornecedores.js';
 import { retratoDe } from '../src/lib/pagamento.js';
 import { painelDeExemplo as doExemplo } from '../src/lib/painel-exemplo.js';
 /** O exemplo com o DJ ainda por contratar. */
@@ -90,4 +90,32 @@ test('conta vazia e festa passada não quebram a tela inicial', () => {
   const d = { ...painelDeExemplo(), itens: [], aportes: [], convites: [], presentes: [], fornecedores: [] }; d.evento = { ...d.evento, data: null };
   assert.deepEqual(caminhoAte(d, situacao(d)), []); assert.ok(agora(d, situacao(d))); assert.deepEqual(quemProcurar(d, null), []);
   d.evento.data = '2020-01-01'; assert.deepEqual(caminhoAte(d, situacao(d)), []);
+});
+test('escolher e desfazer não mexe no nome nem no contato escritos à mão, com e sem contrato', () => {
+  for (const assinado of [false, true]) for (const contato of ['', '@bruna']) {
+    let d = painelDeExemplo(), f; const id = d.itens.find((i) => i.nome === 'DJ').id, item = () => d.itens.find((i) => i.id === id), escrito = () => [item().fornecedor, item().contato];
+    d = { ...d, itens: d.itens.map((i) => (i.id === id ? { ...i, fornecedor: 'Ana Fotos', contato: '(31) 98888-7777' } : i)) }; [d, f] = novo(d, { item: id, nome: 'Bruna Retratos', contato });
+    if (assinado) d = agir(d, `/orcamento/${id}/contrato`, { lista: JSON.stringify([{ centavos: 1000, vence: '2099-01-01' }]) });
+    const mao = ['Ana Fotos', '(31) 98888-7777'], vai = (rota, c) => { d = agir(d, `/fornecedores/${f.id}${rota}`, c); };
+    vai('/escolher'); assert.deepEqual(escrito(), mao);
+    assert.deepEqual([quemFaz(d, item()).nome, quemFaz(d, item()).contato], ['Bruna Retratos', contato || null], 'o telefone da Ana não aparece com o nome da Bruna');
+    vai('', { nome: 'Bruna Foto', tipo: 'foto', contato: '@nova' }); assert.deepEqual(escrito(), mao); assert.equal(quemFaz(d, item()).contato, '@nova');
+    vai('/situacao', { para: 'Conversando' }); assert.deepEqual([escrito(), quemFaz(d, item()).nome], [mao, 'Ana Fotos']);
+    vai('/escolher'); vai('/excluir'); assert.deepEqual([escrito(), quemFaz(d, item()).nome], [mao, 'Ana Fotos']);
+  }
+});
+test('ficha sem contato usa o do item só quando o nome é o mesmo ou está vazio', () => {
+  let d = painelDeExemplo(), f; const id = d.itens.find((i) => i.nome === 'DJ').id; [d, f] = novo(d, { item: id }); d = agir(d, `/fornecedores/${f.id}/escolher`);
+  const contato = (fornecedor) => quemFaz(d, { ...d.itens.find((i) => i.id === id), fornecedor, contato: '32 9999-0000' }).contato;
+  assert.deepEqual([contato(null), contato('Som da Vila'), contato('Outro')], ['32 9999-0000', '32 9999-0000', null]);
+});
+test('quem vai fazer é um só em todas as telas: o escolhido ou, sem ele, o nome escrito no item', () => {
+  let d = painelDeExemplo(), f; const id = d.itens.find((i) => i.nome === 'DJ').id, item = () => d.itens.find((i) => i.id === id), escrito = (nome) => { d = { ...d, itens: d.itens.map((i) => (i.id === id ? { ...i, fornecedor: nome } : i)) }; };
+  assert.equal(quemFaz(d, item()), null); escrito('Beto'); assert.equal(quemFaz(d, item()).nome, 'Beto'); assert.ok(!quemProcurar(d, 13).some((x) => x.item.id === id));
+  [d, f] = novo(d, { item: id }); d = agir(d, `/fornecedores/${f.id}/escolher`); escrito('Nome antigo');
+  assert.deepEqual([quemFaz(d, item()).nome, quemFaz(d, item()).escolhido.id], ['Som da Vila', f.id]);
+});
+test('quem já tem contrato não é mandado registrar de novo', () => {
+  let d = painelDeExemplo(), f; const id = d.itens.find((i) => i.nome === 'DJ').id; [d, f] = novo(d, { item: id }); assert.match(recadoDaEscolha(d, f), /registrem o pagamento/);
+  d = agir(d, `/orcamento/${id}/contrato`, { lista: JSON.stringify([{ centavos: 1000, vence: '2099-01-01' }]) }); assert.doesNotMatch(recadoDaEscolha(d, f), /registrem/);
 });

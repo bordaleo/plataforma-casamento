@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import { contagem, lerLista, lugares, paraWhatsApp, primeiroNome, semPrefixo } from '../../lib/festa.js';
+import { abrirGrupos, avisoDeGrupos, contagem, lerLista, listaVazia, lugares, paraWhatsApp, primeiroNome, semPrefixo } from '../../lib/festa.js';
 import { foraDoContrato, juntar } from '../../lib/frases.js';
 import { chaveDe } from '../../lib/salao.js';
 import { Pt, useVar } from '../Marca.jsx';
@@ -10,10 +10,10 @@ export const linkDoConvite = (evento, c) => evento.id === 'exemplo' ? `${locatio
 export const recadoDoConvite = (evento, c) => `Oi, ${c.nome}! Este é o convite do casamento de ${semPrefixo(evento.nome)}. ${c.pessoas.length > 1 ? 'Respondam por aqui se vão' : 'Responda por aqui se vai'}: ${linkDoConvite(evento, c)}`;
 
 export function NovosConvites({ agir }) {
-  const [texto, setTexto] = useState(''), n = lerLista(texto);
-  return <Formulario botao="Pôr na lista" enviar={(c) => agir('/convites', c)}>
+  const [texto, setTexto] = useState(''), n = lerLista(texto), grupos = avisoDeGrupos(texto);
+  return <Formulario botao="Pôr na lista" enviar={(c) => agir('/convites', { ...c, lista: abrirGrupos(c.lista) })}>
     <label>Um convite por linha<textarea name="lista" rows="7" onChange={(e) => setTexto(e.target.value)} data-foco="" placeholder={'Vó Dita, Seu Osmar\nTia Nice\nJúlia, Caio, Bento'} required /><small>Quem vai junto fica na mesma linha, separado por vírgula. Dá para colar uma lista pronta.</small></label>
-    <p className="miudo" role="status">{n.convites > 0 && `${n.convites} ${n.convites === 1 ? 'convite' : 'convites'}, ${n.pessoas} ${n.pessoas === 1 ? 'pessoa' : 'pessoas'}.`}</p></Formulario>;
+    <p className="miudo" role="status">{n.convites > 0 && `${n.convites} ${n.convites === 1 ? 'convite' : 'convites'}, ${n.pessoas} ${n.pessoas === 1 ? 'pessoa' : 'pessoas'}.`}{grupos && ` ${grupos} Se souberem os nomes, escrevam no lugar.`}</p></Formulario>;
 }
 
 const iniciais = (nome) => { const p = nome.trim().split(/\s+/); return (p[0][0] + (p.length > 1 ? p.at(-1)[0] : '')).toUpperCase(); };
@@ -55,10 +55,11 @@ export default function Convidados({ d, s, abrir, ir, fazer, agir }) {
   if (!d.convites.length) return <><header className="cabeca-da-tela"><h1>Quem não pode faltar?</h1><p>Comecem por essas pessoas. As outras vocês põem depois.</p></header><div className="primeiros"><div className="cartao folha-solta"><NovosConvites agir={agir} /></div><img src="/fotos/avo-riso-1280.webp" alt="" /></div></>;
   const filtrar = (c) => filtro === 'Todos' || c.pessoas.some((p) => p.resposta === filtro);
   const inteira = filtro === 'Todos' && !busca, visiveis = d.convites.filter(filtrar).filter((c) => simples([c.nome, ...c.pessoas.map((p) => p.nome)].join(' ')).includes(simples(busca)));
+  const escrito = [novo, ...junto.split(/[,;\n]| e /)].map((x) => x.trim()).filter(Boolean).join(', '), grupos = avisoDeGrupos(escrito);
   // Um envio por vez, e o mesmo id até dar certo: dois toques, ou a conexão que caiu, não põem a mesma pessoa duas vezes.
   const por = async (e) => {
     e.preventDefault(); if (!novo.trim() || envio.current.indo) return;
-    const quem = [novo, ...junto.split(/[,;\n]| e /)].map((x) => x.trim()).filter(Boolean).join(', ');
+    const quem = abrirGrupos(escrito);
     if (envio.current.quem !== quem) envio.current = { quem, id: crypto.randomUUID?.() };
     envio.current.indo = true; setIndo(true);
     if (await fazer('/convites', { lista: quem, id: envio.current.id }, { recado: '' })) { envio.current = {}; setNovo(''); setJunto(''); nome.current?.focus(); setChegou({ quem, eram: d.convites.map((c) => c.id) }); }
@@ -78,6 +79,7 @@ export default function Convidados({ d, s, abrir, ir, fazer, agir }) {
         <section className="cartao por-gente"><h2><Icone nome="gente" />Pôr gente na lista</h2>
           <form onSubmit={por}><label>Nome<input ref={nome} value={novo} maxLength="80" onChange={(e) => setNovo(e.target.value)} placeholder="Ex.: Tia Rita" required /></label>
             <label>Quem vai junto? <small>Opcional, separado por vírgula</small><input value={junto} maxLength="500" onChange={(e) => setJunto(e.target.value)} placeholder="Ex.: Paulo, Bia" /></label>
+            {grupos && <p className="miudo" role="status">{grupos} Se souberem os nomes, escrevam no lugar.</p>}
             <div className="botoes"><button className="botao" disabled={!novo.trim() || indo}><Icone nome="mais" />{indo ? 'Pondo' : 'Pôr na lista'}</button><button type="button" className="quieto" onClick={() => abrir({ tipo: 'convites' })}>Colar uma lista pronta</button></div></form>
           {recemChegado && <p className="chegou" role="status"><span><b>{recemChegado.nome}</b> está na lista.</span><button className="elo" onClick={verNaLista}>Ver</button></p>}</section>
         <section className="cartao para-o-buffet"><h2><Icone nome="prato" />Para avisar o buffet</h2>
@@ -89,7 +91,7 @@ export default function Convidados({ d, s, abrir, ir, fazer, agir }) {
         <div className="filtros" role="group" aria-label="Mostrar">{[['Todos', d.convites.length && n.total, 'Todos'], ['Vai', n.vao, 'Vão'], ['Pendente', n.faltam, 'Sem resposta'], ['NaoVai', n.nao, 'Não vão']].filter((x) => x[1]).map(([id, quantos, texto]) => <button key={id} type="button" aria-pressed={filtro === id} onClick={() => setFiltro(id)}>{texto} <b>{quantos}</b></button>)}</div>
         {!inteira && <p className="so-leitor" role="status">{visiveis.length} {verbo(visiveis.length, 'convite', 'convites')}.</p>}
         <ol className="convites">{visiveis.map((c) => <Convite key={c.id} d={d} c={c} novo={recemChegado === c} abrir={abrir} fazer={fazer} />)}</ol>
-        {!visiveis.length && <p className="vazio">Ninguém com este nome. <button className="elo" onClick={() => { setFiltro('Todos'); setBusca(''); }}>Ver a lista inteira</button></p>}</section>
+        {!visiveis.length && <p className="vazio">{listaVazia(busca, filtro)} <button className="elo" onClick={() => { setFiltro('Todos'); setBusca(''); }}>Ver a lista inteira</button></p>}</section>
     </>
   );
 }

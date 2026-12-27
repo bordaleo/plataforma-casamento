@@ -1,7 +1,7 @@
 // Fornecedores: quem procurar primeiro, o que perguntar e o que cada proposta muda na festa.
 import { reais, situacao } from './contas.js';
 import { contagem, paraWhatsApp, semPrefixo } from './festa.js';
-import { diaLongo, mesDe } from './frases.js';
+import { diaLongo, maiorFalta } from './frases.js';
 import { comLista } from './painel-exemplo.js';
 import { gerais, perguntas } from './perguntas.js';
 
@@ -29,11 +29,17 @@ export const pessoasNaConta = (d) => { const n = contagem(d.convites); return n.
 /** O preço inteiro: a proposta mais o que apareceu por fora. Null sem proposta, ou quando é por pessoa e ainda não há lista. */
 export function totalDe(f, pessoas) { return f.preco == null || (f.porPessoa && !pessoas) ? null : (f.porPessoa ? f.preco * pessoas : f.preco) + f.porFora; }
 
-/** A festa se este fosse o escolhido: a mesma conta de RotasDosFornecedores. Contrato assinado não muda. */
+/** Quem vai fazer: o escolhido em Fornecedores ou, sem ele, o nome escrito no item. Toda tela pergunta aqui. O telefone de um nunca aparece com o nome do outro. */
+export function quemFaz(d, item) {
+  const f = d.fornecedores.find((x) => x.itemId === item.id && x.situacao === 'Escolhido');
+  return f ? { nome: f.nome, contato: f.contato ?? (!item.fornecedor || item.fornecedor === f.nome ? item.contato : null), escolhido: f } : item.fornecedor ? { nome: item.fornecedor, contato: item.contato, escolhido: null } : null;
+}
+/** O recado de depois de escolher. Quem já assinou não é mandado assinar de novo. */
+export const recadoDaEscolha = (d, f) => { const i = d.itens.find((x) => x.id === f.itemId); return i.contratado != null ? `${f.nome} ficou marcado em “${i.nome}”. O contrato que vocês já registraram não mudou.` : `${f.nome} vai fazer a festa. Quando fecharem, registrem o pagamento em Festa.`; };
+
+/** A festa se este fosse o escolhido: a mesma conta de RotasDosFornecedores. Contrato assinado não muda, e o nome e o contato escritos no item também não: quemFaz mostra o escolhido por cima. */
 export function escolher(d, f) {
-  return aplicar({ ...d,
-    fornecedores: d.fornecedores.map((x) => (x.id === f.id ? { ...x, situacao: 'Escolhido' } : x.itemId === f.itemId && x.situacao === 'Escolhido' ? { ...x, situacao: 'Conversando' } : x)),
-    itens: d.itens.map((i) => (i.id === f.itemId ? { ...i, fornecedor: f.nome, contato: f.contato } : i)) }, f);
+  return aplicar({ ...d, fornecedores: d.fornecedores.map((x) => (x.id === f.id ? { ...x, situacao: 'Escolhido' } : x.itemId === f.itemId && x.situacao === 'Escolhido' ? { ...x, situacao: 'Conversando' } : x)) }, f);
 }
 /** A proposta vira o valor do item. Sem lista, o preço por pessoa não troca um total que já existe. */
 export const aplicar = (d, f) => comLista({ ...d, itens: d.itens.map((i) => {
@@ -41,8 +47,6 @@ export const aplicar = (d, f) => comLista({ ...d, itens: d.itens.map((i) => {
   if (!f.porPessoa) return { ...i, previsto: f.preco + f.porFora, porPessoa: null, fixo: 0, ...(i.porPessoa != null && { unidades: null, nomes: [] }) };
   return i.porPessoa == null && !pessoasNaConta(d) ? i : { ...i, porPessoa: f.preco, fixo: f.porFora };
 }) });
-/** Desfeita a escolha, o item deixa de dizer quem vai fazer. O valor continua. */
-export const soltar = (d, id) => { const f = d.fornecedores.find((x) => x.id === id); return f?.situacao !== 'Escolhido' ? d : { ...d, itens: d.itens.map((i) => (i.id === f.itemId && i.fornecedor === f.nome ? { ...i, fornecedor: null, contato: null } : i)) }; };
 /** Os dois podem escrever na mesma pergunta: nenhuma resposta some. A mesma regra de Juntar, no servidor. */
 export function juntarRespostas(guardada, nova, antes) {
   if (antes == null || guardada === antes || !guardada || nova.includes(guardada)) return nova;
@@ -55,7 +59,7 @@ export function efeito(d, f) {
   const item = d.itens.find((i) => i.id === f.itemId), total = totalDe(f, pessoasNaConta(d));
   if (!item || total == null) return null;
   const antes = item.contratado ?? item.previsto, s = situacao(escolher(d, f));
-  return { total, antes, diferenca: antes ? total - antes : null, faltaNoDia: s.faltaNoDia, semPreco: s.semPreco, furo: s.furo && { mes: mesDe(d.hoje, s.furo.mes), falta: -s.furo.saldo }, contratado: item.contratado != null, semData: !d.evento.data, naFesta: item.previsto === total };
+  return { total, antes, diferenca: antes ? total - antes : null, faltaNoDia: s.faltaNoDia, semPreco: s.semPreco, furo: maiorFalta(d.hoje, s), contratado: item.contratado != null, semData: !d.evento.data, naFesta: item.previsto === total };
 }
 export const frasesDoEfeito = (e) => [
   e.contratado ? 'Já há um contrato assinado para este item' : e.diferenca == null ? null : !e.diferenca ? 'Igual ao que está na festa' : `${reais(Math.abs(e.diferenca))} ${e.diferenca > 0 ? 'acima' : 'abaixo'} do que está na festa`,
@@ -64,7 +68,7 @@ export const frasesDoEfeito = (e) => [
 
 /** Itens ainda sem ninguém escolhido, na ordem em que o mercado costuma encher a agenda. */
 export function quemProcurar(d, meses) {
-  return d.itens.filter((i) => i.contratado == null && !semFornecedor(i.nome) && !d.fornecedores.some((f) => f.itemId === i.id && f.situacao === 'Escolhido'))
+  return d.itens.filter((i) => i.contratado == null && !semFornecedor(i.nome) && !quemFaz(d, i))
     .map((i) => ({ item: i, tipo: tipoDe(i.nome), prazo: perguntas[tipoDe(i.nome)]?.meses ?? null, tem: d.fornecedores.filter((f) => f.itemId === i.id && f.situacao !== 'Descartado').length }))
     .map((x) => ({ ...x, naHora: x.prazo != null && meses != null && meses <= x.prazo[1] }))
     .sort((a, b) => a.tem - b.tem || (b.prazo?.[1] ?? 0) - (a.prazo?.[1] ?? 0) || (b.prazo?.[0] ?? 0) - (a.prazo?.[0] ?? 0));

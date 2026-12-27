@@ -1,7 +1,7 @@
 // A tela inicial mostra uma coisa por vez. Aqui se decide qual, da mais urgente para a que pode esperar.
 import { reais } from './contas.js';
 import { contagem, nomeDoMes, semPrefixo } from './festa.js';
-import { dia, mesDe } from './frases.js';
+import { dia, foraDoContrato, maiorFalta } from './frases.js';
 
 const diasDepois = (iso, n) => new Date(Date.parse(iso) + n * 864e5).toISOString().slice(0, 10);
 
@@ -15,7 +15,8 @@ export function agora(d, s) {
   const daParcela = p && passo(`“${p.item}” vence ${p.vencimento === d.hoje ? 'hoje' : `em ${dia(p.vencimento)}`}`, s.caixa >= p.valor ? `São ${reais(p.valor)}, e vocês já têm.` : `São ${reais(p.valor)}. Ainda faltam ${reais(p.valor - s.caixa)}.`, 'Ver o que falta pagar', { ir: 'pagar' });
   if (p && p.vencimento <= diasDepois(d.hoje, 7)) return daParcela;
   if (!d.aportes.length && !passou) return passo('Comecem com o que já têm', 'Pode ser pouco. O primeiro valor já mostra o que dá para pagar.', 'Anotar o primeiro valor', { abrir: { tipo: 'aporte', antes: true } });
-  if (s.furo) return passo(`O dinheiro não chega em ${mesDe(d.hoje, s.furo.mes)}`, `${guardando ? `Mesmo guardando ${reais(s.plano)} por mês, faltam` : 'Só com o que já está guardado, faltam'} ${reais(-s.furo.saldo)} para as parcelas.`, combinar ? 'Combinar quanto guardar' : 'Ver o que falta pagar', combinar ? { abrir: { tipo: 'plano' } } : { ir: 'pagar' });
+  const falta = maiorFalta(d.hoje, s);
+  if (falta) return passo(`O dinheiro não chega em ${falta.mes}`, `${guardando ? `Mesmo guardando ${reais(s.plano)} por mês, faltam` : 'Só com o que já está guardado, faltam'} ${reais(falta.falta)} para as parcelas.`, combinar ? 'Combinar quanto guardar' : 'Ver o que falta pagar', combinar ? { abrir: { tipo: 'plano' } } : { ir: 'pagar' });
   const doPresente = promessa && passo(promessa.avisadaEm ? 'Chegou um presente?' : 'O presente chegou?', `De ${d.convites.find((c) => c.id === promessa.conviteId)?.nome}: ${reais(promessa.valor)}${promessa.avisadaEm ? '. Confiram no banco se já entrou.' : `, para ${nomeDoMes(promessa.mes)}.`}`, 'Ver o presente', { ir: 'presentes' });
   if (passou) return doPresente ?? daParcela ?? null;   // depois da festa não há mais o que preparar
   if (!e.data) return passo('Quando vai ser?', 'Com a data, a conta mostra quanto vocês vão ter no dia.', 'Escolher a data', { abrir: { tipo: 'ajustes' } });
@@ -32,5 +33,6 @@ export function agora(d, s) {
   if (!e.publicado) return passo('O convite está quase pronto', `Falta só pôr no ar o site de ${semPrefixo(e.nome)}.`, 'Preparar o convite', { ir: 'site' });
   if (gente.vao && !d.salao?.some((m) => m.lugares)) return passo(`${gente.vao} já ${gente.vao === 1 ? 'disse' : 'disseram'} que ${gente.vao === 1 ? 'vai' : 'vão'}`, 'Dá para começar a escolher quem senta com quem.', 'Montar o salão', { ir: 'mesas' });
   if (gente.faltam) return passo(`${gente.faltam} ainda não ${gente.faltam === 1 ? 'respondeu' : 'responderam'}`, 'O recado do WhatsApp já vai escrito.', 'Lembrar', { ir: 'convidados' });
+  if (s.aMais) return passo('Entrou mais gente na lista', foraDoContrato(s.foraDoContrato[0]), 'Ver o pagamento', { abrir: { tipo: 'pagamento', id: s.foraDoContrato[0].id } });
   return null;
 }

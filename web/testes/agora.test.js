@@ -1,7 +1,10 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { agora } from '../src/lib/agora.js';
-import { situacao } from '../src/lib/contas.js';
+import { reais, situacao } from '../src/lib/contas.js';
+import { efeito, frasesDoEfeito } from '../src/lib/fornecedores.js';
+import { fraseDaFalta, mesDe, noDia } from '../src/lib/frases.js';
+import { avisoDaFalta, somarMeses } from '../src/lib/pagamento.js';
 import { painelDeExemplo } from '../src/lib/painel-exemplo.js';
 
 const com = (muda) => { const d = painelDeExemplo(); muda?.(d); return agora(d, situacao(d)); };
@@ -28,3 +31,15 @@ test('dinheiro que não chega a uma parcela aparece antes do resto', () => {
   assert.match(a.titulo ?? JSON.stringify(a), /não chega em/);
 });
 test('depois da festa não sugere preparativos', () => assert.equal(com((d) => { calmo(d); d.evento.data = '2020-01-01'; d.salao = []; }), null));
+test('toda tela fala da maior falta e do mês dela, e não da primeira', () => {
+  const d = painelDeExemplo(), mais = (n) => somarMeses(d.hoje, n); d.evento.porMes = 0; d.aportes = d.aportes.map((a) => ({ ...a, data: '2020-01-01' })); d.itens.forEach((i) => { i.parcelas = []; });
+  Object.assign(d.itens[0], { contratado: 1600000, parcelas: [2, 3].map((n) => ({ id: `x${n}`, numero: n, valor: 800000, vencimento: mais(n), pagoEm: null })) });
+  const s = situacao(d); assert.ok(s.furo.mes < s.pior.mes);
+  const mes = mesDe(d.hoje, s.pior.mes), quanto = reais(-s.pior.saldo), a = agora(d, s), foto = d.fornecedores.find((f) => f.itemId === 'foto'), textos = { inicio: `${a.titulo} ${a.texto}`, festa: noDia(d, s), guardado: fraseDaFalta(d.hoje, s), fornecedores: frasesDoEfeito(efeito(d, foto)).join(' '), janela: avisoDaFalta(d.hoje, s, s) };
+  for (const [onde, t] of Object.entries(textos)) { assert.ok(t.includes(mes) && t.includes(quanto), `${onde}: ${t}`); assert.ok(!t.includes(reais(-s.furo.saldo)), onde); }
+  assert.equal(fraseDaFalta(d.hoje, { pior: null }), null);
+});
+test('tudo pago com gente a mais na lista não vira "tudo em dia"', () => {
+  const s = { ...situacao(painelDeExemplo()), abertas: [], pior: null }, d = painelDeExemplo(); calmo(d); d.fornecedores = []; d.salao = [{ lugares: 8 }]; d.convites.forEach((c) => c.pessoas.forEach((p) => { p.resposta = 'Vai'; }));
+  assert.equal(agora(d, s), null); assert.match(agora(d, { ...s, aMais: 100, foraDoContrato: [{ id: 'jantar', nome: 'Jantar', contratadas: 80, lista: 90, aMais: 10, porPessoa: 10 }] }).texto, /é para 80, e a lista tem 90/);
+});

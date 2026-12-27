@@ -1,9 +1,11 @@
+import { useState } from 'react';
 import { reais } from '../../lib/contas.js';
 import { agora } from '../../lib/agora.js';
 import { caminhoAte, contagemDoDia } from '../../lib/caminho.js';
 import { contagem, doisNomes } from '../../lib/festa.js';
 import { quemProcurar } from '../../lib/fornecedores.js';
 import { diaDaSemana, oQueCabe } from '../../lib/frases.js';
+import { semPagarDeNovo } from '../../lib/pagamento.js';
 import { Pt } from '../Marca.jsx';
 import { Folhinha, Icone, Trilha } from './pecas.jsx';
 
@@ -14,8 +16,8 @@ const maiuscula = (t) => t[0].toUpperCase() + t.slice(1);
 
 /** O casal, quanto falta para o dia e uma coisa para fazer. Embaixo, uma porta para cada parte do sistema. */
 export default function Inicio({ d, s, abrir, ir, pagar, fazer }) {
-  const e = d.evento, a = agora(d, s), conta = contagemDoDia(d.hoje, e.data, s.mesesDeCaixa), nomes = doisNomes(e.nome), caminho = caminhoAte(d, s), gente = contagem(d.convites);
-  const seguir = (f) => (f.pagar ? pagar(f.pagar, true) : f.ir ? ir(f.ir) : abrir(f.abrir));
+  const [marcou, setMarcou] = useState(false), e = d.evento, a = semPagarDeNovo(agora(d, s), marcou), conta = contagemDoDia(d.hoje, e.data, s.mesesDeCaixa), nomes = doisNomes(e.nome), caminho = caminhoAte(d, s), gente = contagem(d.convites);
+  const seguir = (f) => (f.pagar ? (setMarcou(true), pagar(f.pagar, true)) : f.ir ? ir(f.ir) : abrir(f.abrir));
   const cabe = oQueCabe(s.festa), procurar = quemProcurar(d, s.mesesDeCaixa), avaliando = d.fornecedores.filter((f) => f.situacao !== 'Descartado').length;
   const portas = [
     { id: 'dinheiro', nome: 'Dinheiro', titulo: `${reais(s.guardado)} guardados`, texto: e.meta ? <Trilha parte={Math.max(0, Math.min(1, s.guardado / e.meta))} /> : null, fim: e.meta ? (s.falta ? `A meta é ${reais(e.meta)}` : 'A meta inteira') : 'Vejam aonde esse dinheiro chega', faz: 'Guardar dinheiro', vai: () => abrir({ tipo: 'aporte' }) },

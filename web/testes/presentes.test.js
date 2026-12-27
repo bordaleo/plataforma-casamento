@@ -3,7 +3,7 @@ import { existsSync } from 'node:fs';
 import test from 'node:test';
 import { catalogo, outrasFotos } from '../src/lib/catalogo.js';
 import { painelDeExemplo } from '../src/lib/painel-exemplo.js';
-import { LIVRE, cabeEm, campos, comoPresente, comparar, dicas, divisaoBoa, gostos, mesmoProduto, montarLista, parada, parecidoCom, parteDe } from '../src/lib/presentes.js';
+import { LIVRE, cabeEm, campos, comoPresente, comparar, daFesta, dicas, divisaoBoa, gostos, mesmoProduto, montarLista, motivoDaParada, paraALista, parada, parecidoCom, parteDe } from '../src/lib/presentes.js';
 
 test('todo item do catálogo tem foto e custa o que custa na loja', () => {
   for (const c of catalogo) {
@@ -79,4 +79,26 @@ test('presente parado: o mês passou, ou era para agora e já faz uma semana; qu
   const agora = { ...x, criadaEm: '2027-03-05T15:00:00Z' };
   assert.equal(parada(agora, '2027-03-11'), false); assert.equal(parada(agora, '2027-03-12'), true);
   assert.equal(parada({ ...x, criadaEm: null }, '2027-03-31'), false);
+});
+test('dois itens da festa com o mesmo nome são dois presentes', () => {
+  const l = daFesta([{ id: 'a', nome: 'Doces', valor: 60000 }, { id: 'b', nome: 'Doces', valor: 90000 }]);
+  assert.equal(l.length, 2);
+  assert.equal(new Set(l.map((p) => p.chave)).size, 2);
+  const ids = new Map(), envio = paraALista(l, ids);
+  assert.notEqual(envio[0].id, envio[1].id);
+  assert.deepEqual(paraALista(l, ids).map((x) => x.id), envio.map((x) => x.id), 'repetir o envio usa os mesmos ids');
+  assert.equal(new Set(catalogo.map((c) => comoPresente(c).chave)).size, catalogo.length);
+});
+test('a divisão sugerida não faz o presente parecer mais caro que a loja', () => {
+  for (let total = 25100; total <= 700000; total += 700) {
+    const n = divisaoBoa(total), como = comparar({ valor: parteDe(total, n), partes: n, loja: { de: total, ate: total, vistoEm: '2026-10' } }).como;
+    assert.equal(como, 'dentro', `${total} em ${n}`);
+  }
+  assert.equal(comparar({ valor: 11000, partes: 4, loja: { de: 40000, ate: 40000, vistoEm: '2026-10' } }).como, 'acima');
+  assert.equal(comparar({ valor: 40100, partes: 1, loja: { de: 40000, ate: 40000, vistoEm: '2026-10' } }).como, 'acima');
+});
+test('presente parado: só diz que o mês passou quando passou', () => {
+  assert.match(motivoDaParada([{ mes: '2026-11-01' }], '2026-12-27'), /mês combinado passou/);
+  assert.doesNotMatch(motivoDaParada([{ mes: '2026-12-01' }], '2026-12-27'), /passou/);
+  assert.doesNotMatch(motivoDaParada([{ mes: '2026-12-01' }, { mes: '2026-11-01' }], '2026-12-27'), /mês combinado passou/);
 });

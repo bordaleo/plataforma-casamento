@@ -17,10 +17,11 @@ const Resumo = ({ m, estados }) => <><strong>{m.nome}</strong>{temLugares(m) && 
  * O mapa do salão em maquete, com a mesma coisa em lista para teclado, leitor de tela e aparelho sem 3D.
  * `nomes`: Map("mesaId:cadeira" -> nome). `cartao(id, { verDaqui })` devolve o que aparece ao lado da mesa.
  * `cheias`: Set com as mesas sem lugar; com ele, o número de cada mesa fica à vista e o das cheias, apagado.
+ * `avisos`: Map(mesaId -> texto curto) escrito ao lado do número da mesa.
  * `sentando`: quem está procurando cadeira; o mapa sai da vista de cima, onde não dá para tocar nelas.
  * Sem `aoCadeira` as cadeiras só mostram; sem `aoMover` a vista de cima não arrasta. `ref` ganha { verDaqui, focar }.
  */
-export default function Mapa({ pecas: guardadas, estados = TUDO.estados, acesas = TUDO.acesas, nomes, cartao, foco, aoFocar, aoCadeira, aoMover, planta = false, noite = false, altura, sentando, aoPegar, podePegar, semLista = false, cheias, ref }) {
+export default function Mapa({ pecas: guardadas, estados = TUDO.estados, acesas = TUDO.acesas, nomes, cartao, foco, aoFocar, aoCadeira, aoMover, planta = false, noite = false, altura, sentando, aoPegar, podePegar, semLista = false, cheias, avisos, ref }) {
   const caixa = useRef(null), tela = useRef(null), cartaoRef = useRef(null), motor = useRef(null), lugar = useRef(null), agora = useRef({}), jaFocou = useRef(false);
   const [fase, setFase] = useState('espera'), [ativa, setAtiva] = useState(null), [deCima, setDeCima] = useState(planta), [escuro, setEscuro] = useState(noite), [proprio, setProprio] = useState(null);
   const [cadeira, setCadeira] = useState(null), [sentado, setSentado] = useState(false), [lista, setLista] = useState(false);
@@ -38,7 +39,7 @@ export default function Mapa({ pecas: guardadas, estados = TUDO.estados, acesas 
     querer.current.delete(id); setMovidas(new Map(querer.current));
   }
   const tocar = (mesaId, c) => { setCadeira([mesaId, c]); aoCadeira?.(mesaId, c); };
-  agora.current = { focar, tocar, verDaqui, mover, aoMover, aoPegar, podePegar, dados: { pecas, estados, acesas, cheias } };
+  agora.current = { focar, tocar, verDaqui, mover, aoMover, aoPegar, podePegar, dados: { pecas, estados, acesas, cheias, avisos } };
   useImperativeHandle(ref, () => ({ verDaqui: (m, c) => agora.current.verDaqui(m, c), focar: (id) => agora.current.focar(id), apontado: (x, y) => motor.current?.apontado(x, y) ?? null, realcar: (id) => motor.current?.realcar(id) }), []);
 
   /* O 3D só é baixado quando o mapa chega perto da tela. */
@@ -58,7 +59,7 @@ export default function Mapa({ pecas: guardadas, estados = TUDO.estados, acesas 
   }, []);
 
   const pronto = fase === 'pronto';
-  useEffect(() => { if (pronto) motor.current?.atualizar({ pecas, estados, acesas, cheias }); }, [pronto, pecas, estados, acesas, cheias]);
+  useEffect(() => { if (pronto) motor.current?.atualizar({ pecas, estados, acesas, cheias, avisos }); }, [pronto, pecas, estados, acesas, cheias, avisos]);
   useEffect(() => setDeCima(planta), [planta]); useEffect(() => { if (sentando) setDeCima(false); }, [sentando]); useEffect(() => setEscuro(noite), [noite]);
   useEffect(() => { if (pronto) motor.current?.planta(deCima); }, [pronto, deCima]);
   useEffect(() => { if (pronto) motor.current?.noite(escuro); }, [pronto, escuro]);

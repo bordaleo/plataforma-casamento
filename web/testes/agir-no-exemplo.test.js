@@ -2,16 +2,29 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { agirNoExemplo as agir } from '../src/lib/agir-no-exemplo.js';
 import { situacao } from '../src/lib/contas.js';
+import { montarParcelas, paraEnviar } from '../src/lib/pagamento.js';
 import { painelDeExemplo } from '../src/lib/painel-exemplo.js';
 
 const jantar = (d) => d.itens.find((i) => i.id === 'jantar');
+
+test('promessa de quem avisou que pagou só se apaga depois de procurar no banco', () => {
+  let d = painelDeExemplo();
+  assert.throws(() => agir(d, '/promessas/m2/excluir'), { codigo: 'avisou' });
+  assert.throws(() => agir(agir(d, '/promessas/m2', { recebido: 'sim' }), '/promessas/m2/excluir'), { codigo: 'recebido' });
+  d = agir(d, '/promessas/m2', { recebido: 'procurar' });
+  const m2 = d.presentes.flatMap((p) => p.promessas).find((x) => x.id === 'm2'); assert.equal(m2.avisadaEm, null); assert.ok(m2.naoAchadaEm);
+  assert.throws(() => agir(d, '/promessas/m2/soltar'), { codigo: 'avisou' });
+  d = agir(d, '/promessas/m2/excluir');
+  assert.ok(!d.presentes.some((p) => p.promessas.some((x) => x.id === 'm2')));
+});
 
 test('item, contrato, parcela paga e desfazer', () => {
   let d = agir(painelDeExemplo(), '/orcamento', { descricao: 'Banda', previsto: '3.000', contato: 'Ana' });
   const banda = d.itens.at(-1);
   assert.deepEqual([banda.nome, banda.previsto, banda.contato], ['Banda', 300000, 'Ana']);
-  d = agir(d, `/orcamento/${banda.id}/contrato`, { valor: '3.000', entrada: '1.000', parcelas: '3', primeira: '2027-01-31' });
-  assert.deepEqual(d.itens.at(-1).parcelas.map((p) => [p.valor, p.vencimento]), [[100000, '2027-01-31'], [66667, '2027-02-28'], [66667, '2027-03-31'], [66666, '2027-04-30']]);
+  d = agir(d, `/orcamento/${banda.id}/contrato`, { lista: paraEnviar(montarParcelas({ total: 300000, entrada: 100000, entradaEm: '2027-01-31', vezes: 3, primeira: '2027-02-28' })) });
+  assert.throws(() => agir(d, `/orcamento/${banda.id}/contrato`, { valor: '3.000', entrada: '0', parcelas: '3', primeira: '2027-01-31' }), { codigo: 'parcelas' });   // o contrato só vem pela lista
+  assert.deepEqual(d.itens.at(-1).parcelas.map((p) => [p.valor, p.vencimento]), [[100000, '2027-01-31'], [66667, '2027-02-28'], [66667, '2027-03-28'], [66666, '2027-04-28']]);
   const antes = situacao(d).caixa, p = d.itens.at(-1).parcelas[0];
   d = agir(d, `/parcelas/${p.id}`, { pago: 'sim' });
   assert.equal(situacao(d).caixa, antes - 100000);

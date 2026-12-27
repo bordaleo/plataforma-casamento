@@ -1,5 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
 
+const PERGUNTA = 'Sair sem salvar o que vocês mudaram?';
+// `data-mexeu` vem do que foi digitado ou escolhido; `data-mudou`, de botões que mudam a conta sem passar por um campo.
+const temMudanca = (janela) => !!janela?.querySelector('form:is([data-mexeu], [data-mudou])');
+/** Antes de trocar uma janela por outra: o que não foi salvo só se perde se a pessoa disser que sim. */
+export const podeSair = () => !temMudanca(document.querySelector('dialog.janela[open]')) || confirm(PERGUNTA);
+
 /** Janela que não perde o que foi escrito: tocar fora ou apertar Esc pergunta antes, e o foco volta para onde estava. */
 export function Janela({ titulo, larga, fechar, children }) {
   const ref = useRef(null), foraDesde = useRef(false), liberada = useRef(false);
@@ -9,8 +15,8 @@ export function Janela({ titulo, larga, fechar, children }) {
     ref.current.querySelector('[data-foco]')?.focus();
     return () => antes?.focus?.();
   }, []);
-  const mexeu = () => !!ref.current.querySelector('form[data-mexeu]');
-  const pode = () => (liberada.current = !mexeu() || confirm('Fechar sem salvar o que vocês escreveram?'));
+  const mexeu = () => temMudanca(ref.current);
+  const pode = () => (liberada.current = !mexeu() || confirm(PERGUNTA));
   const tentar = () => pode() && ref.current.close();
   // O navegador só deixa impedir o segundo Esc seguido se a tecla for tratada antes; no gesto de voltar do celular, a janela reabre.
   const fechou = () => { if (!liberada.current && mexeu()) ref.current.showModal(); else fechar(); };
@@ -25,11 +31,14 @@ export function Janela({ titulo, larga, fechar, children }) {
   );
 }
 
-/** `enviar` recebe os campos; se lançar erro, a mensagem aparece e nada se perde. O id evita gravar duas vezes o mesmo envio. */
-export function Formulario({ enviar, botao, rodape, children }) {
+/** `enviar` recebe os campos; se lançar erro, a mensagem aparece e nada se perde. O id evita gravar duas vezes o mesmo envio. `mudou` avisa de mudança feita por botão, que não é campo do formulário. */
+export function Formulario({ enviar, botao, rodape, mudou, children }) {
   const [erro, setErro] = useState('');
   const [indo, setIndo] = useState(false);
   const id = useRef(null);
+  // O erro fala do que estava escrito: mudou algo, por campo ou por botão, ele sai.
+  const limpar = () => setErro('');
+  useEffect(limpar, [botao, mudou]);
   async function mandar(e) {
     e.preventDefault();
     const form = e.currentTarget;
@@ -38,7 +47,7 @@ export function Formulario({ enviar, botao, rodape, children }) {
     try { await enviar({ ...Object.fromEntries(new FormData(form)), id: id.current }); form.removeAttribute('data-mexeu'); id.current = null; } catch (x) { setErro(x.message); }
     setIndo(false);
   }
-  return <form className="formulario" method="post" onSubmit={mandar}>{children}{rodape !== undefined ? <div className="pe-da-janela">{rodape}<p className="erro" role="alert">{erro}</p><button className="botao" disabled={indo}>{indo ? 'Salvando' : botao}</button></div> : <><p className="erro" role="alert">{erro}</p><button className="botao" disabled={indo}>{indo ? 'Salvando' : botao}</button></>}</form>;
+  return <form className="formulario" method="post" data-mudou={mudou ? '' : undefined} onSubmit={mandar} onInput={limpar} onClick={(e) => { if (e.target.closest('button')?.type === 'button') limpar(); }}>{children}{rodape !== undefined ? <div className="pe-da-janela">{rodape}<p className="erro" role="alert">{erro}</p><button className="botao" disabled={indo}>{indo ? 'Salvando' : botao}</button></div> : <><p className="erro" role="alert">{erro}</p><button className="botao" disabled={indo}>{indo ? 'Salvando' : botao}</button></>}</form>;
 }
 
 /** Botão que pede um segundo toque antes de apagar. */

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { lerReais, reais } from '../../lib/contas.js';
 import { contratos, direitos, perguntas } from '../../lib/perguntas.js';
-import { efeito, falarCom, fotoDoItem, frasesDoEfeito, ondeProcurar, pedirIndicacao, pessoasNaConta, primeiraMensagem, quemProcurar, roteiro, semResposta, situacoes, textoDasPerguntas, tipoDe, tipos, totalDe } from '../../lib/fornecedores.js';
+import { efeito, falarCom, fotoDoItem, frasesDoEfeito, ondeProcurar, pedirIndicacao, pessoasNaConta, primeiraMensagem, quemFaz, quemProcurar, recadoDaEscolha, roteiro, semResposta, situacoes, textoDasPerguntas, tipoDe, tipos, totalDe } from '../../lib/fornecedores.js';
 import { paraWhatsApp } from '../../lib/festa.js';
 import { dia, emReais } from '../../lib/frases.js';
 import { enviar } from '../../lib/api.js';
@@ -39,7 +39,7 @@ export default function Fornecedores({ d, s, abrir, ir, fazer }) {
       <div className="botoes"><button className="botao" onClick={() => abrir({ tipo: 'fornecedor' })}>Anotar um fornecedor</button><button className="quieto" onClick={() => ir('fechar')}>Testar um contrato</button></div></header>
     {reunioes.length > 0 && <section className="reunioes no-ouro"><h2>{reunioes.length === 1 ? 'A próxima reunião' : 'As próximas reuniões'}<Pt /></h2><ul>{reunioes.map((f) => <li key={f.id}><Folhinha data={f.reuniaoDia} /><div><strong>{f.nome}</strong><p>{itemDe(d, f)?.nome}{f.reuniaoHora && `, às ${f.reuniaoHora}`}</p></div><button className="botao" onClick={() => abrir({ tipo: 'reuniao', id: f.id })}>Ver as perguntas</button>{!d.exemplo && <a className="quieto" href={`/e/${d.evento.id}/fornecedores/${f.id}/reuniao.ics`}>Pôr na agenda</a>}</li>)}</ul></section>}
     {primeiro.length > 0 && <section><h2 className="subtitulo">Quem procurar primeiro</h2><ul className="procurar">{primeiro.map(({ item, tipo, prazo, naHora }) => <li key={item.id} className="no-vinho"><img src={`/fotos/${fotoDoItem(item.nome)}-640.webp`} alt="" loading="lazy" /><div><h3>{item.nome}</h3><p>{prazo ? `${tipos[tipo].nome} costuma se fechar ${antecedencia(prazo)} antes.${naHora ? ' Já está na hora.' : s.mesesDeCaixa > 0 && d.evento.data ? ` Faltam ${s.mesesDeCaixa} para a festa.` : ''}` : 'Ainda não há ninguém em vista.'}</p><button className="botao ouro" onClick={() => abrir({ tipo: 'opcoes', id: item.id })}>Procurar</button></div></li>)}</ul></section>}
-    {comGente.map((i) => { const l = vivos(d, i.id); return <section key={i.id} className="disputa"><header><div><h2>{i.nome}</h2><p>{i.contratado != null ? `Contrato assinado de ${reais(i.contratado)}` : i.previsto ? `Na festa por ${reais(i.previsto)}` : 'Ainda sem valor na festa'}</p></div><div className="botoes">{l.length > 1 && <button className="quieto" onClick={() => abrir({ tipo: 'opcoes', id: i.id, comparar: true })}>Comparar os {l.length}</button>}<button className="quieto" onClick={() => abrir({ tipo: 'opcoes', id: i.id })}><Icone nome="mais" />Procurar outro</button></div></header><ul>{l.map((f) => <Opcao key={f.id} d={d} f={f} abrir={abrir} fazer={fazer} />)}</ul></section>; })}
+    {comGente.map((i) => { const l = vivos(d, i.id), quem = quemFaz(d, i); return <section key={i.id} className="disputa"><header><div><h2>{i.nome}</h2><p>{i.contratado != null ? `Contrato assinado de ${reais(i.contratado)}` : i.previsto ? `Na festa por ${reais(i.previsto)}` : 'Ainda sem valor na festa'}{quem && !quem.escolhido && `. Vocês anotaram ${quem.nome} na festa`}</p></div><div className="botoes">{l.length > 1 && <button className="quieto" onClick={() => abrir({ tipo: 'opcoes', id: i.id, comparar: true })}>Comparar os {l.length}</button>}<button className="quieto" onClick={() => abrir({ tipo: 'opcoes', id: i.id })}><Icone nome="mais" />Procurar outro</button></div></header><ul>{l.map((f) => <Opcao key={f.id} d={d} f={f} abrir={abrir} fazer={fazer} />)}</ul></section>; })}
     {!d.itens.length && <section className="cartao"><h2>Comecem pela festa</h2><p>Ponham na lista o que não pode faltar, e a gente diz quem procurar primeiro.</p><button className="botao" onClick={() => ir('festa')}>Montar a festa</button></section>}
     {fora.length > 0 && <details className="pagas"><summary>Não deu ({fora.length})</summary><ul className="contas">{fora.map((f) => <li key={f.id}><div><strong>{f.nome}</strong><span>{itemDe(d, f)?.nome}</span></div><button className="quieto" onClick={() => fazer(`/fornecedores/${f.id}/situacao`, { para: 'Pensando' }, { recado: `${f.nome} voltou para a lista.` })}>Voltar para a lista</button></li>)}</ul></details>}
     <Cuidados />
@@ -94,7 +94,7 @@ export function FichaDoFornecedor({ d, f, itemId, agir, abrir }) {
     const form = e.currentTarget.closest('dialog').querySelector('form[data-mexeu]');
     if (form) {
       if (!form.reportValidity()) return false;
-      try { await agir(`/fornecedores/${f.id}`, { porPessoa: 'nao', ...Object.fromEntries(new FormData(form)) }, { manter: true, recado: 'O que vocês escreveram foi salvo.' }); } catch (x) { setErro(x.message); return false; }
+      try { await agir(`/fornecedores/${f.id}`, { porPessoa: 'nao', ...Object.fromEntries(new FormData(form)) }, { manter: true, recado: 'O que vocês escreveram foi salvo.' }); form.removeAttribute('data-mexeu'); } catch (x) { setErro(x.message); return false; }
     }
     return true;
   };
@@ -124,7 +124,7 @@ export function Escolher({ d, f, agir, testar }) {
   const e = efeito(d, f), item = itemDe(d, f), semLista = !e && f.preco != null;
   return <><p>{e?.contratado ? `“${item.nome}” já tem contrato assinado, então o valor não muda. ${f.nome} fica marcado como quem vai fazer.` : e ? `“${item.nome}” passa a custar ${reais(e.total)}.` : semLista ? `São ${reais(f.preco)} por pessoa, e a lista de convidados ainda está vazia. ${f.nome} fica marcado, e ${item.porPessoa != null ? 'o total aparece quando houver convidados' : 'o valor na festa não muda. Com a lista pronta, dá para usar esta proposta na festa'}.` : `Ainda não há proposta com preço. ${f.nome} fica marcado, e o valor na festa não muda.`}</p>
     {e && !e.contratado && <ul className="efeito">{frasesDoEfeito(e).map((x) => <li key={x}>{x}</li>)}</ul>}
-    <Formulario botao={`Escolher ${f.nome}`} enviar={() => agir(`/fornecedores/${f.id}/escolher`, {}, { recado: `${f.nome} vai fazer a festa. Quando assinarem, registrem o contrato em Festa.` })}></Formulario>
+    <Formulario botao={`Escolher ${f.nome}`} enviar={() => agir(`/fornecedores/${f.id}/escolher`, {}, { recado: recadoDaEscolha(d, f) })}></Formulario>
     {e && !e.contratado && <button className="quieto" onClick={() => testar(e.total)}>Testar a entrada e as parcelas antes</button>}</>;
 }
 
@@ -152,9 +152,11 @@ export function Reuniao({ d, f, agir, abrir, avisar }) {
   const mandar = (l) => agir(`/fornecedores/${f.id}/respostas`, { respostas: JSON.stringify(l) }, { manter: true, recado: '' }).then(() => { setErro(''); return true; }, (x) => { if (aberta.current) setErro(x.message); else avisar('Uma resposta não foi salva. Ela está guardada neste aparelho: abram a reunião de novo.'); return false; });
   const porMinha = async () => { const p = minha.trim(); if (!p) return true; if (!await mandar([{ p, r: f.respostas.find((x) => x.p === p)?.r ?? '', minha: true }])) return false; setMinha(''); setSoPreco(false); return true; };
   const seguir = (tipo) => async (e) => {
-    const preco = e.currentTarget.closest('dialog').querySelector('.na-conversa form[data-mexeu]');
+    const janela = e.currentTarget.closest('dialog'), preco = janela.querySelector('.na-conversa form[data-mexeu]');
     if (preco) try { await agir(`/fornecedores/${f.id}/proposta`, Object.fromEntries(new FormData(preco)), { manter: true, recado: '' }); } catch (x) { return setErro(x.message); }
-    if (await porMinha()) abrir({ tipo, id: f.id });
+    if (!await porMinha()) return;
+    janela.querySelectorAll('form[data-mexeu]').forEach((x) => x.removeAttribute('data-mexeu'));   // já foi tudo salvo: não há o que perguntar
+    abrir({ tipo, id: f.id });
   };
   return <div className="reuniao">
     <p>{[item?.nome, f.reuniaoDia && `${dia(f.reuniaoDia)}${f.reuniaoHora ? `, às ${f.reuniaoHora}` : ''}`].filter(Boolean).join(', ')}. {faltam ? `${faltam === 1 ? 'Falta 1 resposta' : `Faltam ${faltam} respostas`}.` : 'Tudo respondido.'} O que vocês escrevem aqui se salva sozinho.</p>

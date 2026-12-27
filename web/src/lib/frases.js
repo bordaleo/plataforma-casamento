@@ -11,6 +11,16 @@ export const emReais = (c) => (c / 100).toLocaleString('pt-BR', { minimumFractio
 
 /** Mês, por extenso, `n` meses depois de hoje. */
 export const mesDe = (hoje, n) => { const [a, m] = hoje.split('-').map(Number); return new Date(a, m - 1 + n, 15).toLocaleDateString('pt-BR', { month: 'long' }); };
+/** A maior falta e o mês dela. Toda tela que fala de dinheiro que não chega usa esta: a primeira falta pode ser bem menor. Nulo quando o dinheiro chega. */
+export const maiorFalta = (hoje, s) => (s.pior ? { mes: mesDe(hoje, s.pior.mes), falta: -s.pior.saldo } : null);
+export const fraseDaFalta = (hoje, s) => { const f = maiorFalta(hoje, s); return f && `em ${f.mes} faltam ${reais(f.falta)} para as parcelas`; };
+/** Se o combinado chega até a festa. Nunca diz "tudo" quando falta preço ou quando uma parcela vence sem dinheiro. */
+export function noDia(d, s) {
+  if (!s.orcado || !(s.meses > 0)) return '';
+  if (s.pior) return `Mas ${fraseDaFalta(d.hoje, s)}.`;
+  if (!s.plano || !s.mesesDeCaixa) return '';
+  return `Guardando ${reais(s.plano)} por mês, no dia ${s.faltaNoDia ? `ainda faltariam uns ${reais(Math.ceil(s.faltaNoDia / 1000) * 1000)}` : s.semPreco ? 'dá para o que já tem preço' : 'dá para tudo'}.`;
+}
 /** Quem está na lista e não entrou no contrato por pessoa. */
 export const foraDoContrato = (i) => `O contrato de “${i.nome}” é para ${i.contratadas}, e a lista tem ${i.lista}. São mais ${reais(i.aMais * i.porPessoa)}.`;
 

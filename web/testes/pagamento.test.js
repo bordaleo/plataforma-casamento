@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { agirNoExemplo as agir } from '../src/lib/agir-no-exemplo.js';
 import { situacao } from '../src/lib/contas.js';
-import { abrirPlano, ajustarParcela, calcularPlano, corrigirFeita, erroDoPlano, jurosDe, lerPlano, maisUma, marcarParcela, montarParcelas, paraEnviar, parcelasIguais, quandoVence, retratoDe, situacaoDaParte, taxaAoMes, tirarParcela, trocarModo, umaAUma } from '../src/lib/pagamento.js';
+import { abrirPlano, aceitarQueda, ajustarParcela, avisoDaFalta, calcularPlano, corrigirFeita, dizerSePagou, erroDoPlano, escreverTotal, jurosDe, lerPlano, maisUma, marcarParcela, montarParcelas, paraEnviar, parcelasIguais, partesDaFesta, semParcelaAberta, proximasParaVer, proximoVencimento, quandoVence, rascunhoDe, retratoDe, semPagarDeNovo, situacaoDaParte, taxaAoMes, tirarParcela, tituloDaFesta, tituloDoPagamento, trocarModo, umaAUma } from '../src/lib/pagamento.js';
 import { painelDeExemplo } from '../src/lib/painel-exemplo.js';
 
 test('entrada em um dia e o resto a partir da primeira data, sem perder centavo', () => {
@@ -83,6 +83,15 @@ test('corrigir o que já foi pago é um gesto à parte, e a janela diz o que vai
   const solta = corrigirFeita(e, 0, 'desfeito', true), s = ver(solta); assert.deepEqual([s.lista[0], s.total, erroDoPlano(solta, s)].map((x) => x?.pagoEm === undefined ? x : [x.valor, x.vencimento, x.pagoEm, x.porFora]), [[55000, '2026-12-05', null, false], 220000, null]); assert.match(s.correcoes[0], /em aberto/); assert.deepEqual(ver(corrigirFeita(solta, 0, 'desfeito', false)).correcoes, []);
   assert.match(ver(corrigirFeita(e, 0, 'porFora', false)).correcoes[0], /o que guardaram aqui/);
 });
+test('corrigir o valor e depois dizer que não foi pago devolve a parcela inteira, e nenhuma queda fica calada', () => {
+  const e = corrigirFeita(abrirPlano(dj, H), 0, 'valor', '10'); assert.deepEqual(ver(e).caiu, { de: 220000, para: 166000 });
+  const solta = corrigirFeita(e, 0, 'desfeito', true), c = ver(solta); assert.deepEqual([c.lista[0].valor, c.lista[0].pagoEm, c.total, c.caiu], [55000, null, 220000, null]);
+});
+test('valor escrito em "De uma vez" vale mais que as parcelas ajustadas antes', () => {
+  const e = trocarModo(umaAUma(abrirPlano(dj, H), H), H, 'vez'), volta = (p) => { const c = ver(trocarModo(p, H, 'parcelas')); return [c.soma || c.faltam.reduce((s, x) => s + x.valor, 0), c.faltam.map((x) => x.valor)]; };
+  assert.deepEqual(volta(escreverTotal(e, '900'))[1], [30000, 30000, 30000]); assert.deepEqual(volta(e)[1], [55000, 55000, 55000]);
+  const nova = trocarModo(escreverTotal(e, '900'), H, 'parcelas'); assert.equal(nova.fonte.texto, '900'); assert.equal(trocarModo(nova, H, 'vez').fonte.texto, '900');
+});
 test('a marca de paga segue a parcela quando outra sai, entra ou vira entrada', () => {
   const e = marcarParcela(marcarParcela(nova(), H, 'p0', true), H, 'p2', true); assert.deepEqual(pagas(e), [[30000, '2027-01-10'], [30000, '2027-03-10']]);
   const semMeio = tirarParcela(umaAUma(e, H), H, 'p1'); assert.deepEqual(pagas(semMeio), [[30000, '2027-01-10'], [30000, '2027-03-10']]);
@@ -130,4 +139,113 @@ test('janela velha é recusada mesmo com o mesmo número de parcelas pagas, e qu
 test('contrato por pessoa pago mostra o que foi pago, e não o preço de quem entrou depois na lista', () => {
   const d = painelDeExemplo(), jantar = d.itens.find((i) => i.porPessoa > 0), n = agir(d, `/orcamento/${jantar.id}/contrato`, { lista: lista([[1280000, '2026-01-10', true]]), pessoas: '80' });
   const c = situacao(n).festa.itens.find((x) => x.item.id === jantar.id); assert.ok(c.item.valor > 1280000); assert.equal(situacaoDaParte(c, n.hoje).texto.trim(), 'R$\u00a012.800');
+});
+test('a origem do que se marca agora nunca muda a do que já estava pago, nem depois de desistir', () => {
+  const daqui = { ...dj, parcelas: [p(55000, '2026-12-05', '2026-12-01'), ...dj.parcelas.slice(1)] }, fora = { ...marcarParcela(abrirPlano(daqui, H), H, 'p0', true), porFora: true };
+  assert.deepEqual(valores(fora).slice(0, 2), [[55000, '2026-12-05', '2026-12-01', false], [55000, '2027-01-05', H, true]]);
+  assert.equal(retratoDe({ ...daqui, parcelas: ver(marcarParcela(fora, H, 'p0', false)).lista }), retratoDe(daqui));
+});
+test('de uma vez guarda a parcela paga que não era a primeira, e a origem da entrada', () => {
+  const segunda = { ...dj, parcelas: [p(55000, '2026-12-05'), p(55000, '2027-01-05', '2026-12-20', true), p(110000, '2027-02-05')] };
+  assert.deepEqual(valores(trocarModo(abrirPlano(segunda, H), H, 'vez')), [[165000, '2026-12-05', null, false], [55000, '2027-01-05', '2026-12-20', true]]);
+});
+test('com juros e sem o preço à vista a janela avisa antes, e reaberta não responde "Sem juros" pelo casal', () => {
+  assert.equal(ver(nova({ juros: 'sim' })).jurosSemPreco, true); assert.equal(ver(nova({ juros: 'sim', aVista: '800' })).jurosSemPreco, false); assert.equal(ver(nova()).jurosSemPreco, false);
+  assert.equal(abrirPlano(dj, H).juros, ''); assert.equal(abrirPlano(undefined, H).juros, 'nao'); assert.equal(abrirPlano({ ...dj, aVista: 200000 }, H).juros, 'sim');
+});
+test('ir e voltar entre já pagamos e ainda vamos pagar não adia conta vencida', () => {
+  const vencida = abrirPlano({ ...dj, contratado: 90000, parcelas: [p(90000, '2026-12-05')] }, H), volta = dizerSePagou(dizerSePagou(vencida, H, true), H, false);
+  assert.deepEqual(valores(volta), [[90000, '2026-12-05', null, false]]);
+  const futura = { ...vencida, dia: '2027-03-10' }; assert.equal(dizerSePagou(dizerSePagou(futura, H, true), H, false).dia, '2027-03-10'); assert.equal(dizerSePagou(futura, H, true).dia, H);
+  assert.equal(dizerSePagou(abrirPlano(undefined, H), H, false).dia, '2027-01-27');
+});
+test('mais uma parcela depois de mês curto volta ao dia combinado', () => {
+  assert.deepEqual([['2027-01-31', '2027-02-28'], ['2027-01-30', '2027-02-28'], ['2027-02-28'], ['2027-01-31', '2027-02-10'], ['2027-03-31', '2027-04-30']].map(proximoVencimento), ['2027-03-31', '2027-03-30', '2027-03-28', '2027-03-10', '2027-05-31']);
+  const mais = maisUma(maisUma(umaAUma(nova({ vezes: 2, primeira: '2027-01-31' }), H))); assert.deepEqual(ver(mais).lista.map((x) => x.vencimento), ['2027-01-31', '2027-02-28', '2027-03-31', '2027-04-30']);
+});
+test('só o que muda o pagamento conta como não salvo', () => {
+  const e = abrirPlano(dj, H), igual = (x) => rascunhoDe(x, H) === rascunhoDe(e, H);
+  assert.ok(igual({ ...e, corrigindo: true })); assert.ok(igual(umaAUma(e, H))); assert.ok(igual(marcarParcela(marcarParcela(e, H, 'p0', true), H, 'p0', false)));
+  for (const x of [{ ...e, vezes: 4 }, { ...e, forma: 'Pix' }, { ...e, juros: 'sim' }, marcarParcela(e, H, 'p0', true), corrigirFeita(e, 0, 'desfeito', true), maisUma(umaAUma(e, H)), trocarModo(e, H, 'vez')]) assert.ok(!igual(x));
+  const vazia = nova({ fonte: { campo: 'total', texto: '' } }); assert.notEqual(rascunhoDe(vazia, H), rascunhoDe({ ...vazia, vezes: 4 }, H));
+});
+test('o aviso diz a maior falta, e se ela já existia', () => {
+  const s = (pior) => ({ pior }), em = (mes, saldo) => ({ mes, saldo }), diz = (a, b) => avisoDaFalta(H, s(a), s(b))?.replaceAll('\u00a0', ' ');
+  assert.equal(diz(null, null), undefined); assert.equal(diz(em(1, -5), null), undefined);
+  assert.equal(diz(null, em(2, -715000)), 'Em fevereiro vão faltar R$ 7.150 para as parcelas.');
+  assert.equal(diz(em(2, -715000), em(2, -715000)), 'Em fevereiro faltam R$ 7.150 para as parcelas. Já era assim antes.');
+  assert.equal(diz(em(1, -15000), em(2, -715000)), 'Em fevereiro vão faltar R$ 7.150 para as parcelas. Sem isto, já faltavam R$ 150.');
+  assert.equal(diz(em(2, -715000), em(1, -15000)), 'Em janeiro ainda faltam R$ 150 para as parcelas. Antes faltavam R$ 7.150.');
+  // Duas parcelas que não cabem: a primeira falta é pequena, a segunda é a que importa.
+  const d = painelDeExemplo(), duas = { ...d, evento: { ...d.evento, porMes: 0 }, aportes: d.aportes.map((a) => ({ ...a, data: '2020-01-01' })) }, depois = situacao(agir(duas, '/orcamento/foto/contrato', { lista: lista([[700000, somaMes(d.hoje, 1)], [700000, somaMes(d.hoje, 2)]]) }));
+  assert.ok(depois.pior.saldo < depois.furo.saldo); assert.ok(avisoDaFalta(d.hoje, situacao(duas), depois).includes((-depois.pior.saldo / 100).toLocaleString('pt-BR')));
+});
+const somaMes = (iso, n) => montarParcelas({ total: 100, vezes: n + 1, primeira: iso })[n].vencimento;
+test('o título do pagamento e o da festa não chamam de pago o que falta, nem de pagando o que acabou', () => {
+  const sem = (x) => x.replaceAll('\u00a0', ' '), pago = { ...dj, parcelas: dj.parcelas.map((x) => ({ ...x, pagoEm: H })) }, aberto = { ...dj, parcelas: dj.parcelas.map((x) => ({ ...x, pagoEm: null })) };
+  assert.deepEqual([pago, dj, aberto].map((i) => sem(tituloDoPagamento(i, H))), ['Pago: R$ 2.200', 'Pagando R$ 2.200', 'Fechado por R$ 2.200']);
+  const d = painelDeExemplo(), jantar = d.itens.find((i) => i.porPessoa > 0), so = { ...d, itens: [jantar] }, titulo = (pessoas) => sem(tituloDaFesta(situacao(agir(so, `/orcamento/${jantar.id}/contrato`, { lista: lista([[1264000, '2026-01-10', true]]), pessoas }))));
+  assert.equal(titulo('79'), 'Ainda faltam R$ 1.760'); assert.equal(titulo('90'), 'Está tudo pago'); assert.equal(tituloDaFesta(situacao(d)), '2 de 6 já fechados');
+});
+test('Festa e A pagar somam igual com gente a mais, e tudo quitado não esconde o que falta', () => {
+  let d = painelDeExemplo(); const jantar = d.itens.find((i) => i.porPessoa > 0), sem = (t) => t.replaceAll('\u00a0', ' '), soma = (s) => partesDaFesta(s).reduce((t, x) => t + x.valor, 0);
+  d = agir(d, `/orcamento/${jantar.id}/contrato`, { lista: lista([[1440000, '2026-01-10', true]]), pessoas: '80' });
+  const s = situacao(d); assert.equal(s.aMais, 160000); assert.equal(soma(s), s.orcado); assert.match(partesDaFesta(s).at(-1).nome, /sem fechar, com quem entrou depois/);
+  const so = situacao({ ...d, itens: d.itens.filter((i) => i.id === jantar.id) }); assert.equal(soma(so), so.orcado); assert.equal(partesDaFesta(so).at(-1).nome, 'de quem entrou depois na lista');
+  assert.equal(sem(semParcelaAberta(so).titulo), 'Faltam R$ 1.600 de quem entrou depois'); assert.doesNotMatch(semParcelaAberta(so).texto, /resto da festa/); assert.match(semParcelaAberta(s).texto, /O resto da festa ainda não foi fechado/);
+  assert.equal(semParcelaAberta(situacao({ ...d, convites: [] , itens: [] })).titulo, 'Nada para pagar agora');
+});
+test('a parcela marcada fica no lugar: o segundo toque não acerta a seguinte', () => {
+  const d = painelDeExemplo(), antes = proximasParaVer(d, []), id = antes[0].id, depois = agir(d, `/parcelas/${id}`, { pago: 'sim' });
+  assert.deepEqual(antes.map((x) => x.id), situacao(d).abertas.map((x) => x.id));
+  assert.deepEqual(proximasParaVer(depois, [id]).map((x) => x.id), antes.map((x) => x.id)); assert.ok(proximasParaVer(depois, [id])[0].pagoEm);
+  assert.ok(!proximasParaVer(depois, []).some((x) => x.id === id));   // ao voltar para a tela, só o que falta
+  const pagar = { titulo: 'venceu', botao: 'Já pagamos', faz: { pagar: 'x' } }, outro = { botao: 'Contar', faz: { abrir: {} } };
+  assert.equal(semPagarDeNovo(pagar, false), pagar); assert.deepEqual(semPagarDeNovo(pagar, true).faz, { ir: 'pagar' }); assert.equal(semPagarDeNovo(outro, true), outro); assert.equal(semPagarDeNovo(null, true), null);
+});
+
+// ----- O contrato não encolhe calado (D1)
+const nada = (e = abrirPlano(dj, H)) => trocarModo(e, H, 'nada'), diz = (e) => erroDoPlano(e, ver(e))?.replaceAll('\u00a0', ' ') ?? null;
+test('"não falta nada" com parcela em aberto não salva até o casal dizer o que houve, e nada muda enquanto isso', () => {
+  const e = nada(); assert.match(diz(e), /já pagaram tudo ou o preço diminuiu/); assert.deepEqual(valores(e), valores(abrirPlano(dj, H))); assert.equal(ver(e).total, 220000);
+  // Sem nada em aberto, segue como sempre.
+  const quitado = { ...dj, parcelas: dj.parcelas.map((x) => ({ ...x, pagoEm: x.pagoEm ?? '2026-12-20' })) }, q = abrirPlano(quitado, H); assert.deepEqual([q.modo, ver(q).faltaDizer, diz(q), ver(q).total], ['nada', false, null, 220000]);
+});
+test('"já pagamos tudo" mantém o total e paga o que faltava no dia e com o dinheiro que o casal disser', () => {
+  const e = { ...nada(), resto: 'pagas' }; assert.equal(diz(e), null); assert.equal(ver(e).caiu, null);
+  assert.deepEqual(valores(e), [primeira, [55000, '2027-01-05', H, false], [55000, '2027-02-05', H, false], [55000, '2027-03-05', H, false]]);
+  const outro = { ...e, restoEm: '2026-12-20', porFora: true }; assert.deepEqual(valores(outro).slice(1).map((x) => x.slice(2)), Array(3).fill(['2026-12-20', true])); assert.deepEqual(valores(outro)[0], primeira); assert.equal(ver(outro).total, 220000);
+  assert.match(diz({ ...e, restoEm: '' }), /dia em que pagaram o resto/);
+});
+test('"o preço diminuiu" leva o total para o que já foi pago, e a janela diz de quanto para quanto', () => {
+  const e = { ...nada(), resto: 'menos' }; assert.deepEqual([diz(e), valores(e), ver(e).caiu], [null, [primeira], { de: 220000, para: 55000 }]);
+});
+test('passar por "não falta nada" e voltar não perde nada, nem o valor por parcela nem o que foi ajustado', () => {
+  const e = abrirPlano(dj, H), porCada = { ...e, fonte: { campo: 'cada', texto: '550' } }, ajustado = ajustarParcela(umaAUma(e, H), 'p1', 'valor', '700');
+  for (const x of [e, porCada, ajustado, marcarParcela(e, H, 'p0', true), trocarModo(e, H, 'vez')]) assert.deepEqual(valores(trocarModo({ ...nada(x), resto: 'menos' }, H, x.modo)), valores(x));
+  assert.equal(ver(trocarModo(nada(porCada), H, 'vez')).total, 220000); assert.equal(ver(trocarModo(nada(ajustado), H, 'vez')).total, 235000);
+  assert.equal(nada(nada()).vinhaDe, 'parcelas');
+});
+test('escolher o que houve conta como mudança não salva', () => {
+  const r = (x) => rascunhoDe(x, H), e = abrirPlano(dj, H), n = nada(), todos = [e, n, { ...n, resto: 'pagas' }, { ...n, resto: 'menos' }, { ...n, resto: 'pagas', restoEm: '2026-12-20' }, { ...n, resto: 'pagas', porFora: true }].map(r);
+  assert.equal(new Set(todos).size, todos.length); assert.equal(r(trocarModo(n, H, 'parcelas')), r(e));
+});
+test('tirar parcela, menos vezes ou valor apagado não encolhem o contrato sem o casal confirmar', () => {
+  const e = abrirPlano(dj, H), uma = umaAUma(e, H), caem = { tirar: tirarParcela(uma, H, 'p2'), vezes: { ...e, fonte: { campo: 'cada', texto: '550' }, vezes: 2 }, apagado: parcelasIguais(ajustarParcela(uma, 'p1', 'valor', ''), H), depoisDeUmaVez: trocarModo(tirarParcela(uma, H, 'p2'), H, 'vez') };
+  for (const [nome, x] of Object.entries(caem)) {
+    assert.deepEqual([ver(x).caiu, ver(x).perguntar], [{ de: 220000, para: 165000 }, true], nome); assert.match(diz(x), /vai cair/, nome);
+    const sim = aceitarQueda(x, H, true); assert.equal(diz(sim), null, nome); assert.match(diz(aceitarQueda(sim, H, false)), /vai cair/, nome);
+  }
+  assert.match(diz(tirarParcela(aceitarQueda(caem.tirar, H, true), H, 'p1')), /vai cair/);   // o sim vale só para o total que estava na tela
+  // Quem escreve o total menor já respondeu; apagar o que escreveu volta a perguntar.
+  const escrito = escreverTotal(e, '1.100'); assert.deepEqual([diz(escrito), ver(escrito).caiu], [null, { de: 220000, para: 165000 }]); assert.equal(escreverTotal(escrito, '').piso, 165000);
+  for (const x of [e, uma, maisUma(uma), { ...e, vezes: 2 }, trocarModo(e, H, 'vez'), tirarParcela(umaAUma(nova(), H), H, 'p1')]) assert.deepEqual([ver(x).caiu, diz(x)], [null, null]);
+});
+test('os dois caminhos salvam no exemplo, e Desfazer devolve o contrato como estava', () => {
+  const d = painelDeExemplo(), item = (x) => x.itens.find((i) => i.id === 'dj'), antes = retratoDe(item(d)), rota = '/orcamento/dj/contrato';
+  for (const [resto, total, abertas] of [['pagas', 220000, 0], ['menos', 55000, 0]]) {
+    const p = { ...trocarModo(abrirPlano(item(d), d.hoje), d.hoje, 'nada'), resto }, c = calcularPlano(p, d.hoje), foi = agir(d, rota, { lista: paraEnviar(c.lista), antes: p.retrato, forma: p.forma });
+    assert.deepEqual([item(foi).contratado, item(foi).parcelas.filter((x) => !x.pagoEm).length], [total, abertas]);
+    assert.equal(retratoDe(item(agir(foi, rota, { lista: paraEnviar(item(d).parcelas), antes: retratoDe({ ...item(d), contratado: c.total, parcelas: c.lista }), forma: item(d).forma }))), antes);
+  }
 });

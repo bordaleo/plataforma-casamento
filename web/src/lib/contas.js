@@ -170,6 +170,17 @@ function contar(i) {
   return { ...i, pago, contratado: true, contratadas, lista, aMais, unidades: Math.max(lista, contratadas), valor: i.contratado + aMais * i.porPessoa };
 }
 
+/** Conferir com o banco: a diferença vira parcela paga, rendimento ou dinheiro que saiu. `marcadas` são as parcelas que o casal tocou; nulo antes de tocar. */
+export function conferirSaldo(s, saldo, marcadas = null) {
+  if (saldo == null) return { mudou: null, cabem: [], pagas: [], resta: null };
+  // A parcela de valor igual vem primeiro: nada é marcado como pago sem aparecer na tela.
+  const mudou = saldo - s.caixa, servem = mudou < 0 ? s.abertas.filter((p) => p.valor <= -mudou) : [], igual = servem.find((p) => p.valor === -mudou), cabem = igual ? [igual, ...servem.filter((p) => p !== igual)] : servem;
+  const pagas = cabem.filter((p) => (marcadas ? marcadas.has(p.id) : p === igual));
+  return { mudou, cabem, pagas, resta: mudou + pagas.reduce((t, p) => t + p.valor, 0) };
+}
+/** O dinheiro saiu do banco. É preciso dizer: a parcela em aberto pode guardar a marca de quando foi paga com dinheiro de outro lugar. */
+export const pagaPeloBanco = { pago: 'sim', porFora: 'nao', voltar: '/painel' };
+
 /** Todos os números do painel, a partir do que está guardado no banco. */
 export function situacao({ evento, hoje, aportes, itens, taxas = null }, simulado = null) {
   const soma = (l, f = (x) => x.valor) => l.reduce((s, x) => s + f(x), 0), tipo = (a) => a.tipo ?? 'Guardado';
@@ -194,7 +205,7 @@ export function situacao({ evento, hoje, aportes, itens, taxas = null }, simulad
   // Pagaram mais do que está anotado: esse dinheiro existiu, então a conta parte do zero, e não de uma dívida, e ele não falta para a festa.
   const semOrigem = Math.max(0, -caixa), naConta = Math.max(0, caixa);
   const projecao = projetar({ guardado, caixa: naConta, porMes: plano, meses: ateLa, depositos: mesesDeCaixa, taxa, contas: outras });
-  const orcado = soma(daFesta), noDia = projecao.at(-1).junto;
+  const orcado = soma(daFesta), foraDoContrato = daFesta.filter((i) => i.aMais > 0), noDia = projecao.at(-1).junto;
   const linhas = fluxo(naConta, plano, mesesDeCaixa, [...outras, { mes: ateLa, valor: 0 }]), furo = linhas.find((l) => l.saldo < 0) ?? null, minimo = minimoPorMes(naConta, mesesDeCaixa, outras);
   const paraTudo = mesesDeCaixa && Number.isFinite(minimo) ? Math.max(minimo, (orcado - guardado - semOrigem - porFora) / mesesDeCaixa) : 0;
   return {
@@ -202,7 +213,7 @@ export function situacao({ evento, hoje, aportes, itens, taxas = null }, simulad
     rendeu: soma(aportes.filter((x) => tipo(x) === 'Rendimento')), rendePorMes: taxa == null ? null : Math.floor(Math.max(0, caixa) * taxa), noDia, faltaNoDia: Math.max(0, orcado - noDia - semOrigem - porFora),
     paraAFesta: Math.max(0, Math.ceil(paraTudo / 1000) * 1000),
     linhas, furo, pior: furo && linhas.reduce((a, l) => (l.saldo < a.saldo ? l : a)), semOrigem, naConta,
-    semPreco: daFesta.filter((i) => i.valor <= 0).length, foraDoContrato: daFesta.filter((i) => i.aMais > 0), semNumero: daFesta.filter((i) => i.semNumero),
+    semPreco: daFesta.filter((i) => i.valor <= 0).length, foraDoContrato, aMais: soma(foraDoContrato, (i) => i.aMais * i.porPessoa), semNumero: daFesta.filter((i) => i.semNumero),
     dias: evento.data ? Math.max(0, Math.round((Date.parse(evento.data) - Date.parse(hoje)) / 864e5)) : null,
     porMes: meses == null || !falta ? 0 : meses ? Math.ceil(falta / meses) : falta,
     percentual: evento.meta > 0 ? Math.max(0, Math.min(100, Math.floor((guardado * 100) / evento.meta))) : 0,

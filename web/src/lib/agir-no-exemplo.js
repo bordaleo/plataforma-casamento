@@ -1,10 +1,11 @@
 // O painel de exemplo funciona de verdade, só que em memória: nada é enviado nem gravado. As recusas são as mesmas do servidor.
-import { lerReais, parcelar, situacao } from './contas.js';
+import { lerReais, situacao } from './contas.js';
 import { erros } from './erros.js';
 import { juntar } from './frases.js';
-import { aplicar, escolher, juntarRespostas, soltar } from './fornecedores.js';
-import { formas, retratoDe, somarMeses } from './pagamento.js';
+import { aplicar, escolher, juntarRespostas } from './fornecedores.js';
+import { formas, retratoDe } from './pagamento.js';
 import { comLista, mesasNoExemplo } from './painel-exemplo.js';
+import { pixNoTexto } from './site.js';
 
 const falha = (codigo) => { throw Object.assign(new Error(erros[codigo]), { codigo }); };
 let ultimo = 0;
@@ -26,10 +27,12 @@ const lerPresente = (c, hoje) => {
   if (c.livre === 'sim' && dinheiro(c.valor) > 5e6) falha('minimolivre');
   return { nome: texto(c.nome), descricao: opcional(c.descricao), valor: dinheiro(c.valor), partes: c.livre === 'sim' ? 500 : inteiro(c.partes, 1, 500), valorLivre: c.livre === 'sim', link: c.link || null, loja: de && c.livre !== 'sim' ? { de: Math.min(de, ate), ate: Math.max(de, ate), vistoEm: c.lojaVistoEm || hoje } : null, ...('foto' in c && { foto: c.foto || null }) };
 };
+/** Nome e descrição aparecem para os convidados: chave Pix neles é recusada. Só confere o que mudou. */
+const semChave = (novo, antes = {}) => (['nome', 'descricao'].some((k) => novo[k] && novo[k] !== antes[k] && pixNoTexto(novo[k])) ? falha('pixnotexto') : novo);
 /** Proposta nova de quem já foi escolhido muda a festa junto. Corrigir só o nome ou o telefone não mexe no valor. */
 function mudarProposta(d, id, campos) {
   const antes = d.fornecedores.find((f) => f.id === id), f = { ...antes, ...campos }, escolhido = antes.situacao === 'Escolhido', mudou = ['preco', 'porPessoa', 'porFora'].some((k) => antes[k] !== f[k]);
-  const novo = { ...d, fornecedores: trocar(d.fornecedores, id, () => f), itens: d.itens.map((i) => (escolhido && i.id === f.itemId && i.fornecedor === antes.nome ? { ...i, fornecedor: f.nome, contato: f.contato } : i)) };
+  const novo = { ...d, fornecedores: trocar(d.fornecedores, id, () => f) };
   return escolhido && mudou ? aplicar(novo, f) : novo;
 }
 function mover(l, id, para) {
@@ -51,32 +54,42 @@ const rotas = [
     if (!(porcento > 0 && porcento <= 300)) falha('porcento');
     return { ...d, evento: { ...d.evento, porMes: dinheiro(c.porMes, true), ondeGuarda: opcional(c.onde), rende: c.rende, porcentoDoCdi: porcento } };
   }],
-  [/^\/ajustes$/, (d, c) => { if (d.evento.publicado && !c.data) falha('semdata'); return { ...d, evento: { ...d.evento, nome: texto(c.nome), data: c.data || null, meta: dinheiro(c.meta, true), confirmarAte: c.data && d.evento.confirmarAte > c.data ? c.data : d.evento.confirmarAte } }; }],
+  [/^\/ajustes$/, (d, c) => {
+    // Só muda o campo que veio, como no servidor.
+    const e = { ...d.evento, ...('nome' in c && { nome: texto(c.nome) }), ...('data' in c && { data: c.data || null }), ...('meta' in c && { meta: dinheiro(c.meta, true) }) };
+    if (e.publicado && !e.data) falha('semdata');
+    return { ...d, evento: { ...e, confirmarAte: e.data && e.confirmarAte > e.data ? e.data : e.confirmarAte } };
+  }],
+  [/^\/pessoas\/([^/]+)\/tirar$/, (d, c, id) => {
+    if (!d.evento.membros.find((m) => m.id === id)?.podeTirar) falha(d.evento.membros.some((m) => m.criou) ? 'naopode' : 'semcriador');
+    if (!c.senha) falha('senha');
+    const membros = sem(d.evento.membros, id);
+    return { ...d, evento: { ...d.evento, membros, pessoas: membros.map((m) => m.nome) } };
+  }],
   [/^\/site$/, (d, c) => {
-    if (!/^[a-z0-9][a-z0-9-]{1,38}[a-z0-9]$/i.test(c.endereco)) falha('endereco');
-    if (c.publicado === 'sim' && !d.evento.data) falha('semdata');
-    if (c.confirmarAte && c.confirmarAte > d.evento.data) falha('prazodepois');
-    const campos = Object.fromEntries(['recado', 'hora', 'confirmarAte', 'local', 'enderecoDoLocal', 'traje', 'comoPresentear'].map((k) => [k, opcional(c[k])]));
-    return { ...d, evento: { ...d.evento, ...campos, endereco: c.endereco.toLowerCase(), publicado: c.publicado === 'sim' } };
+    // Só muda o campo que veio, como no servidor.
+    // O endereço que a tela sugeriu, e ninguém digitou, não troca o que já está gravado.
+    const comEndereco = 'endereco' in c && !(c.sugerido === 'sim' && d.evento.endereco), e = { ...d.evento, ...Object.fromEntries(['recado', 'hora', 'confirmarAte', 'local', 'enderecoDoLocal', 'traje', 'comoPresentear'].filter((k) => k in c).map((k) => [k, opcional(c[k])])) };
+    if (comEndereco) e.endereco = c.endereco.trim().toLowerCase();
+    if ('publicado' in c) e.publicado = c.publicado === 'sim';
+    if (['comoPresentear', 'recado'].some((k) => e[k] && e[k] !== d.evento[k] && pixNoTexto(e[k]))) falha('pixnotexto');
+    if ((comEndereco || e.publicado) && !/^[a-z0-9][a-z0-9-]{1,38}[a-z0-9]$/.test(e.endereco ?? '')) falha('endereco');
+    if (e.publicado && !e.data) falha('semdata');
+    if (e.data && e.confirmarAte > e.data) falha('prazodepois');
+    return { ...d, evento: e };
   }],
   [/^\/orcamento$/, (d, c) => ({ ...d, itens: [...sem(d.itens, c.id), { id: c.id ?? novoId(), categoria: 'Festa', contratado: null, minimo: 1, parcelas: [], ...lerItem(c) }] })],
   [/^\/orcamento\/([^/]+)$/, (d, c, id) => ({ ...d, itens: trocar(d.itens, id, (i) => ({ ...i, ...lerItem(c) })) })],
   [/^\/orcamento\/([^/]+)\/contrato$/, (d, c, id) => {
     if (c.forma && !formas[c.forma]) falha('texto');
     const como = { forma: c.forma || null, aVista: c.avista ? dinheiro(c.avista) : null }, contratadas = (i) => (i.porPessoa == null ? null : c.pessoas ? inteiro(c.pessoas, 1, 5000, 'quantidade') : i.contratadas ?? null);
-    if (c.lista) {
-      const lista = JSON.parse(c.lista);
-      if (!lista.length || lista.length > 60 || lista.some((p) => !(p.centavos > 0) || !p.vence)) falha('parcelas');
-      return { ...d, itens: trocar(d.itens, id, (i) => {
-        if (como.aVista > lista.reduce((s, p) => s + p.centavos, 0)) falha('valor');
-        if ((c.antes ?? '') !== retratoDe(i)) falha('mudoupagamento');
-        return { ...i, ...como, contratado: lista.reduce((s, p) => s + p.centavos, 0), contratadas: contratadas(i), parcelas: lista.map((p, n) => ({ id: novoId(), numero: n + 1, valor: p.centavos, vencimento: p.vence, porFora: !!(p.pago && p.porFora), pagoEm: p.pago ? (p.pagoEm && p.pagoEm <= d.hoje ? p.pagoEm : null) ?? i.parcelas.find((x) => x.id === p.id)?.pagoEm ?? (p.vence < d.hoje ? p.vence : d.hoje) : null })) };
-      }) };
-    }
-    const total = dinheiro(c.valor), entrada = dinheiro(c.entrada, true), vezes = inteiro(c.parcelas, 1, 60, 'parcelas');
-    if (entrada > total) falha('valor');
-    const valores = !entrada ? parcelar(total, vezes) : entrada === total ? [total] : [entrada, ...parcelar(total - entrada, vezes)];
-    return { ...d, itens: trocar(d.itens, id, (i) => (i.parcelas.some((p) => p.pagoEm) ? falha('pago') : { ...i, ...como, contratado: total, contratadas: contratadas(i), parcelas: valores.map((valor, n) => ({ id: novoId(), numero: n + 1, valor, vencimento: somarMeses(c.primeira, n), pagoEm: null })) })) };
+    const lista = c.lista ? JSON.parse(c.lista) : [];
+    if (!lista.length || lista.length > 60 || lista.some((p) => !(p.centavos > 0) || !p.vence)) falha('parcelas');
+    return { ...d, itens: trocar(d.itens, id, (i) => {
+      if (como.aVista > lista.reduce((s, p) => s + p.centavos, 0)) falha('valor');
+      if ((c.antes ?? '') !== retratoDe(i)) falha('mudoupagamento');
+      return { ...i, ...como, contratado: lista.reduce((s, p) => s + p.centavos, 0), contratadas: contratadas(i), parcelas: lista.map((p, n) => ({ id: novoId(), numero: n + 1, valor: p.centavos, vencimento: p.vence, porFora: !!(p.pago && p.porFora), pagoEm: p.pago ? (p.pagoEm && p.pagoEm <= d.hoje ? p.pagoEm : null) ?? i.parcelas.find((x) => x.id === p.id)?.pagoEm ?? (p.vence < d.hoje ? p.vence : d.hoje) : null })) };
+    }) };
   }],
   [/^\/orcamento\/([^/]+)\/contrato\/excluir$/, (d, c, id) => ({ ...d, itens: trocar(d.itens, id, (i) => (i.parcelas.some((p) => p.pagoEm) ? falha('pago') : i.contratado != null && (c?.antes ?? '') !== retratoDe(i) ? falha('mudoupagamento') : { ...i, contratado: null, contratadas: null, forma: null, aVista: null, parcelas: [] })) })],
   [/^\/orcamento\/([^/]+)\/pessoas$/, (d, c, id) => ({ ...d, itens: trocar(d.itens, id, (i) => ({ ...i, contratadas: inteiro(c.pessoas, 1, 5000, 'quantidade') })) })],
@@ -90,14 +103,14 @@ const rotas = [
   [/^\/fornecedores\/cnpj$/, () => { throw new Error('A consulta de CNPJ funciona na conta de vocês. Aqui os fornecedores são inventados.'); }],
   [/^\/fornecedores\/([^/]+)$/, (d, c, id) => mudarProposta(d, id, lerFornecedor(c))],
   [/^\/fornecedores\/([^/]+)\/proposta$/, (d, c, id) => mudarProposta(d, id, { preco: c.preco ? dinheiro(c.preco) : null, porFora: dinheiro(c.porFora, true) })],
-  [/^\/fornecedores\/([^/]+)\/situacao$/, (d, c, id) => ({ ...soltar(d, id), fornecedores: trocar(d.fornecedores, id, (f) => ({ ...f, situacao: c.para })) })],
+  [/^\/fornecedores\/([^/]+)\/situacao$/, (d, c, id) => ({ ...d, fornecedores: trocar(d.fornecedores, id, (f) => ({ ...f, situacao: c.para })) })],
   [/^\/fornecedores\/([^/]+)\/respostas$/, (d, c, id) => ({ ...d, fornecedores: trocar(d.fornecedores, id, (f) => {
     let l = f.respostas;
     for (const n of JSON.parse(c.respostas)) { const tem = l.find((y) => y.p === n.p), x = { p: n.p, r: juntarRespostas(tem?.r ?? '', n.r.trim(), n.antes?.trim()), minha: !!n.minha }; l = !x.r && !x.minha ? l.filter((y) => y.p !== x.p) : tem ? l.map((y) => (y.p === x.p ? x : y)) : [...l, x]; }
     return { ...f, respostas: l };
   }) })],
   [/^\/fornecedores\/([^/]+)\/escolher$/, (d, c, id) => escolher(d, d.fornecedores.find((f) => f.id === id))],
-  [/^\/fornecedores\/([^/]+)\/excluir$/, (d, c, id) => ({ ...soltar(d, id), fornecedores: sem(d.fornecedores, id) })],
+  [/^\/fornecedores\/([^/]+)\/excluir$/, (d, c, id) => ({ ...d, fornecedores: sem(d.fornecedores, id) })],
   [/^\/convites$/, (d, c) => {
     const novos = linhas(texto(c.lista)).map((l) => l.split(/[,;]/).map((n) => n.trim()).filter(Boolean)).filter((l) => l.length);
     if (!novos.length) falha('texto');
@@ -114,23 +127,23 @@ const rotas = [
   }) })],
   [/^\/convites\/([^/]+)\/mover$/, (d, c, id) => ({ ...d, convites: mover(d.convites, id, c.para) })],
   [/^\/convites\/([^/]+)\/excluir$/, (d, c, id) => (d.presentes.some((p) => p.promessas.some((x) => x.conviteId === id)) ? falha('promessa') : { ...d, convites: sem(d.convites, id) })],
-  [/^\/presentes$/, (d, c) => ({ ...d, presentes: [...d.presentes, { id: c.id ?? novoId(), foto: null, promessas: [], ...lerPresente(c, d.hoje) }] })],
-  [/^\/presentes\/varios$/, (d, c) => ({ ...d, presentes: [...d.presentes, ...JSON.parse(c.lista).map((x) => ({ id: x.id, promessas: [], ...lerPresente(x, d.hoje) }))] })],
+  [/^\/presentes$/, (d, c) => ({ ...d, presentes: [...d.presentes, { id: c.id ?? novoId(), foto: null, promessas: [], ...semChave(lerPresente(c, d.hoje)) }] })],
+  [/^\/presentes\/varios$/, (d, c) => ({ ...d, presentes: [...d.presentes, ...JSON.parse(c.lista).map((x) => ({ id: x.id, promessas: [], ...semChave(lerPresente(x, d.hoje)) }))] })],
   [/^\/presentes\/([^/]+)\/foto$/, (d, c, id) => ({ ...d, presentes: trocar(d.presentes, id, (p) => ({ ...p, foto: c.previa })) })],
   [/^\/pix$/, (d, c) => {
     if (c.acao === 'tirar') return { ...d, evento: { ...d.evento, pix: null } };
     const chave = texto(c.chave), [antes, depois] = chave.split('@');
     return { ...d, evento: { ...d.evento, pix: { nome: texto(c.nome), tipo: c.tipo, chave: depois ? `${antes.slice(0, 2)}…@${depois}` : `${chave.slice(0, 3)}…${chave.slice(-2)}`, quem: 'Marina', minha: true } } };
   }],
-  [/^\/presentes\/([^/]+)$/, (d, c, id) => ({ ...d, presentes: trocar(d.presentes, id, (p) => { const novo = lerPresente(c, d.hoje); return novo.partes < p.promessas.reduce((s, x) => s + x.partes, 0) ? falha('partes') : { ...p, ...novo }; }) })],
+  [/^\/presentes\/([^/]+)$/, (d, c, id) => ({ ...d, presentes: trocar(d.presentes, id, (p) => { const novo = semChave(lerPresente(c, d.hoje), p); return novo.partes < p.promessas.reduce((s, x) => s + x.partes, 0) ? falha('partes') : { ...p, ...novo }; }) })],
   [/^\/presentes\/([^/]+)\/excluir$/, (d, c, id) => (d.presentes.find((p) => p.id === id)?.promessas.length ? falha('promessa') : { ...d, presentes: sem(d.presentes, id) })],
   [/^\/promessas\/([^/]+)$/, (d, c, id) => {
     const p = d.presentes.flatMap((x) => x.promessas.map((y) => ({ ...y, presente: x.nome }))).find((x) => x.id === id), sim = c.recebido === 'sim', aportes = sem(d.aportes, id);
-    return { ...d, presentes: d.presentes.map((x) => ({ ...x, promessas: trocar(x.promessas, id, (y) => ({ ...y, recebidaEm: sim ? d.hoje : null, ...(c.recebido === 'procurar' && { avisadaEm: null }) })) })),
+    return { ...d, presentes: d.presentes.map((x) => ({ ...x, promessas: trocar(x.promessas, id, (y) => ({ ...y, recebidaEm: sim ? d.hoje : null, ...(c.recebido === 'procurar' && { avisadaEm: null, naoAchadaEm: y.avisadaEm ? d.hoje : y.naoAchadaEm }) })) })),
       aportes: sim ? [{ id, quem: d.convites.find((v) => v.id === p.conviteId).nome, valor: p.valor, data: d.hoje, nota: `Presente: ${p.presente}`, presente: true }, ...aportes] : aportes };
   }],
   [/^\/promessas\/([^/]+)\/soltar$/, (d, c, id) => (d.presentes.some((x) => x.promessas.some((y) => y.id === id && (y.avisadaEm || y.recebidaEm || y.naoAchadaEm))) ? falha('avisou') : { ...d, presentes: d.presentes.map((x) => ({ ...x, promessas: sem(x.promessas, id) })) })],
-  [/^\/promessas\/([^/]+)\/excluir$/, (d, c, id) => ({ ...d, presentes: d.presentes.map((x) => ({ ...x, promessas: sem(x.promessas, id) })) })],
+  [/^\/promessas\/([^/]+)\/excluir$/, (d, c, id) => { const p = d.presentes.flatMap((x) => x.promessas).find((x) => x.id === id); return p?.recebidaEm ? falha('recebido') : p?.avisadaEm ? falha('avisou') : { ...d, presentes: d.presentes.map((x) => ({ ...x, promessas: sem(x.promessas, id) })) }; }],
 ];
 
 export function agirNoExemplo(d, caminho, campos = {}) {

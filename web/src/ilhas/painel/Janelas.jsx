@@ -1,13 +1,15 @@
 import { useState } from 'react';
-import { lerReais, reais, taxaDoMes } from '../../lib/contas.js';
-import { contagem, ehComida, paraWhatsApp } from '../../lib/festa.js';
+import { conferirSaldo, lerReais, pagaPeloBanco, reais, taxaDoMes } from '../../lib/contas.js';
+import { avisoDeGrupos, contagem, ehComida, paraWhatsApp, umaPorLinha } from '../../lib/festa.js';
 import { dia, emReais, foraDoContrato } from '../../lib/frases.js';
-import { retratoDe } from '../../lib/pagamento.js';
+import { retratoDe, tituloDoPagamento } from '../../lib/pagamento.js';
+import { quemFaz } from '../../lib/fornecedores.js';
+import { ajustesDe, mexer } from '../../lib/site.js';
 import { proposta } from './Festa.jsx';
 import { Escolher, FichaDoFornecedor, itemDe, Opcoes, Reuniao } from './Fornecedores.jsx';
 import { rendimento } from './Inicio.jsx';
 import { linkDoConvite, NovosConvites, recadoDoConvite } from './Convidados.jsx';
-import { Apagar, Formulario, Janela } from './Janela.jsx';
+import { Apagar, Formulario, Janela, podeSair } from './Janela.jsx';
 import { Parcelas, Quantas, RegistrarPagamento } from './Pagamento.jsx';
 import { Catalogo, Pix, Presente, Promessa } from './JanelasDePresente.jsx';
 
@@ -20,10 +22,10 @@ function Item({ d, s, item, nome, agir, ir, abrir, pagar, jantar }) {
   const [tipo, setTipo] = useState(jantar || item?.porPessoa != null ? 'lista' : item?.unidades ? 'poucos' : 'fechado');
   const aosPoucos = tipo === 'poucos', pelaLista = tipo === 'lista', pessoas = contagem(d.convites);
   const quantas = fechado(item) && item.porPessoa > 0 ? item.contratadas : null;
-  const travado = item?.parcelas.some((p) => p.pagoEm), assinado = fechado(item);
+  const travado = item?.parcelas.some((p) => p.pagoEm), assinado = fechado(item), quem = item && quemFaz(d, item), escolhido = quem?.escolhido;
   const base = item ? `/orcamento/${item.id}` : '/orcamento', propostas = item ? d.fornecedores.filter((f) => f.itemId === item.id).length : 0, lugar = d.itens.indexOf(item) + 1;
   const doPagamento = item && <section className="contrato-do-item primeira-parte">
-    <h3>{assinado ? `${travado ? 'Pagando' : 'Fechado por'} ${reais(item.contratado)}` : 'Já fecharam?'}</h3>
+    <h3>{assinado ? tituloDoPagamento(item, d.hoje) : 'Já fecharam?'}</h3>
     {assinado ? <Parcelas lista={item.parcelas} hoje={d.hoje} nome={item.nome} marcar={(p, n, sim) => pagar(p.id, sim, true)} /> : <p>Contem quanto foi, se foi no Pix ou em parcelas, e quando vence.</p>}
     {assinado && item.porPessoa > 0 && !quantas && <Formulario key={quantas} botao="Guardar o número" enviar={(c) => agir(`${base}/pessoas`, c, true)}><Quantas valor={quantas} /></Formulario>}
     <button type="button" className="botao" onClick={() => abrir({ tipo: 'pagamento', id: item.id })}>{assinado ? 'Mudar o pagamento' : 'Registrar pagamento'}</button></section>;
@@ -40,12 +42,12 @@ function Item({ d, s, item, nome, agir, ir, abrir, pagar, jantar }) {
         <input type="hidden" name="categoria" value={item?.categoria ?? 'Festa'} /><input type="hidden" name="minimo" value={item?.minimo ?? 1} />
         {aosPoucos && <><label>Quantos lugares ou horas<input name="unidades" type="number" min="1" max="5000" defaultValue={item?.unidades ?? ''} required /></label>
           <label>Quem ganha lugar primeiro<textarea name="nomes" rows="5" defaultValue={item?.nomes.join('\n')} placeholder="Um nome por linha, na ordem de vocês" /><small>Quem passar do número de lugares fica na espera.</small></label></>}
-        <label>Fornecedor<input name="fornecedor" maxLength="120" defaultValue={item?.fornecedor ?? ''} /></label>
-        <label>Contato<input name="contato" maxLength="120" defaultValue={item?.contato ?? ''} /></label>
+        {escolhido ? <div className="cada-uma"><p>Quem vai fazer: <strong>{escolhido.nome}</strong>, que vocês escolheram em Fornecedores.{quem.contato && ` Contato: ${quem.contato}.`}</p><button type="button" className="elo" onClick={() => abrir({ tipo: 'fornecedor', id: escolhido.id })}>Mudar os dados ou desfazer a escolha</button><input type="hidden" name="fornecedor" value={item.fornecedor ?? ''} /><input type="hidden" name="contato" value={item.contato ?? ''} /></div>
+          : <><label>Fornecedor<input name="fornecedor" maxLength="120" defaultValue={item?.fornecedor ?? ''} /></label><label>Contato<input name="contato" maxLength="120" defaultValue={item?.contato ?? ''} /></label></>}
       </Formulario>
       {item && d.itens.length > 1 && <section className="contrato-do-item"><h3>{lugar}º na ordem de vocês</h3><Formulario key={lugar} botao="Mudar de lugar" enviar={(x) => agir(`${base}/mover`, x, { manter: true, recado: `“${item.nome}” mudou de lugar.` })}><label>Novo lugar na festa<input name="para" type="number" min="1" max={d.itens.length} defaultValue={lugar} required /></label></Formulario></section>}
       {item && <section className="contrato-do-item">
-        {assinado && !travado && <Apagar pergunta="As parcelas somem, e ele volta a ser só um plano na festa." confirma="Desfazer" agir={() => agir(`${base}/contrato/excluir`, { antes: retratoDe(item) }, { recado: `“${item.nome}” voltou a ficar em aberto.` })}>Ainda não fechamos este</Apagar>}
+        {assinado && !travado && <Apagar pergunta="As parcelas somem, e ele volta a ser só um plano na festa." confirma="Desfazer" agir={() => agir(`${base}/contrato/excluir`, { antes: retratoDe(item) }, { manter: true, recado: `“${item.nome}” voltou a ficar em aberto.` })}>Ainda não fechamos este</Apagar>}
         {travado && <p className="miudo">Para tirar da festa, desfaçam antes as parcelas pagas.</p>}
         {!travado && <Apagar pergunta={`O item e as parcelas em aberto somem${propostas ? `, com ${propostas === 1 ? 'o fornecedor anotado nele e as respostas' : `os ${propostas} fornecedores anotados nele e as respostas`}` : ''}. Não dá para desfazer.`} agir={() => agir(`${base}/excluir`)}>Tirar da festa</Apagar>}
       </section>}
@@ -56,7 +58,7 @@ function Item({ d, s, item, nome, agir, ir, abrir, pagar, jantar }) {
 /** O casal diz qual item é o da comida: escolher por ele duplicaria o jantar ou trocaria o DJ. */
 function Jantar({ d, s, agir, ir, abrir, pagar }) {
   const [id, setId] = useState(d.itens.find(ehComida)?.id ?? '');
-  return <><p>Qual item da festa é pago por pessoa?</p><div className="formulario"><label>Item<select value={id} onChange={(e) => setId(e.target.value)}><option value="">Ainda não está na festa</option>{d.itens.map((i) => <option key={i.id} value={i.id}>{i.nome}</option>)}</select></label></div>
+  return <><p>Qual item da festa é pago por pessoa?</p><div className="formulario"><label>Item<select value={id} onChange={(e) => podeSair() && setId(e.target.value)}><option value="">Ainda não está na festa</option>{d.itens.map((i) => <option key={i.id} value={i.id}>{i.nome}</option>)}</select></label></div>
     <Item key={id} d={d} s={s} item={d.itens.find((i) => i.id === id)} agir={agir} ir={ir} abrir={abrir} pagar={pagar} jantar /></>;
 }
 
@@ -64,18 +66,20 @@ function Convite({ d, c, agir }) {
   const lugar = d.convites.indexOf(c) + 1;
   /** Vai só o que mudou nesta janela, para não apagar uma resposta que chegou agora. */
   const mudancas = (x) => Object.fromEntries(Object.entries(x).filter(([k, v]) => { const p = c.pessoas.find((y) => k.slice(2) === y.id); return !p || k[0] === 'p' || v !== (k[0] === 'r' ? p.resposta : p.restricao ?? ''); }));
+  const [novas, setNovas] = useState(''), grupos = avisoDeGrupos(novas);
   const [copiou, setCopiou] = useState(false), link = d.evento.publicado && linkDoConvite(d.evento, c);
   return (
     <>
-      <Formulario botao="Salvar" enviar={(x) => agir(`/convites/${c.id}`, mudancas(x))}>
+      <Formulario botao="Salvar" enviar={(x) => agir(`/convites/${c.id}`, { ...mudancas(x), novas: umaPorLinha(x.novas) })}>
         <label>Nome no convite<input name="nome" maxLength="80" defaultValue={c.nome} required /></label>
         {c.pessoas.map((p) => <fieldset key={p.id} className="gente"><legend>{p.nome}</legend><div className="lado-a-lado"><label>Nome<input name={`p_${p.id}`} maxLength="80" defaultValue={p.nome} /></label>
           <label>Resposta<select name={`r_${p.id}`} defaultValue={p.resposta}><option value="Pendente">Não respondeu</option><option value="Vai">Vai</option><option value="NaoVai">Não vai</option></select></label></div>
           <label>Não come<input name={`c_${p.id}`} maxLength="120" defaultValue={p.restricao ?? ''} placeholder="Opcional" /></label></fieldset>)}
-        <label>Pôr mais alguém neste convite<textarea name="novas" rows="2" placeholder="Um nome por linha" /><small>Para tirar alguém, apaguem o nome da pessoa.</small></label>
+        <label>Pôr mais alguém neste convite<textarea name="novas" rows="2" value={novas} onChange={(e) => setNovas(e.target.value)} placeholder="Um nome por linha" /><small>Para tirar alguém, apaguem o nome da pessoa.</small></label>
+        {grupos && <p className="miudo" role="status">{grupos} Se souberem os nomes, escrevam no lugar.</p>}
       </Formulario>
       {c.recado && <section className="contrato-do-item"><h3>O recado</h3><p>{c.recado}</p></section>}
-      <section className="contrato-do-item"><h3>{lugar}º na ordem de vocês</h3><Formulario botao="Mudar de lugar" enviar={(x) => agir(`/convites/${c.id}/mover`, x)}><label>Novo lugar na lista<input name="para" type="number" min="1" max={d.convites.length} defaultValue={lugar} required /></label></Formulario></section>
+      <section className="contrato-do-item"><h3>{lugar}º na ordem de vocês</h3><Formulario key={lugar} botao="Mudar de lugar" enviar={(x) => agir(`/convites/${c.id}/mover`, x, { manter: true, recado: `“${c.nome}” mudou de lugar.` })}><label>Novo lugar na lista<input name="para" type="number" min="1" max={d.convites.length} defaultValue={lugar} required /></label></Formulario></section>
       <section className="contrato-do-item"><h3>O link deste convite</h3>
         {link ? <><input className="link" readOnly value={link} aria-label="Link do convite" onFocus={(e) => e.target.select()} /><p className="miudo">Quem tiver este link responde por este convite, sem senha.</p>
           <div className="apagar"><a className="botao" href={paraWhatsApp(recadoDoConvite(d.evento, c))} target="_blank" rel="noreferrer">Mandar no WhatsApp</a><button type="button" className="quieto" onClick={() => navigator.clipboard?.writeText(link).then(() => setCopiou(true), () => {})}>{copiou ? 'Link copiado' : 'Copiar'}</button></div></> : <p>O link aparece aqui quando o site estiver no ar.</p>}
@@ -84,25 +88,41 @@ function Convite({ d, c, agir }) {
   );
 }
 
+/** Quem entra nesta conta. O servidor diz quem esta pessoa pode tirar: só quem entrou depois dela, com a senha e um segundo toque. */
+function Pessoas({ membros, agir }) {
+  const [saindo, setSaindo] = useState(null), dona = membros.find((m) => m.criou), tira = membros.some((m) => m.podeTirar);
+  return <><ul className="contas">{membros.map((m) => <li key={m.id}><div><strong>{m.nome}{m.eu && ', você'}</strong>{m.criou && <span>Criou a conta</span>}</div>{m.podeTirar && saindo !== m.id && <button type="button" className="quieto" onClick={() => setSaindo(m.id)} aria-label={`Tirar ${m.nome} da conta`}>Tirar da conta</button>}
+      {saindo === m.id && <div className="tirar-pessoa"><p>{m.nome} perde o acesso na hora. Os avisos passam a ir só para quem fica. O que {m.nome} anotou continua aqui.</p>
+        <Formulario botao={`Tirar ${m.nome} agora`} enviar={(c) => agir(`/pessoas/${m.id}/tirar`, { senha: c.senha }, { manter: true, recado: `${m.nome} saiu da conta.` })}><label>A sua senha<input name="senha" type="password" autoComplete="current-password" required autoFocus /></label></Formulario>
+        <button type="button" className="quieto" onClick={() => setSaindo(null)}>Deixar como está</button></div>}</li>)}</ul>
+    {!dona?.eu && <p className="miudo">{dona ? `Só ${dona.nome}, que criou a conta, pode tirar alguém daqui.` : 'Quem está na conta há mais tempo pode tirar quem entrou depois. Entre quem está desde o começo, um não tira o outro.'}</p>}
+    <p className="miudo">Não conhecem alguém desta lista? {tira ? 'Tirem da conta. ' : dona && !dona.eu ? `Avisem ${dona.nome}. ` : ''}Trocar a senha só ajuda quando alguém descobriu a senha de um de vocês.</p></>;
+}
+
 function Ajustes({ d, agir, sair }) {
   const link = d.evento.convite && `${location.origin}/convite/${d.evento.convite}`;
   const [copiou, setCopiou] = useState(false);
-  const [erro, setErro] = useState('');
+  const [erro, setErro] = useState(''), [erroDoLink, setErroDoLink] = useState('');
+  const novoLink = () => { setErroDoLink(''); agir('/convite/novo', {}, true).catch((x) => setErroDoLink(x.message)); };
+  // Vai só o campo mexido: os outros acompanham o que a outra pessoa mudou com esta janela aberta.
+  const tem = ajustesDe(d.evento), [rascunho, setRascunho] = useState({}), v = { ...tem, ...rascunho }, campo = (nome) => ({ name: nome, value: v[nome], onChange: (x) => setRascunho(mexer(rascunho, tem, nome, x.target.value)) });
   return (
     <>
-      <Formulario botao="Salvar" enviar={(c) => agir('/ajustes', c)}>
-        <label>Nome do casamento<input name="nome" maxLength="120" defaultValue={d.evento.nome} required /></label>
-        <label>Data<input name="data" type="date" defaultValue={d.evento.data ?? ''} /></label>
-        <Dinheiro nome="meta" titulo="Quanto querem juntar" valor={d.evento.meta} />
+      <Formulario botao="Salvar" enviar={() => agir('/ajustes', rascunho)}>
+        <label>Nome do casamento<input {...campo('nome')} maxLength="120" required /></label>
+        <label>Data<input {...campo('data')} type="date" /></label>
+        <label>Quanto querem juntar<span className="com-cifra">R$<input {...campo('meta')} inputMode="decimal" /></span></label>
       </Formulario>
       <section className="contrato-do-item"><h3>A foto de vocês</h3>
         <label className="quieto escolher">{d.evento.foto ? 'Trocar a foto' : 'Escolher uma foto'}<input type="file" accept="image/jpeg,image/png,image/webp"
-          onChange={(e) => { const foto = e.target.files[0]; setErro(''); if (foto) agir('/foto', { foto }).catch((x) => setErro(x.message)); }} /></label>
+          onChange={(e) => { const foto = e.target.files[0]; e.target.value = ''; setErro(''); if (foto) agir('/foto', { foto }, { manter: true, recado: 'Foto trocada.' }).catch((x) => setErro(x.message)); }} /></label>
         {erro && <p className="erro" role="alert">{erro}</p>}</section>
-      <section className="contrato-do-item"><h3>Quem cuida desta conta</h3><p>{d.evento.pessoas.join(' e ')}</p>
+      <section className="contrato-do-item"><h3>Quem cuida desta conta</h3>{d.evento.membros?.length > 1 ? <Pessoas membros={d.evento.membros} agir={agir} /> : <p>{d.evento.pessoas.join(' e ')}</p>}
         {d.evento.pessoas.length < 2 && link && <><p>Mandem este link só para a outra pessoa do casal. Ele funciona uma vez.</p><input className="link" readOnly value={link} aria-label="Link do convite" onFocus={(e) => e.target.select()} />
           <div className="apagar"><button className="botao" onClick={() => navigator.clipboard?.writeText(link).then(() => setCopiou(true), () => {})}>{copiou ? 'Link copiado' : 'Copiar o link'}</button>
-            <button className="quieto" onClick={() => agir('/convite/novo', {}, true).catch(() => {})}>Trocar o link</button></div></>}
+            <button type="button" className="quieto" onClick={novoLink}>Trocar o link</button></div></>}
+        {d.evento.pessoas.length < 2 && !link && <><p>Para chamar a outra pessoa do casal, criem um link. Os links antigos não valem mais.</p><button type="button" className="botao" onClick={novoLink}>Criar o link</button></>}
+        {erroDoLink && <p className="erro" role="alert">{erroDoLink}</p>}
         <button className="quieto" onClick={sair}>Sair da conta</button></section>
     </>
   );
@@ -117,15 +137,12 @@ function Quem({ d, eu }) {
 
 /** O casal digita o saldo do banco. A diferença vira conta paga, rendimento, depósito esquecido ou dinheiro que saiu. */
 function Saldo({ d, s, agir }) {
-  const [texto, setTexto] = useState(''), [marcadas, setMarcadas] = useState(null), [todas, setTodas] = useState(false), saldo = lerReais(texto), mudou = saldo == null ? null : saldo - s.caixa;
   // Quem pagou pelo banco e veio conferir: a parcela entra como paga, em vez de o dinheiro sair duas vezes.
-  // A parcela de valor igual vem primeiro: nada é marcado como pago sem aparecer na tela.
-  const servem = mudou < 0 ? s.abertas.filter((p) => p.valor <= -mudou) : [], igual = servem.find((p) => p.valor === -mudou), cabem = igual ? [igual, ...servem.filter((p) => p !== igual)] : servem;
-  const pagas = cabem.filter((p) => (marcadas ? marcadas.has(p.id) : p === igual)), resta = mudou < 0 ? mudou + pagas.reduce((t, p) => t + p.valor, 0) : mudou;
+  const [texto, setTexto] = useState(''), [marcadas, setMarcadas] = useState(null), [todas, setTodas] = useState(false), { mudou, cabem, pagas, resta } = conferirSaldo(s, lerReais(texto), marcadas);
   const plausivel = mudou > 0 && s.rendePorMes > 0 && mudou <= s.rendePorMes * 4;
   const acertar = async (c) => {
     if (mudou < 0 && resta > 0) throw new Error('As parcelas marcadas somam mais do que a diferença. Desmarquem alguma.');
-    for (const p of pagas) await agir(`/parcelas/${p.id}`, { pago: 'sim', voltar: '/painel' }, true);
+    for (const p of pagas) await agir(`/parcelas/${p.id}`, pagaPeloBanco, true);
     await agir('/saldo', { foi: 'Rendimento', quem: 'Os dois', ...(mudou === 0 && { igual: 'sim' }), ...c });
   };
   return <>{s.semOrigem ? <p>Vocês pagaram {reais(s.semOrigem)} a mais do que está anotado aqui. Digam quanto há no banco, e a conta se acerta.</p> : <p>Pela conta daqui, deve haver <strong>{reais(s.caixa)}</strong>{d.evento.ondeGuarda && ` em “${d.evento.ondeGuarda}”`}.</p>}
@@ -138,9 +155,9 @@ function Saldo({ d, s, agir }) {
 }
 
 function Plano({ d, s, agir }) {
-  const e = d.evento, [texto, setTexto] = useState(e.porMes ? emReais(e.porMes) : ''), [rende, setRende] = useState(e.rende), [porcento, setPorcento] = useState(e.porcentoDoCdi.toLocaleString('pt-BR'));
+  const e = d.evento, [texto, setTexto] = useState(e.porMes ? emReais(e.porMes) : ''), [rende, setRende] = useState(e.rende), [porcento, setPorcento] = useState(e.porcentoDoCdi.toLocaleString('pt-BR')), [comoAbriu] = useState(texto);
   const taxa = taxaDoMes({ rende, porcentoDoCdi: (lerReais(porcento) ?? 0) / 100 }, d.taxas);
-  return <Formulario botao="Salvar" enviar={(c) => agir('/guardar', c)}>
+  return <Formulario botao="Salvar" enviar={(c) => agir('/guardar', c)} mudou={texto !== comoAbriu}>
     <label>Quanto combinaram guardar por mês<span className="com-cifra">R$<input name="porMes" inputMode="decimal" value={texto} onChange={(x) => setTexto(x.target.value)} placeholder="1.500" /></span></label>
     {s.mesesDeCaixa > 0 && (s.paraAFesta > 0 || s.porMes > 0) && <div className="fichas">{s.paraAFesta > 0 && <button type="button" onClick={() => setTexto(emReais(s.paraAFesta))}>{reais(s.paraAFesta)}{e.data ? '' : ' por 12 meses'} pagam {s.semPreco ? 'o que já tem preço' : 'a festa inteira'}</button>}
       {s.porMes > 0 && <button type="button" onClick={() => setTexto(emReais(Math.ceil(s.porMes / 1000) * 1000))}>{reais(Math.ceil(s.porMes / 1000) * 1000)} chegam na meta</button>}</div>}
@@ -151,8 +168,10 @@ function Plano({ d, s, agir }) {
   </Formulario>;
 }
 
-export default function Janelas({ qual, abrir, d, s, eu, ir, fechar, agir, pagar, sair, avisar }) {
+export default function Janelas({ qual, abrir: abrirOutra, d, s, eu, ir: irPara, fechar, agir, pagar, sair: sairDaConta, avisar }) {
   if (!qual) return null;
+  // Uma janela que abre outra, ou leva a outra tela, também pergunta antes de perder o que não foi salvo.
+  const abrir = (x) => podeSair() && abrirOutra(x), ir = (x) => podeSair() && irPara(x), sair = () => podeSair() && sairDaConta();
   const item = qual.id && d.itens.find((i) => i.id === qual.id), aporte = qual.id && d.aportes.find((a) => a.id === qual.id);
   // Conferir o saldo de uma conta vazia é contar o que já tinham, e não rendimento.
   const vazia = qual.tipo === 'saldo' && !d.aportes.length;
