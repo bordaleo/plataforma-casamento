@@ -47,12 +47,12 @@ export default function Mesas({ d, s, agir, fazer, abrir, ir, avisar }) {
     if (indo.current.has(qual)) return; indo.current.add(qual); setPondo([...indo.current]);
     try {
       await fila.naVez(async () => {
-        const s = fila.salao(), { novas, recado } = quais(s) ?? {}; if (!novas) return;
+        const s = fila.salao(), { novas, recado, chama } = quais(s) ?? {}; if (!novas) return;
         const conteudo = JSON.stringify(novas); if (envio.current.conteudo !== conteudo || s.peca(envio.current.id)) envio.current = { conteudo, id: crypto.randomUUID() };
         // O recado da peça seguinte cobre o da que falhou: por isso ele conta qual não entrou.
         const fora = ficaramFora.current, contar = recado && { recado: fora.length ? `${recado} ${juntar(fora)} não ${fora.length > 1 ? 'entraram' : 'entrou'}: toquem de novo.` : recado };
         if (await mandar('/salao', { id: envio.current.id, pecas: conteudo, ...(inicio && { inicio: 'sim' }) }, contar)) { envio.current = {}; ficaramFora.current = []; }
-        else if (recado && indo.current.size > 1) ficaramFora.current = [...fora, novas[0].nome];
+        else if (recado && indo.current.size > 1) ficaramFora.current = [...fora, chama];
       });
     } finally { indo.current.delete(qual); if (!indo.current.size) ficaramFora.current = []; setPondo([...indo.current]); }
   };
@@ -136,7 +136,7 @@ export default function Mesas({ d, s, agir, fazer, abrir, ir, avisar }) {
     let lugar = encaixar(base, base.x, base.y, s.pecas); if (!solta && !cabe({ ...base, ...lugar }, s.pecas)) lugar = encaixar(base, base.x, base.y, s.pecas, true);   // quem arrastou escolheu o canto; quem só tocou aceita qualquer um
     if (!cabe({ ...base, ...lugar }, s.pecas)) return avisar(solta ? 'Não sobrou espaço aí. Soltem em outro canto ou afastem uma peça.' : 'O salão está cheio. Tirem ou diminuam uma peça antes.');
     const numeros = s.pecas.map((p) => Number(/^mesa (\d+)$/i.exec(p.nome)?.[1] ?? 0)), titulo = padrao ? `Mesa ${Math.max(0, ...numeros) + 1}` : nome;
-    return { novas: [{ ...base, id: undefined, nome: titulo, ...lugar }], recado: `${titulo} entrou no salão.` };
+    return { novas: [{ ...base, id: undefined, nome: titulo, ...lugar }], recado: `${titulo} entrou no salão.`, chama: nome };
   }, onde?.lista ? crypto.randomUUID() : onde ? 'igual' : tipo);   // cada peça arrastada é uma peça nova
   const alvoEm = (x, y, coisa) => {
     const el = document.elementFromPoint(x, y); if (!el) return null;

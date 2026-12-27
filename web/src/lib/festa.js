@@ -29,12 +29,13 @@ const singular = (p) => p.toLowerCase().replace(/^casais$/, 'casal').replace(/õ
 const semSinais = (p) => p.normalize('NFD').replace(/[\u0300-\u036f]/g, '');
 const lugaresPara = (n, nome, deQuem = '') => Array.from({ length: n }, (_, k) => `${nome}${n > 1 ? ` ${k + 1}` : ''}${deQuem}`);
 
-const umNumero = `(?:\\d{1,3}|${Object.keys(porExtenso).join('|')})`, umaIdade = `${umNumero}(?:\\s*(?:e|ou|a)\\s+${umNumero})*\\s+(?:anos?|aninhos?|m[eê]s|meses|semanas?|dias?)(?:\\s+cada)?`;
+const umNumero = `(?:\\d{1,3}|${Object.keys(porExtenso).join('|')})`, tempo = '(?:anos?|aninhos?|m[eê]s|meses|semanas?|dias?)', quanto = `${umNumero}(?:\\s*(?:e|ou|a)\\s+${umNumero})*\\s+${tempo}(?:\\s+cada)?(?:\\s+e\\s+mei[oa])?`;
+const umDeCada = `uma?\\s+(?:de|com)\\s+${umNumero}(?:\\s+${tempo})?\\s+e\\s+(?:uma?|outr[oa])\\s+(?:de|com)\\s+${umNumero}\\s+${tempo}`, umaIdade = `(?:${umDeCada}|${quanto}(?:\\s+e\\s+${quanto})*)`;
 /** "2 filhos de 3 e 5 anos": as idades do fim não são gente. */
 const idadesNoFim = new RegExp(`(?:\\s+(?:de|com|e|tem|têm))*\\s+${umaIdade}$`, 'iu');
 /** "5 pessoas sendo 2 crianças": as crianças já estão nas 5. */
-const jaContados = /^(.*\d.*?)\s+(?:sendo|incluindo|inclusive|contando|d[oa]s quais)\s.*$/i, pessoasCom = /^(.*\d+\s+pessoas)\s+com\s.*$/i;
-const daFamilia = /^(?:a\s+)?fam[ií]lia(?=\s|$)/i, parteDaFamilia = /^(adult[oa]|crianca|homem|mulher|jovem|idos[oa]|convidad[oa]|pessoa)$/;
+const jaContados = /^(.*\d.*?)\s+(?:sendo|incluindo|inclusive|contando|d[oa]s quais)\s.*$/i, pessoasCom = /^(.*\d+\s+pessoas)\s+(?:com\s|(?=\d)).*$/i;
+const daFamilia = /^(?:a\s+)?fam[ií]lia(?=\s|$)/i, parteDaFamilia = /^(adult[oa]|homem|mulher|jovem|idos[oa]|convidad[oa]|pessoa)$/;
 
 /** Um nome da lista, ou os vários lugares que ele esconde: "2 filhos" vira ["Filho 1", "Filho 2"]. */
 export function abrirGrupo(nome) {
@@ -49,7 +50,7 @@ export function abrirGrupo(nome) {
   const palavra = oque && !daquem ? singular(oque) : '', chave = semSinais(palavra), conhecida = gente.has(chave), casal = chave === 'casal', n = Math.min(21, quantos * (casal ? 2 : 1));   // 21 já passa do limite de um convite, e a recusa aparece
   if (!n) return so;
   // "Família Souza 4 pessoas" e "Tia Nice com 2 lugares" dizem o total, já com quem está escrito antes.
-  if (quem && ((vaga.test(chave) && (!ligacao || ligacao === 'com')) || (chave === 'pessoa' && !ligacao) || (daFamilia.test(quem) && parteDaFamilia.test(chave) && (!ligacao || (ligacao === 'com' && chave === 'pessoa'))))) return [quem, ...lugaresPara(n - 1, 'Acompanhante')];
+  if (quem && ((vaga.test(chave) && (!ligacao || ligacao === 'com')) || (chave === 'pessoa' && !ligacao) || (daFamilia.test(quem) && !/\d/.test(quem) && parteDaFamilia.test(chave) && (!ligacao || ligacao === 'com')))) return [quem, ...lugaresPara(n - 1, 'Acompanhante')];
   // "Beto Quatro" é nome de gente, "Dom Pedro 2 da Silva" também; "Um amigo" já é uma pessoa só.
   if (!ligacao && (quem ? !conhecida || !emAlgarismo : palavra ? !conhecida : !oque && !emAlgarismo)) return so;
   if (n === 1 && !ligacao && !quem) return so;
@@ -57,7 +58,7 @@ export function abrirGrupo(nome) {
   return [...(quem ? abrirGrupo(quem) : []), ...lugaresPara(n, s[0].toUpperCase() + s.slice(1), deQuem)];
 }
 /** A vírgula separa pessoas, mas não as idades: "2 filhos, 3 e 5 anos" e "3 filhos de 2, 4 e 6 anos". */
-const entreIdades = new RegExp(`(?<=\\s${umNumero})\\s*,\\s*(?=(?:${umNumero}\\s*,\\s*)*${umaIdade}\\s*(?:[,;]|$))`, 'giu'), antesDaIdade = new RegExp(`[,;]\\s*(?=${umaIdade}\\s*(?:[,;]|$))`, 'giu');
+const entreIdades = new RegExp(`(?<=\\s${umNumero})\\s*,\\s*(?=(?:${umNumero}\\s*,\\s*)*${umaIdade}\\s*(?:[,;]|$))`, 'giu'), antesDaIdade = new RegExp(`[,;]\\s*(?=(?:(?:de|com|tem|têm)\\s+)?${umaIdade}\\s*(?:[,;]|$))`, 'giu');
 const nomesDe = (linha) => linha.replace(entreIdades, ' e ').replace(antesDaIdade, ' ').split(/[,;]/).map((x) => x.trim()).filter(Boolean);
 /** A lista pronta para enviar: nenhum grupo entra como uma pessoa só. */
 export const abrirGrupos = (texto) => texto.split('\n').map((l) => nomesDe(l).flatMap(abrirGrupo).join(', ')).join('\n');
