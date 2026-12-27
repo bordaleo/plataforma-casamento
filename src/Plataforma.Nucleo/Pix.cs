@@ -24,15 +24,17 @@ public static partial class Pix
     // Agência tem quatro números: "agência 360 Viagens" é outra coisa. Quatro números seguidos de uma palavra também: "conta 2500 convidados". O "nº" chega aqui como "no", por causa do Normalize.
     [GeneratedRegex(@"[0-9a-z_.+%'-]@[^@\s]+\.[a-z]{2,}|[0-9a-f]{8}-?[0-9a-f]{4}-?[0-9a-f]{4}-?[0-9a-f]{4}-?[0-9a-f]{12}|br\.gov\.bcb\.pix|\bc/c[ :]*[0-9]{3,}|\bag(?:[êe]ncia|\.)?(?:[ :]*n(?:[úu]mero|[.o°]{0,3}))?[ :.]*(?:[0-9]{5,}|[0-9]{1,3}(?:\.[0-9]{3})+-[0-9x]|[0-9]{4}(?![0-9]| +[a-zà-ÿ]))|\bconta(?: corrente| poupan[çc]a)?(?:[ :]*n(?:[úu]mero|[.o°]{0,3}))?[ :]*(?:[0-9]{5,}|[0-9]{1,3}(?:\.[0-9]{3})+-[0-9x]|[0-9]{4}(?![0-9]| +[a-zà-ÿ]))", RegexOptions.IgnoreCase)] private static partial Regex OutraChave();
     [GeneratedRegex(@"[_\u2010-\u2015\u2212]")] private static partial Regex Tracos();   // o celular troca o hífen por um traço longo
+    // O Normalize troca "nº" por "no", que é outra palavra: "façam o pedido no 31988887777".
+    [GeneratedRegex(@"nº", RegexOptions.IgnoreCase)] private static partial Regex NumeroAbreviado();
     // O código da lista ou do pedido, na loja, pode ter o tamanho de um telefone. Só vale colado à palavra e com o número corrido: "nosso pedido: mandem para 31 98888-7777" é um telefone.
-    [GeneratedRegex(@"(?<!\b(?:pix|chave)\b[^0-9.;!?\n]{0,40})\b(?:c[óo]digo|pedido|protocolo)(?: (?:d[aeo]s?|n(?:[úu]mero|[.o°]{1,2})|lista|casamento|presentes?|loja|site|compra|noivos)(?![a-zà-ÿ])){0,8}(?:(?<=\blista\b[^0-9.;!?\n]{0,30}) (?:n[ao]|d[ao]|em) [a-zà-ÿ]+(?: [a-zà-ÿ]+)?)?[ :#]{0,3}[0-9]{5,}(?![0-9]|[ ./-]{1,3}[0-9])(?![^0-9.,;!?\n]{0,30}\b(?:tel|telefone|fone|cel|celular|zap|whats|whatsapp|conta|banco)\b|[^0-9.;!?\n]{0,30}\b(?:pix|chave)\b)", RegexOptions.IgnoreCase)] private static partial Regex CodigoDaLoja();
+    [GeneratedRegex(@"(?<!\b(?:pix|chave)\b[^0-9.;!?\n]{0,40})\b(?:c[óo]digo|pedido|protocolo)(?: (?:d[aeo]s?|n(?:[úu]mero|[.°]{1,2}|\.o)|lista|casamento|presentes?|loja|site|compra|noivos)(?![a-zà-ÿ])){0,8}(?:(?<=\blista\b[^0-9.;!?\n]{0,30}) (?:n[ao]|d[ao]|em) [a-zà-ÿ]+(?: [a-zà-ÿ]+)?)?[ :#]{0,3}[0-9]{5,}(?![0-9]|[ ./-]{1,3}[0-9])(?![^0-9.,;!?\n]{0,30}\b(?:tel|telefone|fone|cel|celular|zap|whats|whatsapp|conta|banco)\b|[^0-9.;!?\n]{0,30}\b(?:pix|chave)\b)", RegexOptions.IgnoreCase)] private static partial Regex CodigoDaLoja();
     // O número dentro do endereço de uma página é da página: não é telefone.
     [GeneratedRegex(@"https?://(?:[a-z0-9-]+\.)+[a-z]{2,}(?:[/?#:][^\s]*)?|(?<![@a-z0-9.-])(?:[a-z0-9-]+\.)+[a-z]{2,}/[^\s]*", RegexOptions.IgnoreCase)] private static partial Regex EnderecoDePagina();
 
     /// <summary>Se um texto livre traz uma chave Pix, um telefone ou uma conta de banco. A mesma regra, com as mesmas expressões, está em site.js.</summary>
     public static bool EstaNoTexto(string texto)
     {
-        texto = Tracos().Replace(EnderecoDePagina().Replace(texto.Normalize(NormalizationForm.FormKC), " "), "-");
+        texto = Tracos().Replace(EnderecoDePagina().Replace(NumeroAbreviado().Replace(texto, "n.").Normalize(NormalizationForm.FormKC), " "), "-");
         var semCodigo = CodigoDaLoja().Replace(texto, " ");
         return OutraChave().IsMatch(texto) || Telefone().IsMatch(semCodigo) || FixoComContexto().IsMatch(semCodigo)
             || CpfNoTexto().Matches(texto).Any(m => Chave(TipoDeChave.Cpf, m.Value) is not null)
