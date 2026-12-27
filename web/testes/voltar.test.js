@@ -17,6 +17,8 @@ test('o convite que espera é guardado, trocado e apagado', () => {
   const m = new Map();
   globalThis.localStorage = { getItem: (k) => m.get(k) ?? null, setItem: (k, v) => m.set(k, v), removeItem: (k) => m.delete(k) };
   conviteEsperando.por('/convite/abc'); assert.equal(conviteEsperando.ler(), '/convite/abc');
+  conviteEsperando.por('/convite/abc', 1000); assert.deepEqual([1000, 7200999, 7201000, 999].map((x) => conviteEsperando.ler(x)), ['/convite/abc', '/convite/abc', null, null]);   // vale 2 horas
+  m.set('convite', '/convite/abc'); assert.equal(conviteEsperando.ler(), null);   // o que uma versão antiga guardou, sem prazo
   conviteEsperando.por(null); assert.equal(conviteEsperando.ler(), null);
   delete globalThis.localStorage;
   assert.doesNotThrow(() => { conviteEsperando.por('/convite/abc'); conviteEsperando.ler(); });

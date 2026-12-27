@@ -398,7 +398,7 @@ Os endereços .com.br foram consultados no registro e parecem livres. **Não ver
 | Já Tem Festa | médio | Parece casa de festas |
 | Festa Quitada | médio | Fala mais de dívida que de festa |
 
-Para trocar o nome: seção `Marca` de `src/Plataforma.Web/appsettings.json`.
+Para trocar o nome, são dois arquivos: `web/src/lib/marca.js` (site, painel e logo) e a seção `Marca` de `src/Plataforma.Web/appsettings.json` (e-mails). Um teste avisa se ficarem diferentes.
 
 ## Os 3 estilos
 Lado a lado em `marca/index.html`. Os três estão guardados e funcionam no sistema: mude `Marca:Estilo` para `a`, `b` ou `c`.
