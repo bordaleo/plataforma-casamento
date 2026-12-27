@@ -1,6 +1,6 @@
 # Plataforma de casamento: plano do projeto
 
-Atualizado em 26/12/2026.
+Atualizado em 27/12/2026.
 
 ## Objetivo
 
@@ -15,7 +15,7 @@ Posicionamento: ajudar o casal a **pagar o casamento sem se endividar**, com sit
 | Foco | **Comercial** |
 | Pagamento | Mercado Pago escolhido (Pix e cartão); Asaas em comparação |
 | Linguagem | **C# com ASP.NET Core** (.NET 10) |
-| Telas | Blazor, com páginas prontas no servidor e interatividade só onde precisa; Tailwind; PWA |
+| Telas | Blazor, com páginas prontas no servidor e interatividade só onde precisa; Tailwind; PWA. **Atualização de 27/12: saíram Blazor e Tailwind.** As telas são Astro com React, em JavaScript, e o visual é próprio |
 | Banco | **PostgreSQL**, com Entity Framework Core |
 | Hospedagem | **Render, por enquanto (só plano pago)**, via Docker, região Virginia (não há região no Brasil) |
 | Fotos | **Cloudinary** (atualização da noite; antes a proposta era Cloudflare R2). O disco do Render é apagado a cada publicação |
@@ -402,6 +402,8 @@ Para trocar o nome: seção `Marca` de `src/Plataforma.Web/appsettings.json`.
 
 ## Os 3 estilos
 Lado a lado em `marca/index.html`. Os três estão guardados e funcionam no sistema: mude `Marca:Estilo` para `a`, `b` ou `c`.
+
+Atualização de 27/12: os três foram recusados pelo dono e não funcionam mais no sistema. A pasta `marca/` é só arquivo; apagar depende dele.
 - **A, Cartaz de rua:** azul, amarelo e tomate. O mais alto e popular; nome longo aperta a capa.
 - **B, Caderneta:** verde-garrafa, cara de livro de contas. O mais claro para dinheiro; o menos festivo.
 - **C, Mesa posta (recomendado):** as mesas vistas de cima se enchem. É o único em que a ideia principal é o próprio desenho. Uma crítica independente também escolheu este. Ponto fraco: berinjela com laranja lembra banco digital.
@@ -678,7 +680,7 @@ Pedidos do dono nesta etapa: tirar toda parte travada na rolagem, dar uma identi
 
 Dúvidas para o dono, além das anteriores (as de cor e do nome Valsar ficaram resolvidas por esta etapa):
 1. O nome Sim e Ponto fica? Antes de usar, falta consultar o INPI.
-2. O mapa de mesas entra no grátis ou no Completo? Hoje o site diz Completo, mas nada é bloqueado no sistema.
+2. O mapa de mesas entra no grátis ou no Completo? Hoje o site diz Completo, mas nada é bloqueado no sistema. (Atualização de 27/12: o site só diz que vai haver mais de um plano, sem dizer o que entra em cada um; a pergunta continua aberta.)
 
 **Decisões tomadas durante a revisão (27/12/2026)**
 - A taxa por presente **saiu do site**. Hoje a plataforma não recebe presente nenhum: ele vai direto do convidado para o casal. As contas de taxa das seções anteriores continuam valendo como estudo, para quando a plataforma receber o dinheiro.
@@ -727,7 +729,7 @@ O plano atual de preços, presentes e lançamento fica em um documento separado,
 - **Lejour:** R$ 129,90 e R$ 199,90, uma vez.
 - **Asaas:** a página oficial confirma 2,99% + R$ 0,49 no cartão à vista.
 - **Projeto no Senado contra preço diferente no Pix e no cartão:** retirado e arquivado em 2024.
-- **Mapa de mesas pago:** proposta de deixar o básico no grátis. O texto de planos do site ainda diz o contrário e só muda com o ok do dono.
+- **Mapa de mesas pago:** proposta de deixar o básico no grátis. O texto de planos do site ainda diz o contrário e só muda com o ok do dono. (Atualização de 27/12: esse texto saiu do site.)
 - **Presentes:** construídos em 27/12/2026, com foto, comparação de preço e Pix direto na conta do casal. O casal confere no banco e confirma. Troca de chave pede senha, avisa os dois e espera 24 horas.
 - **Pacote instalado:** `uqr` 0.1.3, licença MIT, sem dependências. Desenha o código QR do Pix no próprio navegador, sem mandar nada para fora.
 - **Nome:** Sim e Ponto recusado pelo dono. Lista nova no plano de negócio.
@@ -769,7 +771,12 @@ O plano atual de preços, presentes e lançamento fica em um documento separado,
 - **Os dois mexendo ao mesmo tempo:** se um marca uma parcela enquanto o outro muda o pagamento, o sistema recusa e pede para olhar de novo. Nada se perde calado.
   - Acréscimo: até a revisão de 27/12 isso só valia quando mudava o número de parcelas pagas. Agora a janela manda o pagamento como estava ao abrir, e qualquer diferença é recusada.
 - **O que já foi pago não muda com o plano:** mudar as parcelas vale para o que falta. Corrigir ou desfazer um pagamento é um gesto à parte, e a janela mostra em vermelho o que muda.
+- **Juros sem o preço à vista:** não ficam anotados, porque não há com o que comparar. A janela avisa antes de salvar e, ao reabrir, a pergunta "Tem juros?" vem sem resposta.
+- **Tirar uma pessoa da conta:** só quem criou a conta do casamento tira quem entrou pelo convite, com a senha. Quem criou não pode ser tirado. Regra adotada por segurança; o dono pode mudar.
+- **Dois mexendo na aba Convite:** cada um só grava os campos em que mexeu.
 - **Taxa por mês:** calculada com o preço à vista, os valores e as datas. Conta a entrada no dia da compra ou, sem entrada, a primeira parcela um mês depois.
 - **Mesas:** arrastar funciona com mouse e dedo. Tocar no nome e na mesa continua valendo, para teclado e para quem não consegue arrastar.
+- **Voltar uma atualização do banco:** a última (Como paga) foi testada em banco descartável em 27/12, ida e volta, com os dados de antes iguais. Na volta somem só a forma de pagar, o preço à vista e a marca de dinheiro de outro lugar. **Não voltar além dela à mão:** desfazer Guardar ou PixMaisSeguro perde retiradas do guardado ou falha. Nesse caso, restaurar a cópia do banco.
+- **Antes de publicar:** confirmar o e-mail no cadastro e deixar corrigi-lo. Hoje, um erro de digitação dá a conta ao dono do outro endereço.
 - **Nome:** "Sim e Ponto" saiu. "Noivos em Dia" está no lugar só até o dono escolher. INPI não consultado, nada registrado.
 - **Site:** saíram a bola dourada, o cartão de valor da capa e o fundo amarelo da segunda tela.

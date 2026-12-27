@@ -39,7 +39,7 @@ As pessoas são modelos ou casais fotografados por terceiros: não usar como dep
 
 ## Presentes
 
-Licença Unsplash. Cortadas em quadrado por `web/ferramentas/presentes.py` e gravadas em `web/public/presentes`.
+Do Unsplash (licença gratuita com uso comercial), menos três do Pexels, marcadas na coluna do autor: airfryer, liquidificador e cafeteira. A licença do Pexels também é gratuita e aceita uso comercial (https://www.pexels.com/license/). Cortadas em quadrado por `web/ferramentas/presentes.py` e gravadas em `web/public/presentes`.
 
 | Arquivo | Autor | Página |
 |---|---|---|

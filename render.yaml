@@ -1,4 +1,4 @@
-# NÃO PUBLICADO. Antes: plano pago (as horas grátis da conta já são do Amorlize) e chaves próprias.
+# NÃO PUBLICADO. Precisa de plano pago, por causa do preDeployCommand, e de chaves próprias. Os valores com "sync: false" são preenchidos no painel do Render: veja PUBLICAR.md.
 services:
   - type: web
     name: plataforma-casamento
@@ -9,7 +9,7 @@ services:
     healthCheckPath: /saude
     preDeployCommand: dotnet Plataforma.Web.dll --migrar
     envVars:
-      - key: ConnectionStrings__Banco   # formato Npgsql; banco com nome casamento_...
+      - key: ConnectionStrings__Banco   # Host=...;Port=5432;Database=casamento_...;Username=...;Password=...  (o endereço postgres:// do Render não serve)
         sync: false
       - key: EnderecoPublico
         sync: false

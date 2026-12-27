@@ -69,7 +69,7 @@ A foto e o nome do casal, "Faltam 13 meses para o grande dia", uma única coisa 
 ![Registrar um pagamento](prints/23-registrar-pagamento.jpg)
 
 ### Festa
-Cada parte da festa tem foto e uma situação em uma palavra: **Pago, Pagando, Fechado, Venceu** ou **Falta fechar**, com quantas parcelas já foram e quando vence a próxima. O que se registra aqui já aparece no Dinheiro. O preço se muda tocando nele, e a seta sobe o que importa mais. Em **Testar proposta**, o casal põe o valor antes de assinar e vê o mês mais apertado.
+Cada parte da festa tem foto e uma situação em uma palavra: **Falta fechar, Fechado, Falta pagar, Pagando, Parcela atrasada** ou **Pago**, com quantas parcelas já foram e quando vence a próxima. O que se registra aqui já aparece no Dinheiro. O preço se muda tocando nele, e a seta sobe o que importa mais. Em **Testar proposta**, o casal põe o valor antes de assinar e vê o mês mais apertado.
 
 ![A lista da festa](prints/07-festa.jpg)
 ![Podemos fechar?](prints/08-podemos-fechar.jpg)
