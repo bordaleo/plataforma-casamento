@@ -1,6 +1,6 @@
 # O que foi feito
 
-**Sim e Ponto** (nome provisório, você já pediu para trocar): o casal guarda dinheiro, vê o que ele já paga e confere cada contrato antes de assinar. A frase do site é "Casem sem dever nada a ninguém."
+**Noivos em Dia** (nome provisório: a escolha é sua): o casal guarda dinheiro, vê o que ele já paga e confere cada contrato antes de assinar.
 
 Prints de 27/12/2026. Casal, convidados, fornecedores e valores são inventados.
 
@@ -35,11 +35,11 @@ O login só existe neste computador. Pode mexer à vontade.
 
 ## O site
 
-Nada fica preso na rolagem. O visitante escreve quanto já guardou e a primeira resposta sai na própria capa. Depois senta em uma cadeira do mapa e testa um contrato antes de criar conta.
+Nada fica preso na rolagem. Na capa, o casal salta na frente das letras, sem a bola dourada e sem o cartão de valor. A segunda tela perdeu o fundo amarelo: colorido é o que o dinheiro já paga, cinza é o que vem até o dia.
 
-- **Podemos fechar?** agora é um contrato no papel que se assina quando cabe. Avisa quando cabe apertado, quando sobram parcelas para depois da festa e qual seria o maior contrato possível.
-- **O convidado responde** virou bordô, com foto grande e só três falas.
-- **Entrem e mexam em tudo** mostra as partes do painel e do convite que antes ficavam escondidas.
+- **Podemos fechar?** é um contrato no papel que se assina quando cabe.
+- **Entrem e mexam em tudo** ficou só com A festa, Convidados e Presentes.
+- **O final** é uma foto de festa em tela cheia, com um botão e um rodapé pequeno.
 
 ![Página inicial](prints/01-inicio.jpg)
 ![Quanto o dinheiro já paga](prints/02-quanto-ja-da.jpg)
@@ -47,6 +47,7 @@ Nada fica preso na rolagem. O visitante escreve quanto já guardou e a primeira 
 ![O convite no celular](prints/04-convite-no-site.jpg)
 ![Podemos fechar? no site](prints/17-podemos-fechar-no-site.jpg)
 ![Exemplos abertos](prints/18-exemplos.jpg)
+![Final do site](prints/25-final.jpg)
 
 ## O sistema
 
@@ -59,17 +60,21 @@ A foto e o nome do casal, "Faltam 13 meses para o grande dia", uma única coisa 
 - Quem guardou, quanto e quando, com o caminho até a festa em um gráfico.
 - Onde o dinheiro está e como rende. As taxas vêm do Banco Central, e o rendimento é sempre estimativa, já sem o imposto.
 - **Conferir o saldo:** o casal digita o que aparece no banco e a tela ajuda a explicar a diferença.
-- **A pagar:** as parcelas e quanto sobra em cada mês.
+- **A pagar:** a próxima parcela no alto, com o dia em que vence, e tudo o que vocês fecharam. Cada parcela é uma ficha: tocar diz que foi paga.
+- **Registrar pagamento:** de uma vez ou parcelado; Pix, cartão, boleto ou dinheiro; quantas vezes, quando vence, entrada e juros. Se o parcelado sai mais caro, a tela diz quanto a mais.
+- Dá para dizer que uma parcela foi paga com **dinheiro de outro lugar**: ela conta como paga e não diminui o guardado.
 
 ![Dinheiro guardado](prints/06-dinheiro.jpg)
+![A pagar](prints/22-a-pagar.jpg)
+![Registrar um pagamento](prints/23-registrar-pagamento.jpg)
 
 ### Festa
-A lista em ordem de importância, cada item com foto. **O preço se muda tocando nele.** O dinheiro paga de cima para baixo, e a seta muda a ordem. O jantar pode ter preço por pessoa mais uma taxa fixa: quando alguém não vai, sai só o prato. Em **Podemos fechar?**, o casal põe a proposta do fornecedor antes de assinar e vê o mês mais apertado.
+Cada parte da festa tem foto e uma situação em uma palavra: **Pago, Pagando, Fechado, Venceu** ou **Falta fechar**, com quantas parcelas já foram e quando vence a próxima. O que se registra aqui já aparece no Dinheiro. O preço se muda tocando nele, e a seta sobe o que importa mais. Em **Testar proposta**, o casal põe o valor antes de assinar e vê o mês mais apertado.
 
 ![A lista da festa](prints/07-festa.jpg)
 ![Podemos fechar?](prints/08-podemos-fechar.jpg)
 
-### Fornecedores (novo)
+### Fornecedores
 - **Quem procurar primeiro:** pela antecedência com que cada tipo costuma ser fechado e pela data de vocês.
 - **Onde procurar:** mapa, Instagram, Casamentos.com.br e um pedido de indicação para os amigos. A busca abre fora do sistema.
 - **Cada um que vocês estão pensando:** proposta, o que cobra por fora, contato, dia da reunião e consulta do CNPJ.
@@ -81,15 +86,15 @@ A lista em ordem de importância, cada item com foto. **O preço se muda tocando
 ![Preparar a reunião](prints/20-reuniao.jpg)
 
 ### Convidados e mesas
-- **Lista nova:** quem vai, quem falta e quem não vai em uma barra que também filtra. Dá para pôr gente, marcar resposta e mandar o convite sem abrir outra janela.
-- Convite por família, com um link só dela.
-- Maquete do salão: dourado é lugar guardado, **verde é quem confirmou**. As velas acendem nas mesas que o dinheiro já paga.
-- "Sentar todo mundo" mantém cada família junta. Também dá para sentar um por um, mudar as mesas de lugar e imprimir a lista com as restrições de comida.
-- O casal decide se os convidados escolhem a própria cadeira.
+- **Pôr gente na lista** e **Para avisar o buffet** ficam no alto, lado a lado. O recado do buffet se copia com um toque.
+- A procura e os filtros ficam colados na lista. Convite por família, com um link só dela.
+- **Sentar é arrastar:** o nome vai até a mesa na maquete, ou de um cartão de mesa para outro. Também dá para tocar no nome e depois na mesa, ou levar a família inteira de uma vez.
+- **Arrumar o salão:** arrastar mesas novas para dentro, mudar de lugar, girar, copiar e pôr ou tirar lugares.
+- Verde é quem confirmou. O casal decide se os convidados escolhem a própria cadeira, e a lista das mesas se imprime.
 
 ![Lista de convidados](prints/21-convidados.jpg)
 ![Mapa de mesas](prints/09-mesas.jpg)
-![Uma mesa de perto](prints/10-mesa-de-perto.jpg)
+![Arrumar o salão](prints/24-arrumar-o-salao.jpg)
 
 ### Presentes
 - Montar a lista de uma vez, com fotos e a faixa de preço das lojas.

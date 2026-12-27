@@ -761,3 +761,12 @@ O plano atual de preços, presentes e lançamento fica em um documento separado,
 - **Preço por pessoa com taxa fixa:** a taxa fica separada (campo `Fixo`), para não encolher quando alguém não vai.
 - **Resposta de reunião:** se os dois escrevem na mesma pergunta, as duas respostas ficam. Sem conexão, o texto espera no aparelho.
 - **Planos:** mais de um, ainda sem definição do dono. O site não promete preço.
+
+## Pagamentos, mesas e site, nova rodada (27/12/2026, noite)
+
+- **Como paga:** cada item guarda por onde se paga, o preço à vista e cada parcela com valor e dia próprios. Juros são a diferença entre o parcelado e o preço à vista.
+- **Pago com dinheiro de outro lugar:** conta como pago na festa e não sai do guardado.
+- **Os dois mexendo ao mesmo tempo:** se um marca uma parcela enquanto o outro muda o pagamento, o sistema recusa e pede para olhar de novo. Nada se perde calado.
+- **Mesas:** arrastar funciona com mouse e dedo. Tocar no nome e na mesa continua valendo, para teclado e para quem não consegue arrastar.
+- **Nome:** "Sim e Ponto" saiu. "Noivos em Dia" está no lugar só até o dono escolher. INPI não consultado, nada registrado.
+- **Site:** saíram a bola dourada, o cartão de valor da capa e o fundo amarelo da segunda tela.

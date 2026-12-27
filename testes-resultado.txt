@@ -1,13 +1,15 @@
-Testes automáticos em 27/12/2026, versão com fornecedores
+Resultado de 27/12/2026, noite
 
-Servidor (C# com PostgreSQL de verdade): 166 aprovados, 0 com falha
-Contas, fornecedores, mesas e regras do site (JavaScript): 93 aprovados, 0 com falha
-Caminhos completos no navegador, com contas de teste: 5 de 5
-  1. conta nova, item da festa, fornecedor com CNPJ, reunião, escolha e convidados
-  2. resposta sem conexão, duas pessoas na mesma pergunta, toque duplo, desfazer com a cadeira
-  3. presente de valor livre, link de loja e lembrete na agenda
-  4. presente parado, soltar
-  5. chave Pix, presente pago e conferido
+Servidor (C# com PostgreSQL de verdade): 176 aprovados, 0 com falha
+Contas, pagamentos, fornecedores, mesas e regras do site (JavaScript): 102 aprovados, 0 com falha
+Caminhos completos no navegador, com contas de teste: 6 de 6
+  1. pagamento parcelado, parcela paga, desfazer, convite com acompanhantes, salão novo e família sentada
+  2. conta nova, item da festa, fornecedor com CNPJ, reunião, escolha e convidados
+  3. resposta sem conexão, duas pessoas na mesma pergunta, toque duplo, desfazer com a cadeira
+  4. presente de valor livre, link de loja e lembrete na agenda
+  5. presente parado, soltar
+  6. chave Pix, presente pago e conferido
+Arrastar de verdade, com mouse e com dedo imitado: pessoa até a mesa, família junta, peça nova no salão. Tudo certo.
 
-A maquete 3D não foi testada de novo nesta rodada, só fotografada: nela mudou apenas a cor da lista.
+Três revisores novos acharam 26 pontos. Todos os graves e médios foram corrigidos nesta rodada.
 Não testado: celular simples de verdade, leitor de tela, e-mails e fotos com chaves reais.
