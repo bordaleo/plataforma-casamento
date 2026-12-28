@@ -1,22 +1,22 @@
 # Publicar no Render
 
-Nada foi publicado ainda. O arquivo `render.yaml` já descreve o servidor. Falta escolher o plano, criar o banco e preencher os valores abaixo no painel do Render. **Nenhum deles vai para o git, nem para uma conversa.**
+Nada foi publicado ainda. O arquivo `render.yaml` já descreve o servidor. O caminho é o **grátis**: o site no Render e o banco no Neon. Falta criar os dois e preencher os valores abaixo no painel do Render. **Nenhum deles vai para o git, nem para uma conversa.**
 
 ## Passos, na ordem
 
 1. **Resolver o que segura a publicação**, no fim desta página.
-2. **Criar o banco:** no Render, um PostgreSQL na região Virginia, a mesma do site. Em "Database", o nome precisa começar com `casamento_`, por exemplo `casamento_site`.
-3. **Copiar o endereço interno do banco** ("Internal Database URL") e separar as partes. Ele vem como `postgresql://USUARIO:SENHA@SERVIDOR/BANCO` e vira `Host=SERVIDOR;Port=5432;Database=BANCO;Username=USUARIO;Password=SENHA`.
-4. **Criar o serviço pelo `render.yaml`** ("New", depois "Blueprint", e escolher o repositório). O Render pede os valores da tabela abaixo. Ao terminar de criar, ele pode já fazer a primeira publicação.
+2. **Criar o banco no Neon**, em um projeto só deste site, na região AWS US East (N. Virginia), perto do Render. O nome do banco precisa começar com `casamento_`, por exemplo `casamento_site`. O banco grátis do Render não serve: ele vence em 30 dias.
+3. **Copiar o endereço do banco** com "Connection pooling" desligado: o servidor não pode ter `-pooler` no nome, porque o preparo do banco pede conexão direta. Ele vem como `postgresql://USUARIO:SENHA@SERVIDOR/BANCO?...` e vira `Host=SERVIDOR;Port=5432;Database=BANCO;Username=USUARIO;Password=SENHA;SSL Mode=VerifyFull;Channel Binding=Require`.
+4. **Criar o serviço pelo `render.yaml`** ("New", depois "Blueprint", e escolher o repositório). Usem um **workspace do Render só para este site**: as 750 horas grátis do mês são somadas por workspace, e quando acabam o Render suspende todos os serviços grátis dele até o mês seguinte. O Render pede os valores da tabela abaixo. Ao terminar de criar, ele pode já fazer a primeira publicação.
 5. **Conferir `EnderecoPublico`** com o endereço que o Render deu ao site. Se o nome já estava em uso, ele vem com letras a mais: corrijam o valor.
-6. **Publicar à mão:** "Manual Deploy", na página do serviço. É assim também nas próximas vezes, porque a publicação automática está desligada. O banco é preparado sozinho antes de o site abrir.
+6. **Publicar à mão:** "Manual Deploy", na página do serviço. É assim também nas próximas vezes, porque a publicação automática está desligada. O banco é preparado sozinho enquanto o site abre (`MigrarAoAbrir`). Se o preparo falhar, o site novo não abre e o motivo aparece no registro.
 7. **Conferir:** abrir `/saude`, criar uma conta de teste, confirmar com o código que chega por e-mail, pedir outra senha, enviar uma foto e abrir o site do casal no celular.
 
 ## O que preencher
 
 | Nome no Render | Formato | Se faltar |
 |---|---|---|
-| `ConnectionStrings__Banco` | `Host=...;Port=5432;Database=casamento_...;Username=...;Password=...` O endereço que começa com `postgres://` não serve. O nome do banco precisa começar com `casamento_` | O site não sobe |
+| `ConnectionStrings__Banco` | `Host=...;Port=5432;Database=casamento_...;Username=...;Password=...;SSL Mode=VerifyFull;Channel Binding=Require` O endereço que começa com `postgresql://` não serve. O nome do banco precisa começar com `casamento_` | O site não sobe |
 | `EnderecoPublico` | `https://endereco-do-site`, sem barra no fim | O site não sobe |
 | `Email__Remetente` | um e-mail já confirmado no Brevo | Nenhum e-mail sai: **ninguém consegue abrir conta nova** nem criar outra senha |
 | `Brevo__ApiKey` | chave de API do Brevo, só deste projeto | Igual |
@@ -26,11 +26,23 @@ Nada foi publicado ainda. O arquivo `render.yaml` já descreve o servidor. Falta
 
 Sem as chaves de e-mail o site abre, mas o código de confirmação não chega e ninguém começa uma conta. Sem as de fotos, só as fotos param. O registro do servidor diz o que falta, sem mostrar valor nenhum.
 
-Já vêm prontos no `render.yaml`: `AtrasDeProxy=true`, `Email__Provedor=brevo` e `Fotos__Provedor=cloudinary`.
+Já vêm prontos no `render.yaml`: `MigrarAoAbrir=true`, `AtrasDeProxy=true`, `Email__Provedor=brevo` e `Fotos__Provedor=cloudinary`.
+
+## Limites do caminho grátis
+
+Conferidos nas páginas do Render e do Neon em 27/12/2026.
+
+- **O site dorme** depois de 15 minutos sem visita. A primeira visita seguinte espera cerca de 1 minuto. Para testar serve; para convidados de verdade, não.
+- **Ao dormir, os limites guardados na memória voltam a zero:** as tentativas de senha por minuto e os códigos e pedidos de senha do dia. O bloqueio de uma conta após 5 senhas erradas fica no banco e continua valendo.
+- **O banco também dorme**, depois de 5 minutos parado, e acorda em menos de um segundo. O site solta as conexões paradas em cerca de 2 minutos e espera até 30 segundos por uma nova.
+- **O Render pergunta por `/vivo`, que não toca no banco.** `/saude` toca: serve para conferir à mão. Não ponham um vigia automático nele, porque ele gastaria as horas do banco.
+- **O banco grátis tem** 1 GB, 100 CU-horas (a medida de uso do Neon) e 5 GB de tráfego por mês. Se as CU-horas ou o tráfego acabam, ele para até o mês seguinte. Nada é apagado.
+- **Cópia do banco: é à mão.** O Neon grátis só volta até 6 horas atrás. Façam uma cópia por semana e antes de cada publicação, com o `pg_dump` da mesma versão do banco ou mais nova. Ele pede a senha na hora: `pg_dump -W -Fc -f copia.dump "host=SERVIDOR dbname=BANCO user=USUARIO sslmode=require"`. A cópia tem dados de pessoas: fica fora do git e em lugar protegido.
+
+**Para sair do grátis:** trocar `plan` no `render.yaml`. No plano pago, o preparo do banco pode voltar para antes da publicação: tirem `MigrarAoAbrir` e usem `preDeployCommand: dotnet Plataforma.Web.dll --migrar`.
 
 ## Cuidados
 
-- **Plano:** o preparo do banco antes de cada publicação (`preDeployCommand`) só existe em plano pago. O `render.yaml` pede o menor deles, `0.5c-512mb`.
 - **Porta:** o site escuta na 10000, o padrão do Render. Não mudem `PORT` no painel.
 - **Fotos:** o disco do Render se apaga a cada publicação. Por isso as fotos ficam no Cloudinary.
 - **Códigos por e-mail:** o site manda no máximo 200 códigos de confirmação por dia, e até 40 deles para a mesma rede. Os e-mails de senha têm limite próprio, de 40 pedidos por dia em cada rede (`Limites__SenhaPorRede`), mas não há um teto para o site todo. Por isso, muitas redes ao mesmo tempo ainda podem gastar a cota do Brevo: acompanhem o uso por lá. Com um plano maior, aumentem em `Limites__CodigosPorDia`.
@@ -38,8 +50,8 @@ Já vêm prontos no `render.yaml`: `AtrasDeProxy=true`, `Email__Provedor=brevo` 
 
 ## O que segura a publicação
 
-- **Decisões do dono:** o nome final e o plano pago do Render.
+- **Contas e chaves:** o banco no Neon, o workspace no Render e as chaves do Brevo e do Cloudinary, criados pelo dono.
 
 ## O que ainda não foi testado
 
-A montagem com Docker, o Render, o envio real de e-mail e o Cloudinary real. O site foi aberto em modo de produção neste computador, sem Docker.
+A montagem com Docker, o Render, o Neon, o envio real de e-mail e o Cloudinary real. O site foi aberto em modo de produção neste computador, sem Docker.

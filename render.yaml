@@ -1,18 +1,19 @@
-# NÃO PUBLICADO. Precisa de plano pago, por causa do preDeployCommand, e de chaves próprias. Os valores com "sync: false" são preenchidos no painel do Render: veja PUBLICAR.md.
+# NÃO PUBLICADO. Plano grátis, com o banco no Neon e chaves próprias. Os valores com "sync: false" são preenchidos no painel do Render: veja PUBLICAR.md.
 services:
   - type: web
     name: daqui-ao-altar
     runtime: docker
     region: virginia
-    plan: 0.5c-512mb
+    plan: free
     autoDeployTrigger: "off"
-    healthCheckPath: /saude
-    preDeployCommand: dotnet Plataforma.Web.dll --migrar
+    healthCheckPath: /vivo   # não toca no banco: assim ele dorme quando ninguém visita
     envVars:
-      - key: ConnectionStrings__Banco   # Host=...;Port=5432;Database=casamento_...;Username=...;Password=...  (o endereço postgres:// do Render não serve)
+      - key: ConnectionStrings__Banco   # Host=...;Port=5432;Database=casamento_...;Username=...;Password=...;SSL Mode=VerifyFull;Channel Binding=Require  (o endereço postgresql:// do Neon não serve)
         sync: false
       - key: EnderecoPublico
         sync: false
+      - key: MigrarAoAbrir   # prepara o banco antes de abrir. No plano pago dá para trocar por preDeployCommand: dotnet Plataforma.Web.dll --migrar
+        value: "true"
       - key: AtrasDeProxy
         value: "true"
       - key: Email__Provedor

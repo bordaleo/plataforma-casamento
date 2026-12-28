@@ -76,13 +76,18 @@ public class Site : WebApplicationFactory<Program>, IAsyncLifetime
         b.UseSetting("Limites:CodigosPorDia", "100000");
         b.UseSetting("Limites:SenhaPorRede", "100000");
         // Um site mínimo: os testes daqui são do servidor. As telas têm os próprios testes em web/testes.
-        var paginas = Directory.CreateDirectory(Path.Combine(PastaDeEmails, "site")).FullName;
-        foreach (var p in new[] { "index", "entrar", "painel", "convite", "404", "erro" }) File.WriteAllText(Path.Combine(paginas, p + ".html"), $"<h1>página {p}</h1>");
-        File.WriteAllText(Path.Combine(paginas, "casamento.html"), "<title>TITULO_DO_CASAL</title><meta content=\"DETALHES_DO_CASAL\"><meta content=\"IMAGEM_DO_CASAL\">");
-        b.UseSetting("Site:Pasta", paginas);
+        b.UseSetting("Site:Pasta", Paginas(Path.Combine(PastaDeEmails, "site")));
         b.UseSetting("Taxas:Endereco", "");   // os testes não dependem da internet
         b.UseSetting("Email:Pasta", PastaDeEmails);
         b.UseSetting("Fotos:Pasta", Path.Combine(PastaDeEmails, "fotos"));
+    }
+
+    public static string Paginas(string pasta)
+    {
+        Directory.CreateDirectory(pasta);
+        foreach (var p in new[] { "index", "entrar", "painel", "convite", "404", "erro" }) File.WriteAllText(Path.Combine(pasta, p + ".html"), $"<h1>página {p}</h1>");
+        File.WriteAllText(Path.Combine(pasta, "casamento.html"), "<title>TITULO_DO_CASAL</title><meta content=\"DETALHES_DO_CASAL\"><meta content=\"IMAGEM_DO_CASAL\">");
+        return pasta;
     }
 
     public async Task<T> NoBanco<T>(Func<AppDb, Task<T>> f)

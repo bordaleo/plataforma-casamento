@@ -13,8 +13,8 @@ var builder = WebApplication.CreateBuilder(args);
 var config = builder.Configuration;
 
 builder.Services.AddAntiforgery();
-builder.Services.AddDbContext<AppDb>((s, o) => o.UseNpgsql(s.GetRequiredService<IConfiguration>().GetConnectionString("Banco")
-    ?? throw new InvalidOperationException("Falta a configuração ConnectionStrings:Banco.")));
+builder.Services.AddDbContext<AppDb>((s, o) => o.UseNpgsql(Configuracao.Conexao(s.GetRequiredService<IConfiguration>().GetConnectionString("Banco")
+    ?? throw new InvalidOperationException("Falta a configuração ConnectionStrings:Banco."))));
 builder.Services.AddDataProtection().PersistKeysToDbContext<AppDb>().SetApplicationName("plataforma-casamento");
 
 builder.Services.AddAuthentication(IdentityConstants.ApplicationScheme).AddIdentityCookies();
@@ -92,8 +92,9 @@ var app = builder.Build();
 if (!app.Environment.IsDevelopment() && !args.Contains("--migrar") && string.IsNullOrWhiteSpace(config["EnderecoPublico"]))
     throw new InvalidOperationException("Falta a configuração EnderecoPublico, usada nos links de senha e convite.");
 
-// "--migrar" prepara o banco e sai. Em desenvolvimento isso acontece sozinho ao abrir.
-if (args.Contains("--migrar") || app.Environment.IsDevelopment())
+// "--migrar" prepara o banco e sai. Com MigrarAoAbrir, o site prepara o banco e abre: serve onde não há um passo antes de publicar.
+// Em desenvolvimento isso acontece sozinho. Se o preparo falhar, o site não abre.
+if (args.Contains("--migrar") || config.GetValue<bool>("MigrarAoAbrir") || app.Environment.IsDevelopment())
 {
     await using var escopo = app.Services.CreateAsyncScope();
     var db = escopo.ServiceProvider.GetRequiredService<AppDb>();
@@ -139,6 +140,7 @@ app.UseAuthorization();
 app.UseRateLimiter();
 app.UseAntiforgery();
 
+app.MapGet("/vivo", () => Results.Text("ok"));   // para o servidor perguntar toda hora sem acordar o banco
 app.MapGet("/saude", async (AppDb db) => await db.Database.CanConnectAsync() ? Results.Text("ok") : Results.StatusCode(503));
 app.MapConta();
 app.MapEvento();

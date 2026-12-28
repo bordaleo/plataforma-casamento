@@ -17,7 +17,7 @@ Posicionamento: ajudar o casal a **pagar o casamento sem se endividar**, com sit
 | Linguagem | **C# com ASP.NET Core** (.NET 10) |
 | Telas | Blazor, com páginas prontas no servidor e interatividade só onde precisa; Tailwind; PWA. **Atualização de 27/12: saíram Blazor e Tailwind.** As telas são Astro com React, em JavaScript, e o visual é próprio |
 | Banco | **PostgreSQL**, com Entity Framework Core |
-| Hospedagem | **Render, por enquanto (só plano pago)**, via Docker, região Virginia (não há região no Brasil) |
+| Hospedagem | **Render, por enquanto (só plano pago)**, via Docker, região Virginia (não há região no Brasil). **Atualização de 27/12/2026: por pedido do dono, começa no plano grátis, com o banco no Neon grátis; passos e limites no PUBLICAR.md** |
 | Fotos | **Cloudinary** (atualização da noite; antes a proposta era Cloudflare R2). O disco do Render é apagado a cada publicação |
 | E-mails | **Brevo** (atualização da noite; antes a proposta era Resend) |
 | Testes | xUnit, com foco em dinheiro e separação entre casais |
