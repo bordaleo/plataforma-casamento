@@ -74,6 +74,7 @@ public class Site : WebApplicationFactory<Program>, IAsyncLifetime
         b.UseSetting("Limites:ConvidadoPorMinuto", "100000");
         b.UseSetting("Limites:CodigosPorRede", "100000");
         b.UseSetting("Limites:CodigosPorDia", "100000");
+        b.UseSetting("Limites:SenhaPorRede", "100000");
         // Um site mínimo: os testes daqui são do servidor. As telas têm os próprios testes em web/testes.
         var paginas = Directory.CreateDirectory(Path.Combine(PastaDeEmails, "site")).FullName;
         foreach (var p in new[] { "index", "entrar", "painel", "convite", "404", "erro" }) File.WriteAllText(Path.Combine(paginas, p + ".html"), $"<h1>página {p}</h1>");

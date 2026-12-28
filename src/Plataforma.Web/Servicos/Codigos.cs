@@ -11,13 +11,11 @@ namespace Plataforma.Web.Servicos;
 /// O código de seis números que prova que o e-mail é de quem abriu a conta. Nada fica guardado: ele é calculado do endereço, da
 /// hora e do carimbo de segurança da conta, que só o servidor conhece. Deixa de valer com o tempo ou quando um dos dois muda.
 /// </summary>
-public class Codigos(UserManager<Usuario> usuarios, Correio correio, LimiteDeCodigos envios, LimiteDeCodigosPorRede porRede, LimiteDeCodigosPorDia porDia,
-    LimiteDeTentativasDoCodigo tentativas, TimeProvider tempo, IOptions<Marca> marca)
+public class Codigos(UserManager<Usuario> usuarios, Correio correio, LimiteDeCodigos envios, LimiteDeCodigosPorRede porRede,
+    LimiteDeCodigosPorRedeNoDia porRedeNoDia, LimiteDeCodigosPorDia porDia, LimiteDeTentativasDoCodigo tentativas, TimeProvider tempo, IOptions<Marca> marca)
 {
     // Vale de 30 a 40 minutos. O código padrão do Identity morre em 6, e há caixas que seguram por mais que isso a primeira mensagem de um remetente novo.
     private const int Passo = 10 * 60, Anteriores = 3;
-
-    private static string Rede(HttpContext http) => http.Connection.RemoteIpAddress?.ToString() ?? "?";
 
     private static string Calcular(Usuario u, long passo)
     {
@@ -27,31 +25,49 @@ public class Codigos(UserManager<Usuario> usuarios, Correio correio, LimiteDeCod
 
     private long Agora => tempo.GetUtcNow().ToUnixTimeSeconds() / Passo;
 
-    public bool PodeMandar(string usuarioId, string email, HttpContext http)
+    /// <summary>Gasta uma vez de cada limite, ou nenhuma. Nulo se pode mandar: a pessoa que já recebeu vários e a que ficou sem vaga leem textos diferentes.</summary>
+    public string? SemVez(string usuarioId, string email, HttpContext http)
     {
-        if (!envios.PodeOsDois(usuarioId, email)) return false;
-        if (!porRede.Pode(Rede(http))) { envios.DevolverOsDois(usuarioId, email); return false; }
-        if (porDia.Pode("todos")) return true;
+        var rede = Rede.De(http);
+        if (!envios.PodeOsDois(usuarioId, email)) return "codigosdemais";
+        if (porRede.Pode(rede))
+        {
+            if (porRedeNoDia.Pode(rede))
+            {
+                if (porDia.Pode("todos")) return null;
+                porRedeNoDia.Devolver(rede);
+            }
+            porRede.Devolver(rede);
+        }
         envios.DevolverOsDois(usuarioId, email);
-        porRede.Devolver(Rede(http));
-        return false;
+        return "semvaga";
     }
 
-    public bool Mandar(Usuario u, HttpContext http, bool jaContou = false)
+    /// <summary>Nada saiu: a vez volta para todos.</summary>
+    public void Devolver(string usuarioId, string email, string rede)
     {
-        if (!jaContou && !PodeMandar(u.Id, u.Email!, http)) return false;
-        var (id, email, rede) = (u.Id, u.Email!, Rede(http));
+        envios.DevolverOsDois(usuarioId, email);
+        porRede.Devolver(rede);
+        porRedeNoDia.Devolver(rede);
+        porDia.Devolver("todos");
+    }
+
+    /// <summary>Põe o código na fila do correio. Nulo se deu certo.</summary>
+    public string? Mandar(Usuario u, HttpContext http, bool jaContou = false)
+    {
+        if (!jaContou && SemVez(u.Id, u.Email!, http) is { } erro) return erro;
+        var (id, email, rede) = (u.Id, u.Email!, Rede.De(http));
         // O código fica fora do assunto, que vai para o registro quando o envio falha.
         correio.Mandar(new(email, $"Confirme o seu e-mail no {marca.Value.Nome}",
             $"Oi.\n\nO código para confirmar o seu e-mail é:\n\n{Calcular(u, Agora)}\n\nDigite na página que ficou aberta. Ele vale por meia hora.\n\nSe não foi você, pode ignorar. Não passe este código a ninguém."),
-            seFalhar: () => { envios.DevolverOsDois(id, email); porRede.Devolver(rede); porDia.Devolver("todos"); });
-        return true;
+            seFalhar: () => Devolver(id, email, rede));
+        return null;
     }
 
     /// <summary>Confere o código e confirma o e-mail. Nulo se deu certo.</summary>
     public async Task<string?> Erro(Usuario u, string codigo)
     {
-        if (!tentativas.PodeOsDois(u.Id, u.Email!)) return "codigotravado";   // gasta a vez antes de conferir
+        if (!tentativas.Pode(u.Id)) return "codigotravado";   // gasta a vez antes de conferir
         var digitado = Encoding.ASCII.GetBytes(string.Concat(codigo.Where(char.IsAsciiDigit)));
         var confere = false;
         for (var i = 0; i <= Anteriores; i++) confere |= CryptographicOperations.FixedTimeEquals(digitado, Encoding.ASCII.GetBytes(Calcular(u, Agora - i)));

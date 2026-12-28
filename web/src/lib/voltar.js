@@ -8,6 +8,9 @@ export const paraOnde = (pedido, esperando) => pedido || (ehConvite(esperando) ?
 /** Só caminhos deste site: um link não pode levar a outro lugar. */
 export const daqui = (caminho) => (/^\/(?![/\\])[^\s\p{Cc}]*$/u.test(caminho ?? '') ? caminho : '/painel');
 
+/** Depois de confirmar o e-mail: quem veio de um convite, fechou a página e voltou pelo painel ainda vai para o convite. */
+export const depoisDeConfirmar = (pedido, esperando) => { const para = daqui(pedido); return ['/painel', '/eventos'].includes(para) && ehConvite(esperando) ? esperando : para; };
+
 /** Espera 2 horas, o mesmo que vale o link da senha. Depois disso, quem entrar neste aparelho pode ser outra pessoa. */
 const PRAZO = 2 * 60 * 60 * 1000;
 export const conviteEsperando = {

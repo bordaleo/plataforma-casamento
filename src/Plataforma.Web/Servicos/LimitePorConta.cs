@@ -1,3 +1,5 @@
+using System.Net;
+
 namespace Plataforma.Web.Servicos;
 
 /// <summary>Conta tentativas por conta, na memória. O que já venceu sai quando a lista cresce.</summary>
@@ -25,7 +27,7 @@ public abstract class LimitePorConta(TimeProvider tempo, int maximo, TimeSpan ja
     }
 
     /// <summary>
-    /// Conta pela pessoa e também pela caixa de e-mail: trocar de conta não rende mais mensagens nem mais chutes ao mesmo endereço.
+    /// Conta pela pessoa e também pela caixa de e-mail: trocar de conta não rende mais mensagens ao mesmo endereço.
     /// </summary>
     public bool PodeOsDois(string usuarioId, string email)
     {
@@ -63,10 +65,31 @@ public class LimiteDaConfirmacao(TimeProvider tempo) : LimitePorConta(tempo, 5, 
 /// <summary>Códigos de confirmação por hora, pela conta e pela caixa de e-mail.</summary>
 public class LimiteDeCodigos(TimeProvider tempo) : LimitePorConta(tempo, 5, TimeSpan.FromHours(1));
 
-/// <summary>Códigos pedidos da mesma rede. É folgado porque um celular pode dividir o endereço com muita gente.</summary>
+/// <summary>Códigos pedidos da mesma rede em uma hora. É folgado porque um celular pode dividir o endereço com muita gente.</summary>
 public class LimiteDeCodigosPorRede(TimeProvider tempo, IConfiguration config) : LimitePorConta(tempo, config.GetValue("Limites:CodigosPorRede", 30), TimeSpan.FromHours(1));
 
-/// <summary>Teto do dia para o site todo, abaixo da cota do serviço de e-mail: sobra espaço para os avisos de senha e de Pix.</summary>
+/// <summary>A mesma rede fica com um quinto do dia, no máximo: sozinha, ela não fecha o cadastro dos outros.</summary>
+public class LimiteDeCodigosPorRedeNoDia(TimeProvider tempo, IConfiguration config) : LimitePorConta(tempo, Math.Max(1, config.GetValue("Limites:CodigosPorDia", 200) / 5), TimeSpan.FromDays(1));
+
+/// <summary>Pedidos de senha da mesma rede em um dia. É separado dos códigos: quem gasta os cadastros não tira o link de quem esqueceu a senha.</summary>
+public class LimiteDeSenhaPorRede(TimeProvider tempo, IConfiguration config) : LimitePorConta(tempo, config.GetValue("Limites:SenhaPorRede", 40), TimeSpan.FromDays(1));
+
+/// <summary>Teto do dia para os códigos do site todo. Os avisos de senha e de Pix não entram nesta conta.</summary>
 public class LimiteDeCodigosPorDia(TimeProvider tempo, IConfiguration config) : LimitePorConta(tempo, config.GetValue("Limites:CodigosPorDia", 200), TimeSpan.FromDays(1));
 
+/// <summary>Chutes por conta, e só por ela: errar em uma conta não pode travar o código certo de outra.</summary>
 public class LimiteDeTentativasDoCodigo(TimeProvider tempo) : LimitePorConta(tempo, 10, TimeSpan.FromHours(1));
+
+/// <summary>De que rede veio o pedido. Em IPv6 uma casa tem bilhões de endereços, então conta o pedaço que é dela (/64).</summary>
+public static class Rede
+{
+    public static string De(HttpContext http) => De(http.Connection.RemoteIpAddress);
+
+    public static string De(IPAddress? ip)
+    {
+        if (ip is null) return "?";
+        if (ip.IsIPv4MappedToIPv6) ip = ip.MapToIPv4();
+        var b = ip.GetAddressBytes();
+        return b.Length == 4 ? ip.ToString() : Convert.ToHexString(b, 0, 8);
+    }
+}

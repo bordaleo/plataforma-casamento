@@ -61,7 +61,9 @@ builder.Services.AddSingleton<LimiteDeSenha>();
 builder.Services.AddSingleton<LimiteDaConfirmacao>();
 builder.Services.AddSingleton<LimiteDeCodigos>();
 builder.Services.AddSingleton<LimiteDeCodigosPorRede>();
+builder.Services.AddSingleton<LimiteDeCodigosPorRedeNoDia>();
 builder.Services.AddSingleton<LimiteDeCodigosPorDia>();
+builder.Services.AddSingleton<LimiteDeSenhaPorRede>();
 builder.Services.AddSingleton<LimiteDeTentativasDoCodigo>();
 builder.Services.AddScoped<Codigos>();
 builder.Services.AddSingleton<Correio>();
@@ -78,11 +80,11 @@ builder.Services.AddRateLimiter(o =>
     o.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
     var porConvidado = config.GetValue("Limites:ConvidadoPorMinuto", 60);   // uma família inteira pode estar na mesma rede
     o.AddPolicy("convidado", http => RateLimitPartition.GetFixedWindowLimiter(
-        http.Connection.RemoteIpAddress?.ToString() ?? "?", _ => new() { PermitLimit = porConvidado, Window = TimeSpan.FromMinutes(1) }));
+        Rede.De(http), _ => new() { PermitLimit = porConvidado, Window = TimeSpan.FromMinutes(1) }));
     o.AddPolicy("link", http => RateLimitPartition.GetFixedWindowLimiter(
         http.User.Id() ?? "?", _ => new() { PermitLimit = 12, Window = TimeSpan.FromMinutes(1) }));   // cada um visita uma loja: por pessoa, não por rede
     o.AddPolicy("conta", http => RateLimitPartition.GetFixedWindowLimiter(
-        http.Connection.RemoteIpAddress?.ToString() ?? "?",
+        Rede.De(http),
         _ => new() { PermitLimit = tentativas, Window = TimeSpan.FromMinutes(1) }));
 });
 

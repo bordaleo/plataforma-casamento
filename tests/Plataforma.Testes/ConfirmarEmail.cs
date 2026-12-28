@@ -171,6 +171,129 @@ public class ConfirmarEmail(Site site)
         public override DateTimeOffset GetUtcNow() => base.GetUtcNow() + Passou;
     }
 
+    // Um site com limites pequenos, em que cada pedido diz de que rede vem.
+    private (WebApplicationFactory<Program> Outro, RelogioDeTeste Relogio) ComLimites(Dictionary<string, string> limites, IEnviaEmail? correio = null)
+    {
+        var relogio = new RelogioDeTeste();
+        return (site.WithWebHostBuilder(b =>
+        {
+            b.UseSetting("AtrasDeProxy", "true");
+            foreach (var (k, v) in limites) b.UseSetting("Limites:" + k, v);
+            b.ConfigureTestServices(s => { s.AddSingleton<TimeProvider>(relogio); if (correio is not null) s.AddSingleton(correio); });
+        }), relogio);
+    }
+
+    private static Navegador Da(WebApplicationFactory<Program> onde, string rede)
+    {
+        var h = onde.CreateClient(new() { AllowAutoRedirect = false });
+        h.DefaultRequestHeaders.Add("X-Forwarded-For", rede);
+        h.DefaultRequestHeaders.Add("X-Forwarded-Proto", "http");
+        return new(h);
+    }
+
+    private static async Task<string> Criar(Navegador n, string? email = null)
+    {
+        var destino = (await n.Enviar("/conta/criar", new() { ["nome"] = "Lia", ["email"] = email ?? Novo(), ["senha"] = Senha })).Destino!;
+        return Regex.Match(destino, "aviso=(.*)$").Groups[1].Value;
+    }
+
+    [Fact]
+    public async Task Cada_rede_tem_uma_fatia_do_dia_e_o_site_tem_um_teto()
+    {
+        var (outro, relogio) = ComLimites(new() { ["CodigosPorRede"] = "3", ["CodigosPorDia"] = "20" });   // a fatia de cada rede é 4
+        await using var _ = outro;
+        for (var i = 1; i <= 3; i++) Assert.Equal("codigo", await Criar(Da(outro, $"2001:db8:1:1::{i}")));   // endereços diferentes da mesma casa
+        Assert.Equal("semvaga", await Criar(Da(outro, "2001:db8:1:1::9")));   // acabou a hora
+        relogio.Passou += TimeSpan.FromMinutes(61);
+        Assert.Equal("codigo", await Criar(Da(outro, "2001:db8:1:1::a")));
+        Assert.Equal("semvaga", await Criar(Da(outro, "2001:db8:1:1::b")));   // acabou a fatia do dia
+        foreach (var rede in new[] { "200.1.1.1", "200.1.1.2", "200.1.1.3", "2001:db8:1:2::1" })
+        {
+            for (var i = 0; i < 3; i++) Assert.Equal("codigo", await Criar(Da(outro, rede)));
+        }
+        relogio.Passou += TimeSpan.FromMinutes(61);
+        foreach (var rede in new[] { "200.1.1.1", "200.1.1.2", "200.1.1.3", "2001:db8:1:2::1" }) Assert.Equal("codigo", await Criar(Da(outro, rede)));
+        var tarde = Da(outro, "200.1.1.4");
+        Assert.Equal("semvaga", await Criar(tarde));   // foram os 20 do site
+        Assert.Contains("erro=semvaga", await Manda(tarde, "/conta/codigo", []));
+        Assert.Contains("erro=trocadepois", await Manda(tarde, "/conta/email", new() { ["email"] = Novo() }));
+        relogio.Passou += TimeSpan.FromDays(1);
+        Assert.Contains("aviso=codigo", await Manda(tarde, "/conta/codigo", []));
+    }
+
+    [Fact]
+    public async Task Codigo_que_nao_saiu_e_troca_recusada_devolvem_a_vez()
+    {
+        var servico = new CorreioFora();
+        var (outro, _) = ComLimites(new() { ["CodigosPorRede"] = "2", ["CodigosPorDia"] = "10" }, servico);   // a fatia de cada rede também é 2
+        await using var __ = outro;
+        var n = Da(outro, "200.2.2.2");
+        var ocupado = await site.Abrir().CriarConta("Outra");
+        Assert.Equal("codigo", await Criar(n));
+        for (var i = 1; i <= 12; i++)   // mais que qualquer um dos limites
+        {
+            for (var espera = 0; espera < 200 && servico.Falhou < i; espera++) await Task.Delay(20);
+            await Task.Delay(50);   // a vez volta logo depois da falha
+            Assert.Contains("aviso=codigo", await Manda(n, "/conta/codigo", []));
+        }
+        for (var espera = 0; espera < 200 && servico.Falhou < 13; espera++) await Task.Delay(20);
+        await Task.Delay(50);
+        servico.NoAr = true;
+        for (var i = 0; i < 12; i++) Assert.Contains("erro=emailusado", await Manda(n, "/conta/email", new() { ["email"] = ocupado }));
+        for (var i = 0; i < 2; i++) Assert.Contains("aviso=codigo", await Manda(n, "/conta/codigo", []));
+        Assert.Contains("erro=semvaga", await Manda(n, "/conta/codigo", []));   // o que saiu continua contando
+    }
+
+    private class CorreioFora : IEnviaEmail
+    {
+        public volatile bool NoAr;
+        public volatile int Falhou;
+        public Task Enviar(Email email, CancellationToken ct = default)
+        {
+            if (NoAr) return Task.CompletedTask;
+            Falhou++;
+            throw new HttpRequestException("fora do ar");
+        }
+    }
+
+    [Fact]
+    public async Task Pedidos_de_senha_contam_por_rede_sem_dizer_quem_tem_conta()
+    {
+        var (outro, relogio) = ComLimites(new() { ["SenhaPorRede"] = "3", ["CodigosPorRede"] = "1" });
+        await using var _ = outro;
+        var email = await site.Abrir().CriarConta("Lia");
+        async Task<string> Pedir(string rede, string de) => (await Da(outro, rede).Enviar("/conta/esqueci", new() { ["email"] = de })).Destino!;
+        for (var i = 0; i < 3; i++) Assert.Equal("/entrar?aviso=email-enviado", await Pedir("200.3.3.3", Novo()));   // contas que não existem também contam
+        Assert.Equal("/esqueci-a-senha?erro=senhasdemais", await Pedir("200.3.3.3", Novo()));
+        Assert.Equal("/esqueci-a-senha?erro=senhasdemais", await Pedir("200.3.3.3", email));
+        Assert.Equal("codigo", await Criar(Da(outro, "200.3.3.3")));   // cadastro e senha não gastam a vez um do outro
+        Assert.Equal("semvaga", await Criar(Da(outro, "200.3.3.3")));
+        Assert.Equal("/entrar?aviso=email-enviado", await Pedir("200.3.3.4", email));
+        Assert.Contains("/nova-senha?", (await site.EmailsPara(email))[0]);
+        relogio.Passou += TimeSpan.FromHours(25);
+        Assert.Equal("/entrar?aviso=email-enviado", await Pedir("200.3.3.3", Novo()));
+    }
+
+    /// <summary>"lia+x" chega à caixa de "lia", mas quem abre uma conta assim não pode travar a dela.</summary>
+    [Fact]
+    public async Task Outra_conta_da_mesma_caixa_nao_trava_o_codigo_nem_a_senha_de_ninguem()
+    {
+        var nome = $"{Guid.NewGuid():N}";
+        var (outra, dona, email, apelido) = (site.Abrir(), site.Abrir(), $"{nome}@exemplo.test", $"{nome}+x@exemplo.test");
+        Assert.Equal("codigo", await Criar(outra, apelido));
+        for (var i = 0; i < 11; i++) await Manda(outra, "/conta/confirmar", new() { ["codigo"] = "1" });
+        Assert.Equal("codigo", await Criar(dona, email));
+        Assert.Equal("/eventos", await Manda(dona, "/conta/confirmar", new() { ["codigo"] = (await site.Codigos(email))[0] }));
+        for (var i = 0; i < 4; i++) await site.Abrir().Enviar("/conta/esqueci", new() { ["email"] = apelido });
+        await site.Abrir().Enviar("/conta/esqueci", new() { ["email"] = email });
+        Assert.Contains("/nova-senha?", (await site.EmailsPara(email))[0]);
+    }
+
+    [Theory]
+    [InlineData("2001:db8:1:1::1", "2001:db8:1:1:ffff::9", true)] [InlineData("2001:db8:1:1::1", "2001:db8:1:2::1", false)]
+    [InlineData("200.1.2.3", "::ffff:200.1.2.3", true)] [InlineData("200.1.2.3", "200.1.2.4", false)]
+    public void A_mesma_rede_conta_uma_vez(string a, string b, bool mesma) => Assert.Equal(mesma, Rede.De(IPAddress.Parse(a)) == Rede.De(IPAddress.Parse(b)));
+
     [Theory]
     [InlineData("Lia@Gmail.com", "l.i.a+festa@googlemail.com", true)] [InlineData("lia@x.test", "lia+a@X.test", true)]
     [InlineData("l.ia@x.test", "lia@x.test", false)] [InlineData("lia@x.test", "lia@y.test", false)]

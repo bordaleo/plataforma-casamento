@@ -37,8 +37,8 @@ public static class RotasDeConta
             catch (DbUpdateException) { return Voltar(pagina, "erro", "cadastro"); } // dois cliques ao mesmo tempo
             if (!r.Succeeded) return Voltar(pagina, "erro", "cadastro");
             await login.SignInAsync(usuario, isPersistent: true);
-            // A tela só diz que mandou o código quando ele foi mesmo.
-            return Voltar(QueryHelpers.AddQueryString("/confirmar-email", "voltar", Destino(voltar)), "aviso", codigos.Mandar(usuario, http) ? "codigo" : "demais");
+            // Sem vez para mandar, a tela não diz que mandou. Se o serviço de e-mail falhar depois, a vez volta e a pessoa pede outro.
+            return Voltar(QueryHelpers.AddQueryString("/confirmar-email", "voltar", Destino(voltar)), "aviso", codigos.Mandar(usuario, http) switch { null => "codigo", "codigosdemais" => "demais", var x => x });
         });
 
         // O código só vale para quem está nesta conta: quem recebe um que não pediu não abre nada para ninguém.
@@ -54,7 +54,7 @@ public static class RotasDeConta
         g.MapPost("/codigo", async (IFormCollection _, HttpContext http, UserManager<Usuario> usuarios, Codigos codigos) =>
         {
             if (await usuarios.Eu(http.User) is not { } eu) return Results.Unauthorized();
-            return eu.EmailConfirmed || codigos.Mandar(eu, http) ? Voltar("/confirmar-email", "aviso", "codigo") : Voltar("/confirmar-email", "erro", "codigosdemais");
+            return !eu.EmailConfirmed && codigos.Mandar(eu, http) is { } erro ? Voltar("/confirmar-email", "erro", erro) : Voltar("/confirmar-email", "aviso", "codigo");
         }).RequireAuthorization();
 
         // Corrige o e-mail digitado errado, só enquanto a conta está vazia e ninguém provou que ele é seu.
@@ -67,13 +67,18 @@ public static class RotasDeConta
             var email = f.Texto("email", 254);
             if (!f.Ok) return Voltar(pagina, "erro", f.Erro!);
             if (string.Equals(email, eu.Email, StringComparison.OrdinalIgnoreCase)) return Voltar(pagina, "erro", "mesmoemail");
-            if (!codigos.PodeMandar(eu.Id, email, http)) return Voltar(pagina, "erro", "codigosdemais");
+            // Sem vaga, aqui não adianta indicar "Esqueci a senha": o link iria para o endereço errado.
+            if (codigos.SemVez(eu.Id, email, http) is { } semVez) return Voltar(pagina, "erro", semVez == "semvaga" ? "trocadepois" : semVez);
             eu.UserName = eu.Email = email;
             // Grava o e-mail e invalida, de uma vez, o código e os links de senha que foram para o endereço errado.
             IdentityResult r;
             try { r = await usuarios.UpdateSecurityStampAsync(eu); }
-            catch (DbUpdateException) { return Voltar(pagina, "erro", "emailusado"); }
-            if (!r.Succeeded) return Voltar(pagina, "erro", "emailusado");
+            catch (DbUpdateException) { r = IdentityResult.Failed(); }
+            if (!r.Succeeded)
+            {
+                codigos.Devolver(eu.Id, email, Rede.De(http));   // nada saiu para ninguém
+                return Voltar(pagina, "erro", "emailusado");
+            }
             await login.RefreshSignInAsync(eu);
             codigos.Mandar(eu, http, jaContou: true);
             return Voltar(pagina, "aviso", "codigo");
@@ -95,17 +100,22 @@ public static class RotasDeConta
             return Results.LocalRedirect("/");
         }).DisableRateLimiting();   // sair nunca pode falhar por excesso de tentativas
 
-        g.MapPost("/esqueci", async (IFormCollection campos, UserManager<Usuario> usuarios, Correio correio, LimiteDeSenha limite,
-            IOptions<Marca> marca, IConfiguration config, HttpRequest req) =>
+        g.MapPost("/esqueci", async (IFormCollection campos, UserManager<Usuario> usuarios, Correio correio, LimiteDeSenha limite, LimiteDeSenhaPorRede porRede,
+            IOptions<Marca> marca, IConfiguration config, HttpContext http) =>
         {
+            // Conta todo pedido, exista a conta ou não: assim a recusa não revela quem tem conta.
+            if (!porRede.Pode(Rede.De(http))) return Voltar("/esqueci-a-senha", "erro", "senhasdemais");
             var usuario = await usuarios.FindByEmailAsync(Formulario.Limpo(campos, "email"));
-            if (usuario is not null && limite.PodeOsDois(usuario.Id, usuario.Email!))
+            // Quem já provou que o e-mail é seu conta só por si: outra conta, com um apelido da mesma caixa, não tira o link dele.
+            var soEle = usuario?.EmailConfirmed == true;
+            if (usuario is not null && (soEle ? limite.Pode(usuario.Id) : limite.PodeOsDois(usuario.Id, usuario.Email!)))
             {
+                var (id, email) = (usuario.Id, usuario.Email!);
                 var token = WebEncoders.Base64UrlEncode(Encoding.UTF8.GetBytes(await usuarios.GeneratePasswordResetTokenAsync(usuario)));
-                var link = $"{Endereco(config, req)}/nova-senha?u={usuario.Id}&t={token}";
+                var link = $"{Endereco(config, http.Request)}/nova-senha?u={usuario.Id}&t={token}";
                 // Sem o nome da pessoa: ele é texto livre e viraria isca em um e-mail nosso.
-                correio.Mandar(new(usuario.Email!, $"Crie outra senha no {marca.Value.Nome}",
-                    $"Oi.\n\nPara criar outra senha, abra este link em até 2 horas:\n{link}\n\nSe não foi você, pode ignorar."), seFalhar: () => limite.DevolverOsDois(usuario.Id, usuario.Email!));
+                correio.Mandar(new(email, $"Crie outra senha no {marca.Value.Nome}",
+                    $"Oi.\n\nPara criar outra senha, abra este link em até 2 horas:\n{link}\n\nSe não foi você, pode ignorar."), seFalhar: () => { if (soEle) limite.Devolver(id); else limite.DevolverOsDois(id, email); });
             }
             return Voltar("/entrar", "aviso", "email-enviado"); // mesma resposta, exista a conta ou não
         });
