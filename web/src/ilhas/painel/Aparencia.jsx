@@ -3,7 +3,7 @@ import { contagemDoDia } from '../../lib/caminho.js';
 import { coresDaCara, lerCara, opcoesDaCara, partesDoInicio, tonsDaCara } from '../../lib/cara.js';
 import { reais } from '../../lib/contas.js';
 import { doisNomes } from '../../lib/festa.js';
-import { mudarVisual } from '../../lib/visuais.js';
+import { juntarVisual, mudarVisual } from '../../lib/visuais.js';
 import { Cores } from '../casamento/Cores.jsx';
 import { Pt } from '../Marca.jsx';
 import { Opcoes } from './EscolherVisual.jsx';
@@ -26,7 +26,7 @@ export default function Aparencia({ d, s, cara: v, prova, provar, enviando, setE
   const deAntes = e.cara, voltar = async () => {
     const foi = prova; provar(''); setEnviando(true);
     try { await agir('/ajustes', { cara: '' }, { recado: 'O painel voltou ao que era no começo.', desfazer: () => agir('/ajustes', { cara: deAntes }) }); titulo.current?.focus({ preventScroll: true }); }   // o botão some: quem usa o teclado continua no título
-    catch (x) { provar((r) => r || foi); avisar(x.message); } finally { setEnviando(false); }
+    catch (x) { provar((r) => juntarVisual(foi, r)); avisar(x.message); } finally { setEnviando(false); }
   };
   return (
     <>

@@ -8,22 +8,26 @@ import { Formulario } from './Janela.jsx';
 
 // Só os campos mexidos e ainda não salvos: sobrevivem à troca de tela, e os outros acompanham o que a outra pessoa muda.
 const porSalvar = {};
+// O envio pode terminar com esta tela já trocada, ou aberta de novo: o aviso vai para quem estiver na tela.
+const noAr = {}, naTela = new Set();
 
 export default function NossoSite({ d, abrir, agir }) {
   const e = d.evento, [, refazer] = useState(0);
   const rascunho = rascunhoDe(porSalvar[e.id], e), falta = Object.keys(rascunho).length > 0, v = { ...siteDe(e), ...rascunho, visual: juntarVisual(e.visual, rascunho.visual) };
-  const anotar = (r) => { porSalvar[e.id] = r; refazer((n) => n + 1); };
+  const anotar = (r) => { porSalvar[e.id] = r; for (const f of naTela) f(); };
+  useEffect(() => { const f = () => refazer((n) => n + 1); naTela.add(f); return () => naTela.delete(f); }, []);
   const campo = (nome) => ({ name: nome, value: v[nome] ?? '', onChange: (x) => anotar(mexer(rascunho, e, nome, x.target.value)) });
-  const enviando = useRef(false), daPrevia = useRef(false);
-  const repor = (visual) => { const { visual: _, ...resto } = rascunho; anotar(visual ? { ...resto, visual } : resto); }, mudarCara = (o) => repor(mudarVisual(rascunho.visual, e.visual, o, enviando.current));
+  const daPrevia = useRef(false), [salvos, setSalvos] = useState(0);
+  const repor = (visual) => { const { visual: _, ...resto } = rascunho; anotar(visual ? { ...resto, visual } : resto); }, mudarCara = (o) => repor(mudarVisual(rascunho.visual, e.visual, o, noAr[e.id] > 0));
   const salvar = async () => {
     const foi = rascunho, vemDaPrevia = daPrevia.current; daPrevia.current = false;
     // Quem salvou lá da prévia, no celular, precisa ver o que deu errado.
-    enviando.current = true;
-    try { await agir('/site', camposDoSite(foi, e)); } catch (x) { setTimeout(() => document.querySelector('#nosso-site .erro')?.scrollIntoView({ block: 'center' }), 60); throw x; } finally { enviando.current = false; }
+    noAr[e.id] = (noAr[e.id] ?? 0) + 1;
+    try { await agir('/site', camposDoSite(foi, e)); } catch (x) { setTimeout(() => document.querySelector('#nosso-site .erro')?.scrollIntoView({ block: 'center' }), 60); throw x; } finally { noAr[e.id]--; }
     // O Salvar da prévia some quando não há mais nada a salvar: o foco passa para o botão ao lado.
-    if (vemDaPrevia) document.querySelector('.da-previa button').focus({ preventScroll: true });
+    if (vemDaPrevia) document.querySelector('.da-previa button')?.focus({ preventScroll: true });
     anotar(oQueFalta(porSalvar[e.id] ?? {}, foi));
+    if (foi.visual) setSalvos((n) => n + 1);
   };
   useEffect(() => { if (!falta) return; const f = (x) => x.preventDefault(); addEventListener('beforeunload', f); return () => removeEventListener('beforeunload', f); }, [falta]);
   const [copiou, setCopiou] = useState(false);
@@ -38,7 +42,7 @@ export default function NossoSite({ d, abrir, agir }) {
       <div className="montar-site">
         <div>
           <Formulario botao="Salvar" nome="nosso-site" enviar={salvar}>
-            <EscolherVisual valor={v.visual} mudar={mudarCara} nomes={e.nome} rascunho={rascunho.visual ?? ''} repor={repor} />
+            <EscolherVisual valor={v.visual} mudar={mudarCara} nomes={e.nome} rascunho={rascunho.visual ?? ''} repor={repor} salvos={salvos} />
             <h2>O que vai escrito</h2>
             <label>Endereço do site<span className="com-prefixo">/c/<input {...campo('endereco')} onChange={(x) => anotar(mexer(rascunho, e, 'endereco', x.target.value.toLowerCase()))} autoCapitalize="none" spellCheck="false" maxLength="40" pattern="[a-z0-9][a-z0-9\-]{1,38}[a-z0-9]" title="Letras sem acento, números e traço, de 3 a 40" required /></span></label>
             <label>Recado de vocês<textarea {...campo('recado')} rows="4" maxLength="1000" placeholder="Como se conheceram, por que esse lugar, o que esperam do dia" /></label>
@@ -54,7 +58,7 @@ export default function NossoSite({ d, abrir, agir }) {
           <button className="quieto" onClick={() => abrir({ tipo: 'ajustes' })}>{e.foto ? 'Trocar a foto' : 'Pôr a foto de vocês'}</button>
         </div>
         <figure className="aparelho" id="previa-do-convite"><div tabIndex="0" role="region" aria-label="Prévia do site"><div inert><Site dados={mostra} /></div></div><figcaption>{falta ? 'Prévia. Ainda não salvo.' : 'Como fica no celular'}</figcaption>
-          <p className="botoes da-previa"><button type="button" className="quieto" onClick={() => { const s = document.getElementById('cara-do-convite'); s.scrollIntoView({ block: 'start' }); s.querySelector('h2').focus({ preventScroll: true }); }}>Voltar aos ajustes</button>{falta && <button className="botao" form="nosso-site" onClick={() => { daPrevia.current = true; }}>Salvar</button>}</p></figure>
+          <p className="botoes da-previa"><button type="button" className="quieto" onClick={() => { const s = document.getElementById('cara-do-convite'); s.scrollIntoView({ block: 'start' }); s.querySelector('h2').focus({ preventScroll: true }); }}>Voltar aos ajustes</button>{falta && <button className="botao" form="nosso-site" onClick={(x) => { daPrevia.current = x.currentTarget.form.checkValidity(); }}>Salvar</button>}</p></figure>
       </div>
     </>
   );

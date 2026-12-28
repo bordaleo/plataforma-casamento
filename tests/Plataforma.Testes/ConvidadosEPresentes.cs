@@ -66,6 +66,7 @@ public partial class ConvidadosEPresentes(Site site)
         Assert.Equal(nome, S((await Json(n, "/api" + e)).GetProperty("evento"), "nome"));
         // O convidado não recebe a cara do painel, e outro casal não muda a deste.
         Assert.False((await Json(site.Abrir(), "/api" + pagina)).GetProperty("casamento").TryGetProperty("cara", out _));
+        Assert.DoesNotContain("tema=nossa", (await site.Abrir().Ver("/api" + pagina)).Html);
         var (outro, _, _, _) = await Festa();
         await Mandar(outro, e + "/ajustes", new() { ["cara"] = "tema=casa" });
         Assert.Equal("tema=nossa&cor=0f5c47&letra=classica&semn=1", await NoPainel());

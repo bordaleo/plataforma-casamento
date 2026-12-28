@@ -1,4 +1,4 @@
-import { useId, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { doisNomes } from '../../lib/festa.js';
 import { ajustes, entreNomes, lerVisual, temRecorte, umaIdeia, visuais } from '../../lib/visuais.js';
 import { Cores } from '../casamento/Cores.jsx';
@@ -10,11 +10,13 @@ export function Opcoes({ qual, v, trocar, desenho, lista = ajustes }) {
 }
 
 /** `mudar` recebe só as opções trocadas. `rascunho` é o que este aparelho ainda não salvou, e `repor` o troca inteiro. */
-export default function EscolherVisual({ valor, mudar, nomes, rascunho, repor }) {
+export default function EscolherVisual({ valor, mudar, nomes, rascunho, repor, salvos }) {
   const v = lerVisual(valor), id = useId(), [um, outro] = doisNomes(nomes);
   // O que havia antes da primeira ideia: pedir várias seguidas não perde o que o casal montou.
   // Guarda só o rascunho: voltar não pode desfazer o que a outra pessoa salvou nesse meio-tempo.
   const ideia = useRef(null), [antes, setAntes] = useState(null), [naIdeia, setNaIdeia] = useState(false);
+  // Salvou: a ideia agora é o convite do casal, e não há mais rascunho para onde voltar.
+  useEffect(() => { setAntes(null); setNaIdeia(false); }, [salvos]);
   const trocar = (o) => { setNaIdeia(false); mudar(o); };
   const sortear = () => { if (!naIdeia) setAntes(rascunho); setNaIdeia(true); mudar(umaIdeia(v)); };
   return (
