@@ -10,14 +10,29 @@ public static class Configuracao
 
     /// <summary>
     /// Um banco que dorme sem uso derruba as conexões paradas: o site solta as dele antes, para ninguém receber uma já morta,
-    /// e espera um pouco mais pela primeira, enquanto o banco acorda.
+    /// e espera um pouco mais pela primeira, enquanto o banco acorda. Aceita também o endereço postgresql:// como o Neon entrega.
     /// </summary>
     public static string Conexao(string texto)
     {
-        var c = new NpgsqlConnectionStringBuilder(texto);
+        NpgsqlConnectionStringBuilder c;
+        try { c = Uri.TryCreate(texto.Trim(), UriKind.Absolute, out var u) && (u.Scheme is "postgres" or "postgresql") ? DoEndereco(u) : new(texto); }
+        // O erro original repete o texto, com a senha, e iria parar no registro do servidor: por isso ele não segue junto.
+        catch (Exception x) when (x is ArgumentException or FormatException) { throw new InvalidOperationException("ConnectionStrings__Banco está em um formato que não dá para ler. Copie de novo o endereço inteiro do banco."); }
         c.ConnectionIdleLifetime = Math.Min(c.ConnectionIdleLifetime, 120);
         c.Timeout = c.Timeout == 0 ? 0 : Math.Max(c.Timeout, 30);
         return c.ConnectionString;
+    }
+
+    private static NpgsqlConnectionStringBuilder DoEndereco(Uri u)
+    {
+        var (usuario, senha) = u.UserInfo.Split(':', 2) is [var a, var b] ? (a, b) : throw new FormatException();
+        var c = new NpgsqlConnectionStringBuilder
+        {
+            Host = u.Host, Port = u.Port > 0 ? u.Port : 5432, Database = Uri.UnescapeDataString(u.AbsolutePath.Trim('/')),
+            Username = Uri.UnescapeDataString(usuario), Password = Uri.UnescapeDataString(senha), SslMode = SslMode.VerifyFull,   // por fora do computador, só com o servidor conferido
+        };
+        if (u.Query.Contains("channel_binding=require")) c.ChannelBinding = ChannelBinding.Require;
+        return c;
     }
 
     public static bool UsaBrevo(IConfiguration c) => string.Equals(c["Email:Provedor"]?.Trim(), "brevo", StringComparison.OrdinalIgnoreCase);

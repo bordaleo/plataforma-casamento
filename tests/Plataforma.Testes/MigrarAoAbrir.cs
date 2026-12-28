@@ -99,6 +99,21 @@ public class MigrarAoAbrir
         var c = new NpgsqlConnectionStringBuilder(Configuracao.Conexao("Host=h;Database=casamento_x;Username=u;Password=s;SSL Mode=VerifyFull;Channel Binding=Require"));
         Assert.Equal((30, 120, "s"), (c.Timeout, c.ConnectionIdleLifetime, c.Password));
         Assert.Equal((SslMode.VerifyFull, ChannelBinding.Require), (c.SslMode, c.ChannelBinding));
+        c = new(Configuracao.Conexao(" postgresql://dono:se%40nha@ep-x.exemplo.test/casamento_site?sslmode=require&channel_binding=require\n"));
+        Assert.Equal(("ep-x.exemplo.test", 5432, "casamento_site", "dono", "se@nha", 30), (c.Host, c.Port, c.Database, c.Username, c.Password, c.Timeout));
+        Assert.Equal((SslMode.VerifyFull, ChannelBinding.Require), (c.SslMode, c.ChannelBinding));
         Assert.Equal(60, new NpgsqlConnectionStringBuilder(Configuracao.Conexao("Host=h;Timeout=60")).Timeout);
+    }
+
+    [Theory]
+    [InlineData("psql 'postgresql://dono:segredo@ep-x.exemplo.test/casamento_site?sslmode=require&channel_binding=require'")]
+    [InlineData("postgresql://segredo@ep-x.exemplo.test/casamento_site?sslmode=require")]
+    [InlineData("Host=h;Senha do banco segredo=1")]
+    [InlineData("Host=h;Password=segredo;Port=segredo")]
+    public void Um_endereco_errado_nao_mostra_a_senha_no_registro(string texto)
+    {
+        var erro = Assert.Throws<InvalidOperationException>(() => Configuracao.Conexao(texto));
+        Assert.DoesNotContain("segredo", erro.ToString());
+        Assert.Contains("ConnectionStrings__Banco", erro.Message);
     }
 }

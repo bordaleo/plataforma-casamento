@@ -8,7 +8,7 @@ services:
     autoDeployTrigger: "off"
     healthCheckPath: /vivo   # não toca no banco: assim ele dorme quando ninguém visita
     envVars:
-      - key: ConnectionStrings__Banco   # Host=...;Port=5432;Database=casamento_...;Username=...;Password=...;SSL Mode=VerifyFull;Channel Binding=Require  (o endereço postgresql:// do Neon não serve)
+      - key: ConnectionStrings__Banco   # o endereço inteiro do Neon, sem pooler: postgresql://... O nome do banco começa com casamento_
         sync: false
       - key: EnderecoPublico
         sync: false
