@@ -129,7 +129,7 @@ public static class Painel
             {
                 relogio.Hoje,
                 Taxas = taxas.Atuais,
-                Evento = new { e.Id, e.Nome, e.Data, Meta = Centavos(e.Meta), PorMes = Centavos(e.PorMes), e.OndeGuarda, Rende = e.Rende.ToString(), e.PorcentoDoCdi, e.ConferidoEm, e.Foto, e.Endereco, e.Publicado, Hora = e.Hora?.ToString("HH:mm"), e.Local, e.EnderecoDoLocal, e.Traje, e.Recado, e.ComoPresentear, e.Visual, Pix = Pix(vale), PixNovo = Pix(espera), JaTevePix = jaTevePix, e.ConfirmarAte, e.EscolherLugar, e.MostrarNomes, Convite = e.CodigoConvite, Pessoas = e.Membros.OrderBy(m => m.Usuario!.Nome).ThenBy(m => m.UsuarioId).Select(m => m.Usuario!.Nome),
+                Evento = new { e.Id, e.Nome, e.Data, Meta = Centavos(e.Meta), PorMes = Centavos(e.PorMes), e.OndeGuarda, Rende = e.Rende.ToString(), e.PorcentoDoCdi, e.ConferidoEm, e.Foto, e.Endereco, e.Publicado, Hora = e.Hora?.ToString("HH:mm"), e.Local, e.EnderecoDoLocal, e.Traje, e.Recado, e.ComoPresentear, e.Visual, Cara = e.CaraDoPainel, Pix = Pix(vale), PixNovo = Pix(espera), JaTevePix = jaTevePix, e.ConfirmarAte, e.EscolherLugar, e.MostrarNomes, Convite = e.CodigoConvite, Pessoas = e.Membros.OrderBy(m => m.Usuario!.Nome).ThenBy(m => m.UsuarioId).Select(m => m.Usuario!.Nome),
                     Membros = e.Membros.OrderBy(m => m.EntrouEm).ThenBy(m => m.UsuarioId).Select(m => new { Id = m.UsuarioId, m.Usuario!.Nome, Criou = m == e.QuemCriou(), PodeTirar = e.PodeTirar(eu, m), Eu = m == eu }) },
                 Aportes = aportes.Select(a => new { a.Id, Tipo = a.Tipo.ToString(), a.Quem, Valor = Centavos(a.Valor), a.Data, a.Nota, Presente = dePresente.Contains(a.Id) }),
                 Itens = itens.Select(i => new

@@ -287,6 +287,10 @@ namespace Plataforma.Web.Dados.Migracoes
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
 
+                    b.Property<string>("CaraDoPainel")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
                     b.Property<string>("CodigoConvite")
                         .HasMaxLength(64)
                         .HasColumnType("character varying(64)");

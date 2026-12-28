@@ -97,6 +97,9 @@
 :is(.casamento, .do-casal)[data-visual=cor] :is(h1, h2, h3) { font-family: var(--letra); font-weight: var(--peso); font-style: var(--estilo); font-stretch: 100%; letter-spacing: var(--junto); word-spacing: var(--espaco, 0); text-transform: var(--caixa); font-optical-sizing: none; } :is(.casamento, .do-casal)[data-visual=cor]:is([data-letra=marcante], [data-letra=revista]) :is(h2, h3) { letter-spacing: -.03em; } :is(.casamento, .do-casal)[data-visual=cor][data-letra=classica] :is(h1, h2, h3) { font-variation-settings: 'opsz' 20; }
 :is(.casamento, .do-casal)[data-visual=cor] em { font-family: inherit; font-style: inherit; font-size: 1em; font-weight: inherit; letter-spacing: inherit; font-variation-settings: inherit; }
 
+/* A cor padrão já vem na página pronta; a do casal entra por cima quando o programa carrega (pintar, em lib/visuais.js). Um teste confere se batem. */
+:is(.casamento, .do-casal)[data-visual=cor] { --casal-cor: #b4532f; --segunda-cor: #b4532f; --casal-clara: #f2e0da; --segunda-clara: #f2e0da; --casal-papel: #fdfaf9; --segunda-papel: #fdfaf9; --casal-risco: #9d4829; --segunda-risco: #9d4829; --casal-sobre: #faf3f0; --segunda-sobre: #faf3f0; --casal-escura: #4f2515; --segunda-escura: #4f2515; --casal-viva: #9e4929; --segunda-viva: #9e4929; }
+
 /* A foto fica dentro da área dela na grade, no tamanho que sobrar: --cima e --baixo são a folga. */
 .casamento[data-visual=cor] .cartaz { --chao: var(--casal-cor); --risco: var(--casal-risco); display: grid; grid-template: 'para' auto 'um' auto 'foto' minmax(220px, 1fr) 'dois' auto 'quando' auto 'botao' auto / minmax(0, 1fr); padding: 20px; background-color: var(--chao); color: var(--casal-sobre); } .casamento[data-visual=cor] .cartaz::after { content: none; }
 .casamento[data-visual=cor] .cartaz :is(.cartaz-texto, h1) { display: contents; } .casamento[data-visual=cor] .cartaz :is(h1, h1 em) { color: inherit; } .casamento[data-visual=cor] .para { grid-area: para; font-weight: 500; }

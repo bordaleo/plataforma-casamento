@@ -5,14 +5,14 @@ import { agirNoExemplo } from '../src/lib/agir-no-exemplo.js';
 import { painelDeExemplo } from '../src/lib/painel-exemplo.js';
 import { ajustes, contraste, corDe, cores, entreNomes, escreverVisual, juntarVisual, lerVisual, marcasDe, mudarVisual, tonsDe, umaIdeia, visuais, visualDe } from '../src/lib/visuais.js';
 
-test('um visual desconhecido vira o Cartaz, o de sempre', () => {
-  for (const id of [undefined, null, '', 'nada', 'bossa', '"><script>']) assert.equal(visualDe(id), 'cartaz');
+test('um visual desconhecido vira o Nossa cor, o nosso modelo', () => {
+  for (const id of [undefined, null, '', 'nada', 'bossa', '"><script>']) assert.equal(visualDe(id), 'cor');
   for (const v of visuais) assert.equal(visualDe(v.id), v.id);
 });
 
 test('cada visual tem estilo próprio, e nome que não se repete', () => {
   const css = readFileSync(new URL('../src/estilos/visuais.css', import.meta.url), 'utf8');
-  for (const v of visuais.slice(1)) assert.ok(css.includes(`[data-visual=${v.id}] {`), v.id);
+  for (const v of visuais.filter((x) => x.id !== 'cartaz')) assert.ok(css.includes(`[data-visual=${v.id}] {`), v.id);
   assert.equal(new Set(visuais.map((v) => v.nome)).size, visuais.length);
 });
 
@@ -36,7 +36,7 @@ test('o visual vai e volta do texto sem perder nada, e o padrão é vazio', () =
   for (const [k, { opcoes }] of Object.entries(ajustes)) for (const [x] of opcoes) assert.equal(lerVisual(escreverVisual({ ...lerVisual('visual=cor'), [k]: x }))[k], x);
   let n = 0; const sorte = () => (n = (n * 16807 + 11) % 2147483647) / 2147483647;
   // A mesma regra do servidor: o que a tela escreve, ele aceita.
-  const cs = readFileSync('../src/Plataforma.Web/Rotas/RotasDaFesta.cs', 'utf8'), regra = new RegExp(/GeneratedRegex\(@"([^"]+)"\)\]\s+private static partial Regex VisualAceito/.exec(cs)[1].replace('\\z', '$'));
+  const cs = readFileSync('../src/Plataforma.Web/Rotas/Aparencia.cs', 'utf8'), regra = new RegExp(/GeneratedRegex\(@"([^"]+)"\)\]\s+private static partial Regex Aceito/.exec(cs)[1].replace('\\z', '$'));
   for (let i = 0; i < 300; i++) { const v = umaIdeia({ cor: cores[i % 10].cor, cor2: i % 3 ? '' : '#123456' }, sorte), t = escreverVisual(v); assert.deepEqual(lerVisual(t), v); assert.match(t, regra); assert.ok(t.length <= 200); assert.notEqual(v.cor, v.cor2); }
 });
 test('texto estranho no visual vira o padrão, e trocar de visual guarda os ajustes', () => {

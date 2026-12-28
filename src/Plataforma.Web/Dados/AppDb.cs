@@ -68,6 +68,7 @@ public class AppDb(DbContextOptions<AppDb> opcoes) : IdentityUserContext<Usuario
             e.Property(x => x.Traje).HasMaxLength(80);
             e.Property(x => x.Recado).HasMaxLength(1000);
             e.Property(x => x.Visual).HasMaxLength(200);
+            e.Property(x => x.CaraDoPainel).HasMaxLength(200);
         });
         m.Entity<Membro>(e =>
         {

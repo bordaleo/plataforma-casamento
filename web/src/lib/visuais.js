@@ -1,11 +1,11 @@
-/** As caras que o convite pode ter. Cada uma muda letra, cor e composição; o conteúdo é sempre o mesmo. */
+/** As caras que o convite pode ter. A primeira é o nosso modelo: vale para quem ainda não escolheu. Cada uma muda letra, cor e composição; o conteúdo é sempre o mesmo. */
 export const visuais = [
+  { id: 'cor', nome: 'Nossa cor', frase: 'A cor do casal no convite inteiro' },
   { id: 'cartaz', nome: 'Cartaz', frase: 'Colorido e direto' },
   { id: 'classico', nome: 'Clássico', frase: 'Papel, moldura e retrato oval' },
   { id: 'azulejo', nome: 'Azulejo', frase: 'Azul, branco e geometria' },
   { id: 'jornal', nome: 'Jornal', frase: 'O casamento na primeira página' },
   { id: 'cinema', nome: 'Cinema', frase: 'Cartaz de filme, para festa à noite' },
-  { id: 'cor', nome: 'Nossa cor', frase: 'A cor do casal no convite inteiro' },
 ];
 
 /** O que o casal ajusta no visual "Nossa cor". A primeira opção de cada lista é a que vale quando ninguém escolheu. */
@@ -32,8 +32,8 @@ export function escreverVisual(v) {
   return p.toString();
 }
 /** Só as opções mexidas ficam no rascunho e vão para o servidor: quem muda o fundo não desfaz a cor que a outra pessoa acabou de escolher. "sem" tira a segunda cor. Com um envio no ar (`enviando`), nada sai do rascunho: o que está salvo ainda vai mudar. */
-export function mudarVisual(mudancas, salvo, escolha, enviando = false) {
-  const antes = lerVisual(salvo), p = new URLSearchParams(mudancas ?? '');
+export function mudarVisual(mudancas, salvo, escolha, enviando = false, ler = lerVisual) {
+  const antes = ler(salvo), p = new URLSearchParams(mudancas ?? '');
   for (const [k, x] of Object.entries(escolha)) if (x === antes[k] && !enviando) p.delete(k); else p.set(k, x.replace('#', '') || 'sem');
   return p.toString();
 }
@@ -63,11 +63,11 @@ export const cores = [
 export const corDe = (x) => { const h = String(x ?? '').toLowerCase().replace(/^#/, ''); return /^[0-9a-f]{6}$/.test(h) ? '#' + h : cores[0].cor; };
 
 const canais = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
-const misturar = (a, b, t) => { const y = canais(b); return '#' + canais(a).map((v, i) => Math.round(v + (y[i] - v) * t).toString(16).padStart(2, '0')).join(''); };
+export const misturar = (a, b, t) => { const y = canais(b); return '#' + canais(a).map((v, i) => Math.round(v + (y[i] - v) * t).toString(16).padStart(2, '0')).join(''); };
 const luz = (h) => { const [r, g, b] = canais(h).map((v) => ((v /= 255) <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4)); return .2126 * r + .7152 * g + .0722 * b; };
 export const contraste = (a, b) => { const [x, y] = [luz(a), luz(b)]; return (Math.max(x, y) + .05) / (Math.min(x, y) + .05); };
 /** Vai puxando a cor para o preto ou para o branco até dar para ler sobre todos os fundos. */
-const ateLer = (cor, alvo, fundos, minimo) => { for (let t = 0; t < 1; t += .04) { const c = misturar(cor, alvo, t); if (fundos.every((f) => contraste(c, f) >= minimo)) return c; } return alvo; };
+export const puxar = (cor, alvo, fundos, minimo) => { for (let t = 0; t < 1; t += .04) { const c = misturar(cor, alvo, t); if (fundos.every((f) => contraste(c, f) >= minimo)) return c; } return alvo; };
 
 /** De uma cor só saem todas as outras, sempre com leitura garantida, seja a cor clara ou escura. */
 export function tonsDe(escolhida) {
@@ -75,7 +75,7 @@ export function tonsDe(escolhida) {
   // Perto do branco e do preto não há para onde ir: o tom vai para o outro lado, senão o fundo e a estampa somem.
   const quase = misturar(cor, '#ffffff', .82), clara = contraste(quase, papel) < 1.06 ? misturar(cor, '#000000', .06) : quase;
   const listras = [misturar(cor, oposto, .13), misturar(cor, oposto, .3), misturar(cor, alvo, alvo === '#ffffff' ? .15 : .07)], risco = listras.find((x) => contraste(x, cor) >= 1.08 && contraste(alvo, x) >= 4.5) ?? cor;
-  return { cor, clara, papel, risco, sobre: ateLer(misturar(cor, alvo, .8), alvo, [cor, risco], 4.5), escura: ateLer(cor, '#000000', [clara, papel], 10), viva: ateLer(cor, '#000000', [clara, papel], 4.5) };
+  return { cor, clara, papel, risco, sobre: puxar(misturar(cor, alvo, .8), alvo, [cor, risco], 4.5), escura: puxar(cor, '#000000', [clara, papel], 10), viva: puxar(cor, '#000000', [clara, papel], 4.5) };
 }
 export function pintar(el, { cor, cor2 }) {
   for (const [grupo, c] of [['casal', cor], ['segunda', cor2 || cor]]) for (const [nome, valor] of Object.entries(tonsDe(c))) el.style.setProperty(`--${grupo}-${nome}`, valor);

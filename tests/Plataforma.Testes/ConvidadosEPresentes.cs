@@ -49,6 +49,31 @@ public partial class ConvidadosEPresentes(Site site)
     }
 
     [Fact]
+    public async Task A_cara_do_painel_e_so_do_casal_e_junta_o_que_cada_um_mudou()
+    {
+        var (n, e, pagina, d) = await Festa();
+        async Task<string?> NoPainel() => (await Json(n, "/api" + e)).GetProperty("evento").GetProperty("cara").GetString();
+        var nome = S(d.GetProperty("evento"), "nome");
+        Assert.Null(await NoPainel());
+        Assert.Contains("aviso=salvo", Para(await Mandar(n, e + "/ajustes", new() { ["cara"] = "tema=nossa&cor=1f2f55&letra=classica" })));
+        Assert.Contains("aviso=salvo", Para(await Mandar(n, e + "/ajustes", new() { ["cara"] = "semn=1&cor=0f5c47" })));
+        Assert.Equal("tema=nossa&cor=0f5c47&letra=classica&semn=1", await NoPainel());
+        foreach (var ruim in new[] { "cor=\"><script>", "cor=url(x)", "tema", string.Join('&', Enumerable.Range(10, 15).Select(i => $"inventada{i}=marcante")) })
+            Assert.Contains("erro=cara", Para(await Mandar(n, e + "/ajustes", new() { ["cara"] = ruim })));
+        // Trocar só a meta não mexe nas cores, e trocar as cores não mexeu no nome.
+        Assert.Contains("aviso=salvo", Para(await Mandar(n, e + "/ajustes", new() { ["meta"] = "20.000" })));
+        Assert.Equal("tema=nossa&cor=0f5c47&letra=classica&semn=1", await NoPainel());
+        Assert.Equal(nome, S((await Json(n, "/api" + e)).GetProperty("evento"), "nome"));
+        // O convidado não recebe a cara do painel, e outro casal não muda a deste.
+        Assert.False((await Json(site.Abrir(), "/api" + pagina)).GetProperty("casamento").TryGetProperty("cara", out _));
+        var (outro, _, _, _) = await Festa();
+        await Mandar(outro, e + "/ajustes", new() { ["cara"] = "tema=casa" });
+        Assert.Equal("tema=nossa&cor=0f5c47&letra=classica&semn=1", await NoPainel());
+        Assert.Contains("aviso=salvo", Para(await Mandar(n, e + "/ajustes", new() { ["cara"] = "" })));
+        Assert.Null(await NoPainel());
+    }
+
+    [Fact]
     public async Task A_lista_manda_no_jantar_e_quem_nao_vai_libera_o_lugar()
     {
         var (dona, e, pagina, d) = await Festa();

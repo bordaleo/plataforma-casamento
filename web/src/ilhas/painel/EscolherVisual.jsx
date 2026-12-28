@@ -4,8 +4,8 @@ import { ajustes, entreNomes, lerVisual, temRecorte, umaIdeia, visuais } from '.
 import { Cores } from '../casamento/Cores.jsx';
 
 /** Uma linha de opções. No teclado funciona como qualquer grupo de opções: setas trocam. */
-function Opcoes({ qual, v, trocar, desenho }) {
-  const id = useId(), { nome, opcoes } = ajustes[qual];
+export function Opcoes({ qual, v, trocar, desenho, lista = ajustes }) {
+  const id = useId(), { nome, opcoes } = lista[qual];
   return <fieldset className="opcoes" data-qual={qual}><legend>{nome}</legend><div>{opcoes.map(([x, rotulo]) => <label key={x}><input type="radio" name={id} checked={v[qual] === x} onChange={() => trocar({ [qual]: x })} /><span data-opcao={x}>{desenho?.(x)}{rotulo}</span></label>)}</div></fieldset>;
 }
 

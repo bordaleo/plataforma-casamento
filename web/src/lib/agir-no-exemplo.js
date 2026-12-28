@@ -58,7 +58,7 @@ const rotas = [
   }],
   [/^\/ajustes$/, (d, c) => {
     // Só muda o campo que veio, como no servidor.
-    const e = { ...d.evento, ...('nome' in c && { nome: texto(c.nome) }), ...('data' in c && { data: c.data || null }), ...('meta' in c && { meta: dinheiro(c.meta, true) }) };
+    const e = { ...d.evento, ...('nome' in c && { nome: texto(c.nome) }), ...('data' in c && { data: c.data || null }), ...('meta' in c && { meta: dinheiro(c.meta, true) }), ...('cara' in c && { cara: c.cara ? juntarVisual(d.evento.cara, c.cara) : null }) };
     if (e.nome !== d.evento.nome && pixNoTexto(e.nome)) falha('pixnotexto');
     if (e.publicado && !e.data) falha('semdata');
     return { ...d, evento: { ...e, confirmarAte: e.data && e.confirmarAte > e.data ? e.data : e.confirmarAte } };

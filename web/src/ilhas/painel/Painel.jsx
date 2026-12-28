@@ -1,12 +1,15 @@
-import { Component, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Component, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { agirNoExemplo } from '../../lib/agir-no-exemplo.js';
 import { enviar, pedir, saiuDaConta } from '../../lib/api.js';
+import { lerCara, vestir } from '../../lib/cara.js';
 import { reais, situacao } from '../../lib/contas.js';
 import { contagem, daquiAMeses } from '../../lib/festa.js';
 import { levarConta } from '../../lib/levar.js';
 import { quandoVence } from '../../lib/pagamento.js';
+import { juntarVisual } from '../../lib/visuais.js';
 import { painelDeExemplo } from '../../lib/painel-exemplo.js';
 import { Logo, Pt } from '../Marca.jsx';
+import Aparencia from './Aparencia.jsx';
 import Convidados from './Convidados.jsx';
 import { Guardado, Pagar } from './Dinheiro.jsx';
 import { Fechar, Festa } from './Festa.jsx';
@@ -27,7 +30,9 @@ const menu = [
   { nome: 'Convidados', icone: <path d="M7.5 9.5a2.8 2.8 0 1 0 0-5.6 2.8 2.8 0 0 0 0 5.6M2.5 16.5c.4-3 2.3-4.5 5-4.5s4.6 1.5 5 4.5M13 4.3a2.6 2.6 0 0 1 0 5M14.800 12.400c1.600.6 2.500 2 2.700 4.100" />, telas: [['convidados', 'Lista', Convidados], ['mesas', 'Mesas', Mesas], ['presentes', 'Presentes', Presentes]] },
   { nome: 'Convite', icone: <path d="M3 5h14v10H3zM3 6l7 5 7-5" />, telas: [['site', 'Convite', NossoSite]] },
 ];
-const telas = Object.fromEntries(menu.flatMap((m) => m.telas.map(([id, , Tela]) => [id, { Tela, grupo: m }])));
+// Fora do menu: chega-se por Ajustes e pelo Início.
+const doAjuste = { nome: 'Ajustes', telas: [['aparencia', 'A cara do painel', Aparencia]] };
+const telas = Object.fromEntries([...menu, doAjuste].flatMap((m) => m.telas.map(([id, , Tela]) => [id, { Tela, grupo: m }])));
 /** O desenho de cada aba e o que está acontecendo nela agora: a aba diz por que vale a pena abrir. */
 const abas = {
   dinheiro: ['cofre', (d, s) => reais(s.guardado)], pagar: ['papel', (d, s) => (s.abertas[0] ? `${s.abertas[0].vencimento < d.hoje ? 'Parcela' : 'A próxima'} ${quandoVence(d.hoje, s.abertas[0].vencimento)}` : s.aMais ? `Faltam ${reais(s.aMais)} de quem entrou depois` : 'Nada a vencer')],
@@ -82,6 +87,12 @@ export default function Painel() {
   const [doSite, setDoSite] = useState(contaDoSite);   // os números montados no site que ainda não chegaram à conta
   const atual = useRef(null); atual.current = d;   // duas ações seguidas no exemplo partem sempre do último estado
   const exemplo = useMemo(() => new URLSearchParams(location.search).has('exemplo'), []);
+  // A cara que o casal está provando, só o que mudou. Vale no painel inteiro, também nas outras telas, até salvar ou desistir.
+  const [provas, setProvas] = useState({}), peca = useRef(null), caso = d?.evento.id, prova = provas[caso] ?? '', cara = lerCara(juntarVisual(d?.evento.cara, prova));
+  const provar = (o) => setProvas((p) => ({ ...p, [caso]: typeof o === 'function' ? o(p[caso] ?? '') : o }));
+  const [enviandoCara, setEnviandoCara] = useState(false), saindo = useRef(false);
+  useEffect(() => { if (!prova || exemplo) return; const f = (x) => { if (!saindo.current) x.preventDefault(); }; addEventListener('beforeunload', f); return () => removeEventListener('beforeunload', f); }, [prova]);
+  useLayoutEffect(() => { if (peca.current) vestir(peca.current, cara, d.evento.visual); }, [prova, d?.evento.cara, d?.evento.visual, !d || fora || falhou]);
 
   // As respostas podem chegar fora de ordem: só vale a última busca, e só a do casamento que está aberto.
   const vez = useRef(0), evento = useRef(null);
@@ -143,8 +154,11 @@ export default function Painel() {
     return semJanela(agir(`/parcelas/${id}`, mandar(sim), { manter, recado: sim ? (fora ? 'Anotado como pago com dinheiro de outro lugar.' : 'Anotado como pago. O dinheiro já mudou.') : 'A parcela voltou a ficar em aberto.', desfazer: volta }));
   };
   const sair = async () => {
+    // A pergunta vem antes de encerrar: quem decide ficar continua dentro da conta.
+    if (prova && !exemplo && !confirm('Sair sem salvar as cores que vocês estão provando?')) return;
+    saindo.current = true;
     try { if (!exemplo) await enviar('/conta/sair'); location.href = '/'; }
-    catch { setJanela(null); setRecado({ texto: 'Não deu para sair. Tentem de novo.' }); }
+    catch { saindo.current = false; setJanela(null); setRecado({ texto: 'Não deu para sair. Tentem de novo.' }); }
   };
 
   const trazer = async () => {
@@ -155,7 +169,7 @@ export default function Painel() {
   };
 
   return (
-    <div className="sistema">
+    <div className="sistema" ref={peca} data-letra={cara.letra === 'casa' ? undefined : cara.letra} data-botao={cara.botao} data-vestido={cara.tema === 'casa' ? undefined : ''}>
       <header className="topo do-sistema">
         <Logo href={exemplo ? '/' : '#inicio'} />
         <nav aria-label="Partes do painel">{menu.map((m) => <a key={m.nome} href={`#${m.telas[0][0]}`} aria-current={grupo === m ? 'page' : undefined}><svg viewBox="0 0 20 20" aria-hidden="true">{m.icone}</svg>{m.nome}</a>)}</nav>
@@ -164,9 +178,10 @@ export default function Painel() {
       </header>
       <main className="conteudo" data-tela={tela}>
         {exemplo && <p className="faixa do-exemplo">Um casal inventado. Podem mexer em tudo: nada é gravado. <a className="elo" href="/criar-conta">Criar a nossa conta</a></p>}
+        {prova && tela !== 'aparencia' && <p className="faixa de-prova">{enviandoCara ? 'Salvando.' : <>Assim fica o painel. Ainda não foi salvo. <span><a className="elo" href="#aparencia">Continuar e salvar</a> <button type="button" className="elo" onClick={() => provar('')}>Desistir</button></span></>}</p>}
         {!exemplo && doSite?.levada?.evento === d.evento.id && <FaltaTrazer trazer={trazer} deixar={() => { guardarConta(null); setDoSite(null); }} />}
         {grupo.telas.length > 1 && <nav className="abas" aria-label={grupo.nome}>{grupo.telas.map(([id, nome]) => <a key={id} href={`#${id}`} aria-current={tela === id ? 'page' : undefined}><Icone nome={abas[id][0]} /><span><b>{nome}</b> <small>{abas[id][1](d, s)}</small></span></a>)}</nav>}
-        <Amparo key={`${d.evento.id} ${tela}`}><Tela d={d} s={s} abrir={setJanela} ir={(t) => { location.hash = t; }} agir={agir} fazer={(caminho, campos, opcoes) => agir(caminho, campos, opcoes).then(() => true, (x) => { setRecado({ texto: x.message }); return false; })} subir={(id) => { const n = d.itens.findIndex((i) => i.id === id); semJanela(agir(`/orcamento/${id}/mover`, { para: 'cima' }, { recado: `“${d.itens[n].nome}” agora é o ${n}º.` })); }} pagar={pagar} avisar={(texto) => setRecado({ texto })} /></Amparo>
+        <Amparo key={`${d.evento.id} ${tela}`}><Tela d={d} s={s} cara={cara} prova={prova} provar={provar} enviando={enviandoCara} setEnviando={setEnviandoCara} abrir={setJanela} ir={(t) => { location.hash = t; }} agir={agir} fazer={(caminho, campos, opcoes) => agir(caminho, campos, opcoes).then(() => true, (x) => { setRecado({ texto: x.message }); return false; })} subir={(id) => { const n = d.itens.findIndex((i) => i.id === id); semJanela(agir(`/orcamento/${id}/mover`, { para: 'cima' }, { recado: `“${d.itens[n].nome}” agora é o ${n}º.` })); }} pagar={pagar} avisar={(texto) => setRecado({ texto })} /></Amparo>
       </main>
       <p className="recado" role="status" data-visivel={recado ? '' : undefined}>{recado?.texto}{recado?.desfazer && <> <button type="button" className="elo" onClick={() => Promise.resolve(recado.desfazer()).catch((x) => setRecado({ texto: x.message }))}>Desfazer</button></>}</p>
       <Janelas qual={janela} abrir={setJanela} d={d} s={s} eu={eu?.nome} ir={(t) => { setJanela(null); location.hash = t; }} fechar={() => setJanela(null)} agir={agir} pagar={pagar} sair={sair} avisar={(texto) => setRecado({ texto })} />

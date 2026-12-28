@@ -14,6 +14,7 @@ export const erros = {
   naopode: 'Só quem está na conta há mais tempo pode tirar outra pessoa.', semcriador: 'Não dá para saber quem de vocês criou esta conta. Por isso, um não pode tirar o outro.',
   jaavisou: 'Você avisou que já pagou. Se foi engano, abra o presente e desfaça o aviso antes de desistir. Se pagou, o casal vai conferir no banco.', fotofora: 'Não deu para guardar a foto agora. O resto continua salvo. Tentem mais tarde.',
   valor: 'Confiram o valor. Vale 1500 ou 1.500,50.', data: 'Confiram a data.', texto: 'Preencham os campos obrigatórios.',
+  cara: 'Não deu para guardar estas cores. Escolham de novo e salvem.',
   visual: 'Não deu para guardar este visual. Escolham de novo e salvem.',
   futuro: 'Aqui só entra dinheiro que já chegou. Escolham uma data até hoje.', pago: 'Este contrato já tem parcela paga. Para apagar, desfaçam antes o pagamento.',
   parcelas: 'Usem de 1 a 60 parcelas, todas com valor e data.', mudoupagamento: 'Este pagamento mudou enquanto a janela estava aberta. Nada foi salvo aqui. Fechem, confiram como ficou e tentem de novo.', quantidade: 'Confiram a quantidade.', login: 'E-mail ou senha não conferem.',

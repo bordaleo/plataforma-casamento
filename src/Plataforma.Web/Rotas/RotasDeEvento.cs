@@ -128,6 +128,10 @@ public static class RotasDeEvento
                 var antes = e.Nome;
                 RotasDaFesta.SemChave(f, antes, e.Nome = f.Texto("nome", 120));
             }
+            if (campos.ContainsKey("cara"))
+            {
+                if (Aparencia.Juntar(e.CaraDoPainel, Formulario.Limpo(campos, "cara"), out var junto)) e.CaraDoPainel = junto; else f.Falhou("cara");
+            }
             if (campos.ContainsKey("meta")) e.Meta = f.Valor("meta", aceitaZero: true);
             if (campos.ContainsKey("data"))
             {

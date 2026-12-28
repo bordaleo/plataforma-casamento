@@ -39,9 +39,13 @@ export function Formulario({ enviar, botao, rodape, mudou, escolha, nome, childr
   // O erro fala do que estava escrito: quando a pessoa muda algo, por campo ou por botão, ele sai. Tela que se atualiza sozinha não o tira.
   const limpar = () => setErro('');
   useEffect(limpar, [escolha]);
+  // O botão desligado durante o envio perde o foco: quem usa o teclado continua de onde estava.
+  const focado = useRef(null);
+  useEffect(() => { if (indo || !focado.current) return; if (document.activeElement === document.body) focado.current.focus({ preventScroll: true }); focado.current = null; }, [indo]);
   async function mandar(e) {
     e.preventDefault();
     const form = e.currentTarget;
+    focado.current = document.activeElement;
     id.current ??= crypto.randomUUID?.();
     setErro(''); setIndo(true);
     try { await enviar({ ...Object.fromEntries(new FormData(form)), id: id.current }); form.removeAttribute('data-mexeu'); id.current = null; } catch (x) { setErro(x.message); }

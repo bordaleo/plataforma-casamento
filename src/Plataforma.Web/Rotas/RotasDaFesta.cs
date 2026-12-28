@@ -19,22 +19,6 @@ public static partial class RotasDaFesta
     [GeneratedRegex("^[a-z0-9](?:[a-z0-9-]{1,38})[a-z0-9]$")]
     private static partial Regex EnderecoAceito();
 
-    /// <summary>Só pares simples de letras e números: o texto vai para a página do convidado.</summary>
-    [GeneratedRegex(@"^[a-z0-9]{1,12}=[a-z0-9]{1,12}(?:&[a-z0-9]{1,12}=[a-z0-9]{1,12}){0,14}\z")]
-    private static partial Regex VisualAceito();
-
-    /// <summary>A tela manda só as opções mexidas: quem muda o fundo não desfaz a cor que a outra pessoa acabou de escolher.</summary>
-    private static string JuntarVisual(string? atual, string mudancas)
-    {
-        var pares = new List<KeyValuePair<string, string>>();
-        foreach (var par in $"{atual}&{mudancas}".Split('&', StringSplitOptions.RemoveEmptyEntries).Select(x => x.Split('=')))
-        {
-            var (novo, i) = (KeyValuePair.Create(par[0], par[1]), pares.FindIndex(x => x.Key == par[0]));
-            if (i < 0) pares.Add(novo); else pares[i] = novo;
-        }
-        return string.Join('&', pares.Select(x => $"{x.Key}={x.Value}"));
-    }
-
     private static string Cortar(string nome, int maximo) => nome.Length <= maximo ? nome : nome[..(char.IsHighSurrogate(nome[maximo - 1]) ? maximo - 1 : maximo)].TrimEnd();
 
     /// <summary>"Dita, Chico" vira um convite para "Dita e Chico".</summary>
@@ -168,9 +152,7 @@ public static partial class RotasDaFesta
             if (Veio("visual"))
             {
                 var visual = Formulario.Limpo(campos, "visual");
-                var junto = visual != "" && VisualAceito().IsMatch(visual) ? JuntarVisual(e.Visual, visual) : null;
-                if (visual != "" && junto is null or { Length: > 200 }) f.Falhou("visual");
-                else e.Visual = junto;
+                if (Aparencia.Juntar(e.Visual, visual, out var junto)) e.Visual = junto; else f.Falhou("visual");
             }
             if (Veio("publicado")) e.Publicado = campos["publicado"] == "sim";
             if ((comEndereco || e.Publicado) && !EnderecoAceito().IsMatch(e.Endereco ?? "")) return Erro(eventoId, "endereco");

@@ -45,7 +45,7 @@ function Item({ d, s, item, nome, agir, ir, abrir, pagar, jantar }) {
         {escolhido ? <div className="cada-uma"><p>Quem vai fazer: <strong>{escolhido.nome}</strong>, que vocês escolheram em Fornecedores.{quem.contato && ` Contato: ${quem.contato}.`}</p><button type="button" className="elo" onClick={() => abrir({ tipo: 'fornecedor', id: escolhido.id })}>Mudar os dados ou desfazer a escolha</button><input type="hidden" name="fornecedor" value={item.fornecedor ?? ''} /><input type="hidden" name="contato" value={item.contato ?? ''} /></div>
           : <><label>Fornecedor<input name="fornecedor" maxLength="120" defaultValue={item?.fornecedor ?? ''} /></label><label>Contato<input name="contato" maxLength="120" defaultValue={item?.contato ?? ''} /></label></>}
       </Formulario>
-      {item && d.itens.length > 1 && <section className="contrato-do-item"><h3>{lugar}º na ordem de vocês</h3><Formulario key={lugar} botao="Mudar de lugar" enviar={(x) => agir(`${base}/mover`, x, { manter: true, recado: `“${item.nome}” mudou de lugar.` })}><label>Novo lugar na festa<input name="para" type="number" min="1" max={d.itens.length} defaultValue={lugar} required /></label></Formulario></section>}
+      {item && d.itens.length > 1 && <section className="contrato-do-item"><h3>{lugar}º na ordem de vocês</h3><Formulario botao="Mudar de lugar" enviar={(x) => agir(`${base}/mover`, x, { manter: true, recado: `“${item.nome}” mudou de lugar.` })}><label>Novo lugar na festa<input key={lugar} name="para" type="number" min="1" max={d.itens.length} defaultValue={lugar} required /></label></Formulario></section>}
       {item && <section className="contrato-do-item">
         {assinado && !travado && <Apagar pergunta="As parcelas somem, e ele volta a ser só um plano na festa." confirma="Desfazer" agir={() => agir(`${base}/contrato/excluir`, { antes: retratoDe(item) }, { manter: true, recado: `“${item.nome}” voltou a ficar em aberto.` })}>Ainda não fechamos este</Apagar>}
         {travado && <p className="miudo">Para tirar da festa, desfaçam antes as parcelas pagas.</p>}
@@ -79,7 +79,7 @@ function Convite({ d, c, agir }) {
         {grupos && <p className="miudo" role="status">{grupos} Se souberem os nomes, escrevam no lugar.</p>}
       </Formulario>
       {c.recado && <section className="contrato-do-item"><h3>O recado</h3><p>{c.recado}</p></section>}
-      <section className="contrato-do-item"><h3>{lugar}º na ordem de vocês</h3><Formulario key={lugar} botao="Mudar de lugar" enviar={(x) => agir(`/convites/${c.id}/mover`, x, { manter: true, recado: `“${c.nome}” mudou de lugar.` })}><label>Novo lugar na lista<input name="para" type="number" min="1" max={d.convites.length} defaultValue={lugar} required /></label></Formulario></section>
+      <section className="contrato-do-item"><h3>{lugar}º na ordem de vocês</h3><Formulario botao="Mudar de lugar" enviar={(x) => agir(`/convites/${c.id}/mover`, x, { manter: true, recado: `“${c.nome}” mudou de lugar.` })}><label>Novo lugar na lista<input key={lugar} name="para" type="number" min="1" max={d.convites.length} defaultValue={lugar} required /></label></Formulario></section>
       <section className="contrato-do-item"><h3>O link deste convite</h3>
         {link ? <><input className="link" readOnly value={link} aria-label="Link do convite" onFocus={(e) => e.target.select()} /><p className="miudo">Quem tiver este link responde por este convite, sem senha.</p>
           <div className="apagar"><a className="botao" href={paraWhatsApp(recadoDoConvite(d.evento, c))} target="_blank" rel="noreferrer">Mandar no WhatsApp</a><button type="button" className="quieto" onClick={() => navigator.clipboard?.writeText(link).then(() => setCopiou(true), () => {})}>{copiou ? 'Link copiado' : 'Copiar'}</button></div></> : <p>O link aparece aqui quando o site estiver no ar.</p>}
@@ -99,7 +99,7 @@ function Pessoas({ membros, agir }) {
     <p className="miudo">Não conhecem alguém desta lista? {tira ? 'Tirem da conta. ' : dona && !dona.eu ? `Avisem ${dona.nome}. ` : ''}Trocar a senha só ajuda quando alguém descobriu a senha de um de vocês.</p></>;
 }
 
-function Ajustes({ d, agir, sair }) {
+function Ajustes({ d, agir, sair, ir }) {
   const link = d.evento.convite && `${location.origin}/convite/${d.evento.convite}`;
   const [copiou, setCopiou] = useState(false);
   const [erro, setErro] = useState(''), [erroDoLink, setErroDoLink] = useState('');
@@ -113,6 +113,7 @@ function Ajustes({ d, agir, sair }) {
         <label>Data<input {...campo('data')} type="date" /></label>
         <label>Quanto querem juntar<span className="com-cifra">R$<input {...campo('meta')} inputMode="decimal" /></span></label>
       </Formulario>
+      <section className="contrato-do-item"><h3>A cara do painel</h3><p>Ponham aqui a cor e a letra de vocês.</p><button type="button" className="quieto" onClick={() => ir('aparencia')}>Mudar cores e letra</button></section>
       <section className="contrato-do-item"><h3>A foto de vocês</h3>
         <label className="quieto escolher">{d.evento.foto ? 'Trocar a foto' : 'Escolher uma foto'}<input type="file" accept="image/jpeg,image/png,image/webp"
           onChange={(e) => { const foto = e.target.files[0]; e.target.value = ''; setErro(''); if (foto) agir('/foto', { foto }, { manter: true, recado: 'Foto trocada.' }).catch((x) => setErro(x.message)); }} /></label>
@@ -204,6 +205,6 @@ export default function Janelas({ qual, abrir: abrirOutra, d, s, eu, ir: irPara,
   if (qual.tipo === 'pix') return <Janela titulo="O Pix dos presentes" fechar={fechar}><Pix d={d} agir={agir} /></Janela>;
   const promessa = qual.tipo === 'promessa' && d.presentes.flatMap((p) => p.promessas.map((x) => ({ ...x, presente: p.nome }))).find((x) => x.id === qual.id);
   if (promessa) return <Janela titulo={reais(promessa.valor)} fechar={fechar}><Promessa x={promessa} quem={d.convites.find((c) => c.id === promessa.conviteId)?.nome} soltar={qual.soltar} agir={agir} /></Janela>;
-  if (qual.tipo === 'ajustes') return <Janela titulo="Ajustes" fechar={fechar}><Ajustes d={d} agir={agir} sair={sair} /></Janela>;
+  if (qual.tipo === 'ajustes') return <Janela titulo="Ajustes" fechar={fechar}><Ajustes d={d} agir={agir} sair={sair} ir={ir} /></Janela>;
   return null;
 }
