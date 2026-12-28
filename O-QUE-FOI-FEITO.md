@@ -1,6 +1,6 @@
 # O que foi feito
 
-**Noivos em Dia** (nome provisório: a escolha é sua): o casal guarda dinheiro, vê o que ele já paga e confere cada contrato antes de assinar.
+**Daqui ao Altar**: o casal guarda dinheiro, vê o que ele já paga e confere cada contrato antes de assinar.
 
 Prints de 27/12/2026. Casal, convidados, fornecedores e valores são inventados.
 

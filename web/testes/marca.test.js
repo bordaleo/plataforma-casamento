@@ -4,7 +4,7 @@ import test from 'node:test';
 import { letrasDoLogo, marca } from '../src/lib/marca.js';
 
 test('o logo sai do nome, com o ponto de ouro no último "i"', () => {
-  assert.deepEqual(letrasDoLogo('Noivos em Dia'), { antes: 'noivos em d', i: true, depois: 'a' });
+  assert.deepEqual(letrasDoLogo('Daqui ao Altar'), { antes: 'daqu', i: true, depois: ' ao altar' });
   assert.deepEqual(letrasDoLogo('Sim e Ponto'), { antes: 's', i: true, depois: 'm e ponto' });
   assert.deepEqual(letrasDoLogo('Casa Boa'), { antes: 'casa boa', i: false, depois: '' });
 });

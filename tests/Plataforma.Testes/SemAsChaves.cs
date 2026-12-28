@@ -63,7 +63,7 @@ public class SemAsChaves(SiteSemChaves site) : IClassFixture<SiteSemChaves>
         var email = await outro.CriarConta("Rui");
         Assert.Equal("/eventos", (await site.Abrir().Enviar("/conta/entrar", new() { ["email"] = email, ["senha"] = "uma frase boa" })).Destino);
         Assert.Equal("/entrar?aviso=email-enviado", (await site.Abrir().Enviar("/conta/esqueci", new() { ["email"] = email })).Destino);
-        await site.Espera("E-mail não enviado: Crie outra senha no Noivos em Dia. Falta Brevo__ApiKey");
+        await site.Espera("E-mail não enviado: Crie outra senha no Daqui ao Altar. Falta Brevo__ApiKey");
 
         // Entrar pelo convite também manda aviso: sem a chave, a pessoa entra do mesmo jeito.
         var link = (await Json(n, "/api" + e)).GetProperty("evento").GetProperty("convite").GetString();

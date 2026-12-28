@@ -1,5 +1,5 @@
-// O nome aparece no site e no sistema só a partir daqui. Provisório: o dono ainda vai escolher. Os e-mails usam o de appsettings.json, e um teste confere se os dois são iguais.
-export const marca = { nome: 'Noivos em Dia', frase: 'Casem sem dever nada a ninguém.' };
+// O nome aparece no site e no sistema só a partir daqui. Os e-mails usam o de appsettings.json, e um teste confere se os dois são iguais.
+export const marca = { nome: 'Daqui ao Altar', frase: 'Casem sem dever nada a ninguém.' };
 
 /** O logo em minúsculas, partido no último "i", que leva o ponto de ouro. Nome sem "i" sai inteiro, sem o ponto. */
 export function letrasDoLogo(nome = marca.nome) {

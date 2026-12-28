@@ -1,7 +1,7 @@
 # NÃO PUBLICADO. Precisa de plano pago, por causa do preDeployCommand, e de chaves próprias. Os valores com "sync: false" são preenchidos no painel do Render: veja PUBLICAR.md.
 services:
   - type: web
-    name: plataforma-casamento
+    name: daqui-ao-altar
     runtime: docker
     region: virginia
     plan: 0.5c-512mb
