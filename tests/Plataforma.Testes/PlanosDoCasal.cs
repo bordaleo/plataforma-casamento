@@ -40,17 +40,23 @@ public class PlanosDoCasal(SiteComPlanos site) : IClassFixture<SiteComPlanos>
     {
         var (n, e) = await site.Casal("Rute");
         await Passar(n, e, "FestaCompleta");
-        Assert.Equal("aviso=salvo", await Pede(n, e + "/site", new() { ["endereco"] = "q-" + e[^12..], ["visual"] = "visual=cor&cor=0f5c47" }));
+        Assert.Equal("aviso=salvo", await Pede(n, e + "/site", new() { ["endereco"] = "q-" + e[^12..], ["visual"] = "visual=cor&cor=0f5c47&letra=alta" }));
         Assert.Equal("aviso=salvo", await Pede(n, e + "/ajustes", new() { ["cara"] = "tema=nossa&cor=1f2f55" }));
         await Passar(n, e, "Gratis");
-        // Só um ajuste, sem escolher visual: o recado que veio junto tem de ser salvo.
-        Assert.Equal("aviso=salvo", await Pede(n, e + "/site", new() { ["visual"] = "cor=1f2f55", ["recado"] = "Venham" }));
+        // Provou o Nosso modelo, trocou a cor e desistiu: sobra só o ajuste. O recado que veio junto é salvo, e o modelo guardado fica como estava.
+        Assert.Equal("aviso=salvo", await Pede(n, e + "/site", new() { ["visual"] = "cor=1f2f55", ["recado"] = "Oi" }));
+        Assert.Equal("aviso=salvo", await Pede(n, e + "/site", new() { ["visual"] = "", ["recado"] = "Venham" }));
+        Assert.Equal("erro=plano", await Pede(n, e + "/site", new() { ["visual"] = "visual=cor&cor=1f2f55" }));
         Assert.Equal("aviso=salvo", await Pede(n, e + "/ajustes", new() { ["cara"] = "" }));
         var d = (await Json(n, "/api" + e)).GetProperty("evento");
         Assert.Equal(("Venham", JsonValueKind.Null, JsonValueKind.Null), (S(d, "recado"), d.GetProperty("visual").ValueKind, d.GetProperty("cara").ValueKind));
         await Passar(n, e, "FestaCompleta");
         d = (await Json(n, "/api" + e)).GetProperty("evento");
-        Assert.Equal(("visual=cor&cor=1f2f55", "tema=nossa&cor=1f2f55"), (S(d, "visual"), S(d, "cara")));
+        Assert.Equal(("visual=cor&cor=0f5c47&letra=alta", "tema=nossa&cor=1f2f55"), (S(d, "visual"), S(d, "cara")));
+        // Escolher de propósito um visual do próprio plano substitui.
+        await Passar(n, e, "Gratis");
+        Assert.Equal("aviso=salvo", await Pede(n, e + "/site", new() { ["visual"] = "visual=azulejo" }));
+        Assert.StartsWith("visual=azulejo", S((await Json(n, "/api" + e)).GetProperty("evento"), "visual"));
     }
 
     [Fact]

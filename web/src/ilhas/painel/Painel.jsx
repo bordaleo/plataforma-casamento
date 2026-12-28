@@ -33,7 +33,7 @@ const menu = [
 ];
 // Fora do menu: chega-se por Ajustes e pelo Início.
 const doAjuste = { nome: 'Ajustes', telas: [['aparencia', 'A cara do painel', Aparencia], ['planos', 'Os planos', Planos]] };
-const telas = Object.fromEntries([...menu, doAjuste].flatMap((m) => m.telas.map(([id, , Tela]) => [id, { Tela, grupo: m }])));
+export const telas = Object.fromEntries([...menu, doAjuste].flatMap((m) => m.telas.map(([id, , Tela]) => [id, { Tela, grupo: m }])));
 /** O desenho de cada aba e o que está acontecendo nela agora: a aba diz por que vale a pena abrir. */
 const abas = {
   dinheiro: ['cofre', (d, s) => reais(s.guardado)], pagar: ['papel', (d, s) => (s.abertas[0] ? `${s.abertas[0].vencimento < d.hoje ? 'Parcela' : 'A próxima'} ${quandoVence(d.hoje, s.abertas[0].vencimento)}` : s.aMais ? `Faltam ${reais(s.aMais)} de quem entrou depois` : 'Nada a vencer')],

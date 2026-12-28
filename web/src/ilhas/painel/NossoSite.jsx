@@ -14,12 +14,15 @@ const porSalvar = {};
 export const provandoVisual = (id) => !!porSalvar[id]?.visual;
 // O envio pode terminar com esta tela já trocada, ou aberta de novo: o aviso vai para quem estiver na tela.
 const noAr = {}, naTela = new Set();
+/** Os dados que esta tela mostra agora, ou null se ela não está aberta. */
+let mostrando = null;
 
 export default function NossoSite({ d, abrir, agir }) {
   const e = d.evento, [, refazer] = useState(0);
   const rascunho = rascunhoDe(porSalvar[e.id], e), falta = Object.keys(rascunho).length > 0, v = { ...siteDe(e), ...rascunho, visual: juntarVisual(e.visual, rascunho.visual) };
   const anotar = (r) => { porSalvar[e.id] = r; for (const f of naTela) f(); };
   useEffect(() => { const f = () => refazer((n) => n + 1); naTela.add(f); return () => naTela.delete(f); }, []);
+  useEffect(() => { mostrando = d; return () => { mostrando = null; }; }, [d]);
   const campo = (nome) => ({ name: nome, value: v[nome] ?? '', onChange: (x) => anotar(mexer(rascunho, e, nome, x.target.value)) });
   const daPrevia = useRef(false), [salvos, setSalvos] = useState(0);
   const repor = (visual) => { const { visual: _, ...resto } = rascunho; anotar(visual ? { ...resto, visual } : resto); }, mudarCara = (o) => repor(mudarVisual(rascunho.visual, e.visual, o, noAr[e.id] > 0));
@@ -30,14 +33,16 @@ export default function NossoSite({ d, abrir, agir }) {
     const { visual, ...semVisual } = rascunho, pede = visual ? faltaParaOVisual(d, lerVisual(v.visual).visual) : null, foi = pede ? semVisual : rascunho, sobrou = Object.keys(foi).length > 0;
     const vemDaPrevia = daPrevia.current; daPrevia.current = false;
     // Quem salvou lá da prévia, no celular, precisa ver o que deu errado.
-    noAr[e.id] = (noAr[e.id] ?? 0) + 1;
-    try { if (!pede || sobrou) await agir('/site', camposDoSite(foi, e)); } catch (x) { setTimeout(() => document.querySelector('#nosso-site .erro')?.scrollIntoView({ block: 'center' }), 60); throw x; } finally { noAr[e.id]--; }
+    const levaVisual = foi.visual ? 1 : 0;   // só um visual a caminho muda o que é "voltar ao salvo"
+    noAr[e.id] = (noAr[e.id] ?? 0) + levaVisual;
+    try { if (!pede || sobrou) await agir('/site', camposDoSite(foi, e)); } catch (x) { setTimeout(() => document.querySelector('#nosso-site .erro')?.scrollIntoView({ block: 'center' }), 60); throw x; } finally { noAr[e.id] -= levaVisual; }
     // O Salvar da prévia some quando não há mais nada a salvar: o foco passa para o botão ao lado.
     if (vemDaPrevia && !pede) document.querySelector('.da-previa button')?.focus({ preventScroll: true });
     anotar(oQueFalta(porSalvar[e.id] ?? {}, foi));
     if (foi.visual) setSalvos((n) => n + 1);
-    // Enquanto o envio ia, o casal pode ter trocado o visual ou saído da tela: a janela só fala do que está na prévia agora.
-    const agora = pede && naTela.size ? faltaParaOVisual(d, lerVisual(juntarVisual(e.visual, porSalvar[e.id]?.visual)).visual) : null;
+    // Enquanto o envio ia, o casal pode ter trocado o visual, o plano ou o casamento, saído da tela ou aberto outra janela: esta só fala do que está na prévia agora, e não cobre nada.
+    const aqui = mostrando?.evento.id === e.id && !document.querySelector('dialog[open]') && mostrando;
+    const agora = pede && aqui ? faltaParaOVisual(aqui, lerVisual(juntarVisual(aqui.evento.visual, porSalvar[e.id]?.visual)).visual) : null;
     if (agora) abrir({ tipo: 'subir', motivo: 'visual', plano: agora, salvou: sobrou, desistir: () => {
       const { visual: _, ...resto } = porSalvar[e.id] ?? {}; anotar(resto);
       if (vemDaPrevia) setTimeout(() => { if (document.activeElement === document.body) document.querySelector('.da-previa button')?.focus({ preventScroll: true }); }, 60);

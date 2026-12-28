@@ -153,8 +153,9 @@ public static partial class RotasDaFesta
             {
                 var visual = Formulario.Limpo(campos, "visual");
                 if (!Aparencia.Juntar(e.Visual, visual, out var junto)) f.Falhou("visual");
-                // Só ajustes, sem escolher visual, não pedem plano: o visual guardado de antes continua sem aparecer.
-                else if (visual?.Contains("visual=") == true && !planos.TemVisual(e, junto)) f.Falhou("plano");
+                // Quem perdeu o plano não vê o modelo que guardou. Só outro visual, do plano dele, toma o lugar: ajuste solto ou vazio não mexe no guardado, e o resto dos campos é salvo.
+                else if (!planos.TemVisual(e, e.Visual) && !visual.Contains("visual=")) { }
+                else if (!planos.TemVisual(e, junto)) f.Falhou("plano");
                 else e.Visual = junto;
             }
             if (Veio("publicado")) e.Publicado = campos["publicado"] == "sim";
