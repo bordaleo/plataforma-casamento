@@ -16,6 +16,8 @@ services:
         value: "true"
       - key: AtrasDeProxy
         value: "true"
+      - key: SaltosDoProxy   # visitante, Cloudflare e rede interna do Render. Provável, ainda não medido: veja "Limite de tentativas" no PUBLICAR.md
+        value: "3"
       - key: Email__Provedor
         value: brevo
       - key: Email__Remetente

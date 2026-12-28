@@ -191,6 +191,25 @@ public class ConfirmarEmail(Site site)
         return new(h);
     }
 
+    [Fact]
+    public async Task Atras_de_tres_intermediarios_vale_o_endereco_do_visitante_e_nao_o_forjado()
+    {
+        const string Meio = "172.70.1.1, 10.1.2.3";   // Cloudflare e a rede interna, iguais para todo mundo
+        var (sem, _) = ComLimites(new() { ["ContaPorMinuto"] = "2" });
+        await using var outro = sem.WithWebHostBuilder(b => b.UseSetting("SaltosDoProxy", "3"));
+        async Task<HttpStatusCode> Tentar(string caminho) =>
+            (await Da(outro, caminho).Enviar("/conta/entrar", new() { ["email"] = Novo(), ["senha"] = Senha })).Status;
+
+        // O visitante troca o começo da lista a cada vez, e o limite dele continua contando.
+        Assert.Equal(HttpStatusCode.Redirect, await Tentar($"1.1.1.1, 200.9.9.1, {Meio}"));
+        Assert.Equal(HttpStatusCode.Redirect, await Tentar($"1.1.1.2, 200.9.9.1, {Meio}"));
+        Assert.Equal(HttpStatusCode.TooManyRequests, await Tentar($"1.1.1.3, 200.9.9.1, {Meio}"));
+        Assert.Equal(HttpStatusCode.TooManyRequests, await Tentar($"200.9.9.1, {Meio}"));   // sem nada forjado é a mesma pessoa
+        // Outra pessoa, pelos mesmos intermediários e com o mesmo endereço forjado, não paga por ele.
+        Assert.Equal(HttpStatusCode.Redirect, await Tentar($"1.1.1.3, 200.9.9.2, {Meio}"));
+        Assert.Equal(HttpStatusCode.Redirect, await Tentar($"200.9.9.3, {Meio}"));
+    }
+
     private static async Task<string> Criar(Navegador n, string? email = null)
     {
         var destino = (await n.Enviar("/conta/criar", new() { ["nome"] = "Lia", ["email"] = email ?? Novo(), ["senha"] = Senha })).Destino!;

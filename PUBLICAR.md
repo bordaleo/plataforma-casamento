@@ -26,7 +26,7 @@ Nada foi publicado ainda. O arquivo `render.yaml` já descreve o servidor. O cam
 
 Sem as chaves de e-mail o site abre, mas o código de confirmação não chega e ninguém começa uma conta. Sem as de fotos, só as fotos param. O registro do servidor diz o que falta, sem mostrar valor nenhum.
 
-Já vêm prontos no `render.yaml`: `MigrarAoAbrir=true`, `AtrasDeProxy=true`, `Email__Provedor=brevo` e `Fotos__Provedor=cloudinary`.
+Já vêm prontos no `render.yaml`: `MigrarAoAbrir=true`, `AtrasDeProxy=true`, `SaltosDoProxy=3`, `Email__Provedor=brevo` e `Fotos__Provedor=cloudinary`.
 
 ## Limites do caminho grátis
 
@@ -48,7 +48,11 @@ Conferidos nas páginas do Render e do Neon em 27/12/2026.
 - **Porta:** o site escuta na 10000, o padrão do Render. Não mudem `PORT` no painel.
 - **Fotos:** o disco do Render se apaga a cada publicação. Por isso as fotos ficam no Cloudinary.
 - **Códigos por e-mail:** o site manda no máximo 200 códigos de confirmação por dia, e até 40 deles para a mesma rede. Os e-mails de senha têm limite próprio, de 40 pedidos por dia em cada rede (`Limites__SenhaPorRede`), mas não há um teto para o site todo. Por isso, muitas redes ao mesmo tempo ainda podem gastar a cota do Brevo: acompanhem o uso por lá. Com um plano maior, aumentem em `Limites__CodigosPorDia`.
-- **Limite de tentativas:** é contado por rede, e o site não registra o endereço de quem visita. Para conferir, errem a senha de uma conta que não existe mais de 20 vezes em um minuto, até o site mandar esperar. No mesmo minuto, um celular fora do Wi-Fi ainda tem de conseguir entrar. Se ele também for barrado, o site está vendo todos como uma pessoa só: não divulguem antes de corrigir.
+- **Limite de tentativas:** é contado por rede, e o site não registra o endereço de quem visita. Para conferir, errem a senha de uma conta que não existe mais de 20 vezes em um minuto, até o site mandar esperar. No mesmo minuto, um celular fora do Wi-Fi ainda tem de conseguir entrar. Há dois sinais de erro, e em qualquer um deles **não abram para convidados** antes de corrigir:
+  - **O celular também é barrado:** o site está vendo pessoas diferentes como uma só.
+  - **O site nunca manda esperar**, mesmo com bem mais de 20 tentativas em um minuto: cada tentativa parece vir de outro lugar, e o limite não vale.
+
+  O conserto é no painel, em `SaltosDoProxy`, sem mudar o código. É quantos endereços o site conta, do fim para o começo, na lista que o Render manda: com `visitante, Cloudflare, rede interna`, são 3. Esse número vem de medições de outros projetos, porque o Render não o documenta. Não ponham um número maior do que o medido: aí passa a valer um endereço que o próprio visitante escreve, e ele escapa do limite.
 
 ## O que segura a publicação
 

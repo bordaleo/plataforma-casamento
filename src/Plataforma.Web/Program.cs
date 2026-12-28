@@ -109,10 +109,11 @@ if (args.Contains("--migrar") || config.GetValue<bool>("MigrarAoAbrir") || app.E
 if (!app.Environment.IsDevelopment() && Configuracao.Pendencias(config) is { Count: > 0 } pendencias)
     app.Logger.LogWarning("O site abriu, mas falta configurar:\n{Pendencias}", string.Join('\n', pendencias));
 
-// O Render fica na frente do site e informa o endereço real do visitante por cabeçalho.
+// O Render fica na frente do site e informa por cabeçalho o caminho do visitante até aqui. Cada intermediário acrescenta um endereço no fim da lista,
+// então o do visitante se conta de trás para a frente: SaltosDoProxy diz quantos passos. O começo da lista quem escreve é o visitante, e não vale.
 if (config.GetValue<bool>("AtrasDeProxy"))
 {
-    var o = new ForwardedHeadersOptions { ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto, ForwardLimit = 1 };
+    var o = new ForwardedHeadersOptions { ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto, ForwardLimit = Math.Max(1, config.GetValue("SaltosDoProxy", 1)) };
     o.KnownIPNetworks.Clear();
     o.KnownProxies.Clear();
     app.UseForwardedHeaders(o);
