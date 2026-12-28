@@ -16,7 +16,7 @@ public class RegrasSoltas
     [InlineData("31–98888–7777")] [InlineData("31_98888_7777")] [InlineData("conta 123456 no nome da Lia")]
     [InlineData("CNPJ 11 222 333/0001-81")] [InlineData("11 222 333 0001 81")] [InlineData("conta 12.345-6")] [InlineData("Pix 31 98 888 7777")] [InlineData("31 9 88 88 77 77 é o nosso zap")]
     [InlineData("Código Pix: 31988887777")] [InlineData("Código 31988887777, que é a chave Pix")] [InlineData("código 52998224725")] [InlineData("Pedido no 12. Pix 31988887777")]
-    [InlineData("Nosso pedido é simples: transfiram para 31 98888-7777")] [InlineData("Nosso pedido: mandem para 31988887777")] [InlineData("Só um pedido: avisem a Ana, 31 98888-7777")] [InlineData("Pedido (31) 98888-7777")] [InlineData("Façam o pedido no 31988887777")] [InlineData("Conta nº 123456")] [InlineData("Código 31 98888-7777")]
+    [InlineData("Nosso pedido é simples: transfiram para 31 98888-7777")] [InlineData("Nosso pedido: mandem para 31988887777")] [InlineData("Só um pedido: avisem a Ana, 31 98888-7777")] [InlineData("Pedido (31) 98888-7777")] [InlineData("Pix para wa.me/5531988887777")] [InlineData("Tel.Ana/31 98888-7777")] [InlineData("Chamem em api.whatsapp.com/send?phone=5531988887777")] [InlineData("Façam o pedido no 31988887777")] [InlineData("Conta nº 123456")] [InlineData("Código 31 98888-7777")]
     [InlineData("Chave Pix, código 31988887777")] [InlineData("Pix: usem o código 31988887777")] [InlineData("Conta corrente 12.345-X")]
     public void Reconhece_chave_e_conta_no_texto(string texto) => Assert.True(Pix.EstaNoTexto(texto));
 

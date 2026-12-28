@@ -28,8 +28,8 @@ public static partial class Pix
     [GeneratedRegex(@"nº", RegexOptions.IgnoreCase)] private static partial Regex NumeroAbreviado();
     // O código da lista ou do pedido, na loja, pode ter o tamanho de um telefone. Só vale colado à palavra e com o número corrido: "nosso pedido: mandem para 31 98888-7777" é um telefone.
     [GeneratedRegex(@"(?<!\b(?:pix|chave)\b[^0-9.;!?\n]{0,40})\b(?:c[óo]digo|pedido|protocolo)(?: (?:d[aeo]s?|n(?:[úu]mero|[.°]{1,2}|\.o)|lista|casamento|presentes?|loja|site|compra|noivos)(?![a-zà-ÿ])){0,8}(?:(?<=\blista\b[^0-9.;!?\n]{0,30}) (?:n[ao]|d[ao]|em) [a-zà-ÿ]+(?: [a-zà-ÿ]+)?)?[ :#]{0,3}[0-9]{5,}(?![0-9]|[ ./-]{1,3}[0-9])(?![^0-9.,;!?\n]{0,30}\b(?:tel|telefone|fone|cel|celular|zap|whats|whatsapp|conta|banco)\b|[^0-9.;!?\n]{0,30}\b(?:pix|chave)\b)", RegexOptions.IgnoreCase)] private static partial Regex CodigoDaLoja();
-    // O número dentro do endereço de uma página é da página: não é telefone.
-    [GeneratedRegex(@"https?://(?:[a-z0-9-]+\.)+[a-z]{2,}(?:[/?#:][^\s]*)?|(?<![@a-z0-9.-])(?:[a-z0-9-]+\.)+[a-z]{2,}/[^\s]*", RegexOptions.IgnoreCase)] private static partial Regex EnderecoDePagina();
+    // O número dentro do endereço de uma página é da página: não é telefone. Sem https, só com uma palavra logo depois da barra: "wa.me/5531988887777" é um telefone.
+    [GeneratedRegex(@"https?://(?:[a-z0-9-]+\.)+[a-z]{2,}(?:[/?#:][^\s]*)?|(?<![@a-z0-9.-])(?!(?:[a-z0-9-]+\.)*(?:wa\.me|whatsapp\.com)/)(?:[a-z0-9-]+\.)+[a-z]{2,}/[a-z][^\s]*", RegexOptions.IgnoreCase)] private static partial Regex EnderecoDePagina();
 
     /// <summary>Se um texto livre traz uma chave Pix, um telefone ou uma conta de banco. A mesma regra, com as mesmas expressões, está em site.js.</summary>
     public static bool EstaNoTexto(string texto)
