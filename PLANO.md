@@ -418,7 +418,7 @@ Atualização de 27/12: os três foram recusados pelo dono e não funcionam mais
 | Se fosse hoje | Funciona |
 | Foto do evento | Funciona, guardada numa pasta local |
 | Convidado confirma e dá presente | **Demonstração**, com pagamento simulado |
-| Docker e Render | Escritos, **nunca executados** |
+| Docker e Render | Escritos, **nunca executados** (atualização de 28/12/2026: no ar para teste, no plano grátis) |
 
 **Regras do dinheiro:** valores em decimal exato; o valor por mês arredonda para cima; a soma das parcelas é sempre igual ao contrato; dinheiro com data futura não conta.
 
@@ -463,7 +463,7 @@ Todas permitem uso comercial.
 - [ ] Chaves próprias, separadas das do Amorlize (as locais dele estavam vazias; nada foi usado)
 - [ ] Confirmar o e-mail no cadastro
 - [ ] Testar foto privada e remoção da localização com uma conta real do Cloudinary
-- [ ] Conferir no Render se o limite de tentativas enxerga cada visitante, e não o intermediário
+- [ ] Conferir no Render se o limite de tentativas enxerga cada visitante, e não o intermediário (28/12/2026: o limite de 20 por minuto vale e não se escapa dele forjando o endereço; falta provar com um celular em outra rede)
 - [ ] Validade do convite e como remover alguém do evento
 - [ ] Criptografar as chaves de sessão guardadas no banco (`ProtectKeysWithCertificate`). A chave Pix e o nome de quem recebe usam o mesmo segredo: hoje, quem copiar o banco inteiro consegue abri-los
 - [ ] Fixar as versões exatas dos pacotes

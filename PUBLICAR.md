@@ -1,6 +1,6 @@
 # Publicar no Render
 
-Nada foi publicado ainda. O arquivo `render.yaml` já descreve o servidor. O caminho é o **grátis**: o site no Render e o banco no Neon. Falta criar os dois e preencher os valores abaixo no painel do Render. **Nenhum deles vai para o git, nem para uma conversa.**
+No ar para teste desde 28/12/2026, em https://daqui-ao-altar.onrender.com, no caminho **grátis**: o site no Render e o banco no Neon. O serviço e o banco já existem; faltam as chaves de e-mail e de fotos. Os passos abaixo ficam para refazer do zero. Os valores são preenchidos no painel do Render: **nenhum deles vai para o git, nem para uma conversa.**
 
 ## Passos, na ordem
 
@@ -53,13 +53,13 @@ Conferidos nas páginas do Render e do Neon em 27/12/2026.
   - **O celular também é barrado:** o site está vendo pessoas diferentes como uma só.
   - **O site nunca manda esperar**, mesmo com bem mais de 20 tentativas em um minuto: cada tentativa parece vir de outro lugar, e o limite não vale.
 
-  O conserto é no painel, em `SaltosDoProxy`, sem mudar o código. É quantos endereços o site conta, do fim para o começo, na lista que o Render manda: com `visitante, Cloudflare, rede interna`, são 3. Esse número vem de medições de outros projetos, porque o Render não o documenta. Não ponham um número maior do que o medido: aí passa a valer um endereço que o próprio visitante escreve, e ele escapa do limite.
+  O conserto é no painel, em `SaltosDoProxy`, sem mudar o código. É quantos endereços o site conta, do fim para o começo, na lista que o Render manda: com `visitante, Cloudflare, rede interna`, são 3. O Render não documenta esse número. Foi medido aqui em 28/12/2026: com 3, passam 20 tentativas por minuto, e forjar o endereço não escapa. Falta a prova do celular em outra rede. Não ponham um número maior do que o medido: aí passa a valer um endereço que o próprio visitante escreve, e ele escapa do limite.
 
 ## O que segura a publicação
 
 - **Antes de abrir para qualquer pessoa:** faltam termos de uso, um contato e o botão de apagar a conta, e o dono precisa aprovar o texto de `/privacidade`. Até lá, o endereço é só para teste, com poucos convidados avisados.
-- **Contas e chaves:** o banco no Neon, o workspace no Render e as chaves do Brevo e do Cloudinary, criados pelo dono.
+- **Chaves:** as do Brevo e do Cloudinary, criadas pelo dono. Sem a do Brevo, ninguém consegue abrir conta nova.
 
 ## O que ainda não foi testado
 
-A montagem com Docker, o Render, o Neon, o envio real de e-mail e o Cloudinary real. O site foi aberto em modo de produção neste computador, sem Docker.
+O envio real de e-mail, o Cloudinary real e o limite de tentativas com duas pessoas em redes diferentes. A montagem com Docker, o Render, o Neon e o preparo do banco ao abrir já funcionaram no serviço real.

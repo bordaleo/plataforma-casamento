@@ -1,4 +1,4 @@
-# NÃO PUBLICADO. Plano grátis, com o banco no Neon e chaves próprias. Os valores com "sync: false" são preenchidos no painel do Render: veja PUBLICAR.md.
+# No ar para teste desde 28/12/2026. Plano grátis, com o banco no Neon e chaves próprias. Os valores com "sync: false" são preenchidos no painel do Render: veja PUBLICAR.md.
 services:
   - type: web
     name: daqui-ao-altar
@@ -16,7 +16,7 @@ services:
         value: "true"
       - key: AtrasDeProxy
         value: "true"
-      - key: SaltosDoProxy   # visitante, Cloudflare e rede interna do Render. Provável, ainda não medido: veja "Limite de tentativas" no PUBLICAR.md
+      - key: SaltosDoProxy   # visitante, Cloudflare e rede interna do Render. Medido no serviço em 28/12/2026: veja "Limite de tentativas" no PUBLICAR.md
         value: "3"
       - key: Email__Provedor
         value: brevo

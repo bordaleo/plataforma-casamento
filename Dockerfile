@@ -1,4 +1,4 @@
-# Escrito, mas ainda não testado em um servidor.
+# Montado e no ar no Render desde 28/12/2026.
 FROM node:24-alpine AS site
 WORKDIR /app
 COPY web/package.json web/package-lock.json ./

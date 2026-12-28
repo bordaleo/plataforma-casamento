@@ -31,7 +31,7 @@ O login só existe neste computador. Pode mexer à vontade.
 | Presentes | Funciona. O convidado escolhe e paga por Pix direto na conta do casal, que confere no banco e confirma. Ainda não testado com dinheiro de verdade |
 | Link de uma loja | Funciona nas lojas que deixam. Algumas, como a Amazon, recusam, e o casal preenche à mão |
 | Planos pagos e Mercado Pago | Ainda não existem. O site diz que haverá mais de um plano e que hoje está tudo liberado |
-| Publicação na internet | Configuração escrita, nunca testada |
+| Publicação na internet | No ar para teste desde 28/12/2026, no plano grátis: https://daqui-ao-altar.onrender.com. Faltam o e-mail e as fotos |
 
 ## O site
 
