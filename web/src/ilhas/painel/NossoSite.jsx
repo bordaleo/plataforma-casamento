@@ -1,7 +1,7 @@
 import { Pt } from '../Marca.jsx';
 import { useEffect, useRef, useState } from 'react';
 import { camposDoSite, mexer, oQueFalta, rascunhoDe, siteDe } from '../../lib/site.js';
-import { juntarVisual, mudarVisual } from '../../lib/visuais.js';
+import { juntarVisual, lerVisual, mudarVisual } from '../../lib/visuais.js';
 import EscolherVisual from './EscolherVisual.jsx';
 import Site from '../casamento/Site.jsx';
 import { Formulario } from './Janela.jsx';
@@ -19,6 +19,8 @@ export default function NossoSite({ d, abrir, agir }) {
   const campo = (nome) => ({ name: nome, value: v[nome] ?? '', onChange: (x) => anotar(mexer(rascunho, e, nome, x.target.value)) });
   const daPrevia = useRef(false), [salvos, setSalvos] = useState(0);
   const repor = (visual) => { const { visual: _, ...resto } = rascunho; anotar(visual ? { ...resto, visual } : resto); }, mudarCara = (o) => repor(mudarVisual(rascunho.visual, e.visual, o, noAr[e.id] > 0));
+  // Voltar com um Salvar no ar: a ideia vai ser gravada, então o que havia antes fica no rascunho, por salvar.
+  const voltar = (antes) => repor(noAr[e.id] > 0 ? mudarVisual('', e.visual, lerVisual(juntarVisual(e.visual, antes)), true) : antes);
   const salvar = async () => {
     const foi = rascunho, vemDaPrevia = daPrevia.current; daPrevia.current = false;
     // Quem salvou lá da prévia, no celular, precisa ver o que deu errado.
@@ -42,7 +44,7 @@ export default function NossoSite({ d, abrir, agir }) {
       <div className="montar-site">
         <div>
           <Formulario botao="Salvar" nome="nosso-site" enviar={salvar}>
-            <EscolherVisual valor={v.visual} mudar={mudarCara} nomes={e.nome} rascunho={rascunho.visual ?? ''} repor={repor} salvos={salvos} />
+            <EscolherVisual valor={v.visual} mudar={mudarCara} nomes={e.nome} rascunho={rascunho.visual ?? ''} repor={voltar} salvos={salvos} />
             <h2>O que vai escrito</h2>
             <label>Endereço do site<span className="com-prefixo">/c/<input {...campo('endereco')} onChange={(x) => anotar(mexer(rascunho, e, 'endereco', x.target.value.toLowerCase()))} autoCapitalize="none" spellCheck="false" maxLength="40" pattern="[a-z0-9][a-z0-9\-]{1,38}[a-z0-9]" title="Letras sem acento, números e traço, de 3 a 40" required /></span></label>
             <label>Recado de vocês<textarea {...campo('recado')} rows="4" maxLength="1000" placeholder="Como se conheceram, por que esse lugar, o que esperam do dia" /></label>
