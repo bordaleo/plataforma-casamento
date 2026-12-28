@@ -379,6 +379,10 @@ namespace Plataforma.Web.Dados.Migracoes
                         .HasMaxLength(80)
                         .HasColumnType("character varying(80)");
 
+                    b.Property<string>("Visual")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
                     b.HasKey("Id");
 
                     b.HasIndex("CodigoConvite")

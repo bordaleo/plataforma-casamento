@@ -53,6 +53,8 @@ public class Evento
     /// <summary>Pix ou outra instrução do casal. Só aparece para quem abre pelo link do convite.</summary>
     public string? ComoPresentear { get; set; }
     public DateOnly? ConfirmarAte { get; set; }
+    /// <summary>Visual do convite, como "visual=cor&amp;cor=1f2f55". Quem dá sentido às opções é a tela (lib/visuais.js). Nulo é o visual de sempre.</summary>
+    public string? Visual { get; set; }
     /// <summary>Falso: só o casal marca os lugares. Verdadeiro: o convidado também escolhe o dele.</summary>
     public bool EscolherLugar { get; set; }
     /// <summary>Se um convidado vê, nas outras cadeiras, o primeiro nome de quem já confirmou.</summary>

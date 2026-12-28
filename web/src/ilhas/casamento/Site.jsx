@@ -1,6 +1,6 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 import { doisNomes } from '../../lib/festa.js';
-import { pintar, visualDe } from '../../lib/visuais.js';
+import { entreNomes, lerVisual, marcasDe, pintar } from '../../lib/visuais.js';
 import { Logo } from '../Marca.jsx';
 import { ListaDePresentes } from './Presentear.jsx';
 
@@ -9,27 +9,28 @@ const hora = (h) => h && h.replace(':00', 'h').replace(':', 'h');
 const dias = (de, ate) => Math.round((deIso(ate) - deIso(de)) / 864e5);
 
 /** Os nomes ocupam a largura toda, sejam curtos ou longos. */
-function Nomes({ nome }) {
+function Nomes({ nome, entre, preso }) {
   const ref = useRef(null), partes = doisNomes(nome);
-  useEffect(() => { ref.current.style.setProperty('--letras', Math.max(5, ...partes.map((p) => p.length))); ref.current.style.setProperty('--todas', Math.max(8, partes.join(' e ').length)); ref.current.style.setProperty('--palavra', Math.max(4, ...nome.split(/\s+/).map((p) => p.length))); }, [nome]);
-  return <h1 ref={ref}><span>{partes[0]}</span>{partes[1] && <span><em>e</em> {partes[1]}</span>}</h1>;
+  useEffect(() => { ref.current.style.setProperty('--letras', Math.max(5, ...partes.map((p) => p.length))); ref.current.style.setProperty('--todas', Math.max(8, partes.join(' e ').length)); ref.current.style.setProperty('--linha', Math.max(5, partes[0].length, partes[1] ? partes[1].length + 3 : 0)); ref.current.style.setProperty('--palavra', Math.max(5, ...partes.join(' ').split(/\s+/).map((p) => p.length), partes[1] ? partes[1].split(/\s+/)[0].length + (entre === '&' ? 3 : 2) : 0)); }, [nome, entre]);
+  return <h1 ref={ref}><span>{partes[0]}</span>{partes[1] && <span><em>{entre}</em>{preso ? '\u00a0' : ' '}{partes[1]}</span>}</h1>;
 }
 
 /** O site do casal. O painel usa esta mesma peça para mostrar como está ficando. */
-export default function Site({ dados, presenca, dar, lugares, meus, passou, visual, cor }) {
+export default function Site({ dados, presenca, dar, lugares, meus, passou, visual }) {
   const { casamento: c, presentes, hoje, convite } = dados;
-  const peca = useRef(null); useEffect(() => { pintar(peca.current, cor); }, [cor]);
+  const texto = visual ?? c.visual, v = useMemo(() => lerVisual(texto), [texto]), peca = useRef(null);
+  useLayoutEffect(() => { pintar(peca.current, v); }, [v]);
   const pendente = convite?.pessoas.some((p) => p.resposta === 'Pendente');
   const mapa = c.enderecoDoLocal || c.local;
   const faltam = c.data ? dias(hoje, c.data) : null;
   return (
-    <div className="casamento" ref={peca} data-visual={visualDe(visual)}>
+    <div className="casamento" ref={peca} {...marcasDe(v)} data-longo={doisNomes(c.nome).join(' e ').length > 22 ? '' : undefined}>
       <header className="cartaz">
         <img src={c.foto ?? '/fotos/mesa-longa-1280.webp'} alt="" />
         <i className="enfeite" aria-hidden="true" />
         <div className="cartaz-texto">
           {convite && <p className="para">Para {convite.nome}</p>}
-          <Nomes nome={c.nome} />
+          <Nomes nome={c.nome} entre={entreNomes(v)} preso={v.visual === 'cor'} />
           <p className="quando-e-onde">{[c.data && deIso(c.data).toLocaleDateString('pt-BR', { day: 'numeric', month: 'long', year: 'numeric' }), c.local].filter(Boolean).join(', ')}</p>
           {convite && (dados.aberto && pendente ? <a className="botao claro" href="#presenca">Responder</a> : convite.respondido && <a className="botao claro" href="#presenca">Ver a resposta</a>)}
         </div>

@@ -28,6 +28,27 @@ public partial class ConvidadosEPresentes(Site site)
     }
 
     [Fact]
+    public async Task O_visual_escolhido_chega_ao_convidado_e_so_muda_quando_vem()
+    {
+        var (n, e, pagina, _) = await Festa();
+        async Task<string?> NoConvite() => (await Json(site.Abrir(), "/api" + pagina)).GetProperty("casamento").GetProperty("visual").GetString();
+        Assert.Null(await NoConvite());
+        const string cor = "visual=cor&cor=1f2f55&cor2=d8c3a0&letra=classica";
+        Assert.Contains("aviso=salvo", Para(await Mandar(n, e + "/site", new() { ["visual"] = cor })));
+        Assert.Equal(cor, await NoConvite());
+        Assert.Contains("aviso=salvo", Para(await Mandar(n, e + "/site", new() { ["traje"] = "Leve" })));
+        foreach (var ruim in new[] { "visual=\"><script>", "cor=url(x)", "visual", "visual=cor&", "Visual=Cor", string.Join('&', Enumerable.Range(10, 15).Select(i => $"inventada{i}=marcante")) })
+            Assert.Contains("erro=visual", Para(await Mandar(n, e + "/site", new() { ["visual"] = ruim })));
+        Assert.Equal(cor, await NoConvite());
+        Assert.Equal(cor, (await Json(n, "/api" + e)).GetProperty("evento").GetProperty("visual").GetString());
+        // A outra pessoa, com a tela aberta desde antes, manda só o que mexeu: a cor fica.
+        Assert.Contains("aviso=salvo", Para(await Mandar(n, e + "/site", new() { ["visual"] = "estampa=xadrez&cor2=sem" })));
+        Assert.Equal("visual=cor&cor=1f2f55&cor2=sem&letra=classica&estampa=xadrez", await NoConvite());
+        Assert.Contains("aviso=salvo", Para(await Mandar(n, e + "/site", new() { ["visual"] = "" })));
+        Assert.Null(await NoConvite());
+    }
+
+    [Fact]
     public async Task A_lista_manda_no_jantar_e_quem_nao_vai_libera_o_lugar()
     {
         var (dona, e, pagina, d) = await Festa();

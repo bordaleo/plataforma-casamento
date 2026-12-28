@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { enviar, pedir } from '../../lib/api.js';
 import { comoConvidado, conviteDeExemplo } from '../../lib/painel-exemplo.js';
 import { erros } from '../../lib/erros.js';
@@ -9,7 +9,8 @@ import { Formulario, Janela } from '../painel/Janela.jsx';
 import Lugares from './Lugares.jsx';
 import { Dar, MeusPresentes, Pagar } from './Presentear.jsx';
 import Site from './Site.jsx';
-import { corDe, cores, pintar, visuais, visualDe } from '../../lib/visuais.js';
+import { escreverVisual, lerVisual, marcasDe, pintar, visuais } from '../../lib/visuais.js';
+import { Cores } from './Cores.jsx';
 
 function Pessoa({ p, sozinha }) {
   const [vai, setVai] = useState(p.resposta === 'Pendente' ? '' : p.resposta);
@@ -49,28 +50,25 @@ function Presenca({ d, agir }) {
 }
 
 /** No convite de exemplo dá para experimentar as caras. A escolha fica no endereço, para poder mandar a alguém. */
-function Provador({ visual, cor, trocar }) {
-  const pronta = cores.find((c) => c.cor === cor), livre = useRef(null);
-  useEffect(() => { livre.current?.style.setProperty('--amostra', pronta ? 'transparent' : cor); }, [cor, visual]);
+function Provador({ v, trocar }) {
   return (
     <div className="provador">
-      <div role="group" aria-label="Visual do convite">{visuais.map((v) => <button key={v.id} type="button" aria-pressed={v.id === visual} onClick={() => trocar(v.id, cor)}>{v.nome}</button>)}</div>
-      {visual === 'cor' && <div className="amostras" role="group" aria-label="Cor do casal">
-        {cores.map((c) => <button key={c.cor} type="button" className="amostra" ref={(el) => { el?.style.setProperty('--amostra', c.cor); }} aria-label={c.nome} title={c.nome} aria-pressed={c === pronta} onClick={() => trocar('cor', c.cor)} />)}
-        <label className="amostra-livre" ref={livre} data-ativa={pronta ? undefined : ''}>Outra cor<input type="color" value={cor} onChange={(e) => trocar('cor', e.target.value)} /></label>
-      </div>}
+      <div role="group" aria-label="Visual do convite">{visuais.map((x) => <button key={x.id} type="button" aria-pressed={x.id === v.visual} onClick={() => trocar({ visual: x.id })}>{x.nome}</button>)}</div>
+      {v.visual === 'cor' && <div className="linha-de-cores" role="group" aria-label="Cor do casal"><Cores valor={v.cor} mudar={(cor) => trocar({ cor })} /></div>}
     </div>
   );
 }
 
 export default function Casamento() {
   const [d, setD] = useState(null), [erro, setErro] = useState(''), [presente, setPresente] = useState(null), [pagando, setPagando] = useState(null), [aviso, setAviso] = useState('');
-  const [visual, setVisual] = useState(() => visualDe(new URLSearchParams(location.search).get('visual'))), [cor, setCor] = useState(() => corDe(new URLSearchParams(location.search).get('cor')));
-  useEffect(() => { document.body.dataset.visual = visual; pintar(document.body, cor); }, [visual, cor]);
-  const trocar = (id, qual) => { setVisual(id); setCor(qual); const u = new URL(location.href); u.searchParams.set('visual', id); id === 'cor' ? u.searchParams.set('cor', qual.slice(1)) : u.searchParams.delete('cor'); history.replaceState(null, '', u); };
+  const [texto, setTexto] = useState(location.search);
   const [, endereco, codigo] = location.pathname.split('/').filter(Boolean);
   // "Ver como o convidado vê": o convite do próprio casal, no mesmo modo do exemplo, em que nada é gravado.
   const exemplo = !endereco, previa = exemplo && new URLSearchParams(location.search).get('como'), caminho = `/c/${endereco?.toLowerCase()}${codigo ? '/' + codigo : ''}`;
+  // O convite de exemplo segue o endereço; o de um casal, o que ele escolheu no painel.
+  const visual = exemplo && !previa ? texto : d?.casamento.visual ?? '';
+  useEffect(() => { const v = lerVisual(visual), b = document.body; pintar(b, v); for (const [k, x] of Object.entries(marcasDe(v))) x === undefined ? b.removeAttribute(k) : b.setAttribute(k, x); }, [visual]);
+  const trocar = (o) => { const t = escreverVisual({ ...lerVisual(texto), ...o }); setTexto(t); history.replaceState(null, '', location.pathname + (t && '?' + t) + location.hash); };
   const carregar = useCallback(async (manter) => {
     try { const x = previa ? comoConvidado(await pedir(`/e/${encodeURIComponent(previa)}`)) : exemplo ? conviteDeExemplo() : await pedir(caminho); setD(x); setErro(''); document.title = semPrefixo(x.casamento.nome); }
     catch (x) { if (manter) return setAviso('Salvo, mas a tela não atualizou. Recarregue a página.'); setErro(previa && [401, 404].includes(x.status) ? 'entrar' : x.status === 404 ? 'fora' : 'conexao'); }
@@ -120,8 +118,8 @@ export default function Casamento() {
   return (
     <main>
       {(exemplo || !d.casamento.publicado) && <p className="so-o-casal">{previa ? <>É assim que o convidado vê. Podem tocar em tudo: nada é gravado. <a href="/painel#presentes">Voltar ao painel</a></> : exemplo ? 'Convite de exemplo, com um casal inventado.' : 'Só vocês veem esta página. Ela ainda não está no ar.'}</p>}
-      {exemplo && !previa && <Provador visual={visual} cor={cor} trocar={trocar} />}
-      <Site dados={d} visual={exemplo ? visual : undefined} cor={cor} lugares={d.salao && d.convite && <Lugares d={d} agir={agir} avisar={setAviso} />} dar={daParaDar ? (p, partes, quanto) => setPresente({ id: p.id, partes, quanto }) : undefined} passou={!!d.casamento.data && !daParaDar}
+      {exemplo && !previa && <Provador v={lerVisual(visual)} trocar={trocar} />}
+      <Site dados={d} visual={visual} lugares={d.salao && d.convite && <Lugares d={d} agir={agir} avisar={setAviso} />} dar={daParaDar ? (p, partes, quanto) => setPresente({ id: p.id, partes, quanto }) : undefined} passou={!!d.casamento.data && !daParaDar}
         meus={<MeusPresentes d={d} pagar={setPagando} desistir={(id) => agir(`/promessas/${id}/desistir`, {}, 'O presente voltou para a lista.')} lembrete={(id) => (exemplo ? { href: '#meus-presentes', onClick: () => setAviso('No convite de verdade, isto põe um lembrete na agenda do celular.') } : { href: `${caminho}/promessas/${id}/lembrete.ics`, download: 'presente.ics' })} />} presenca={d.convite && <Presenca d={d} agir={agir} />} />
       {escolhido && <Janela titulo={escolhido.nome} fechar={() => setPresente(null)}><Dar d={d} p={escolhido} partes={presente.partes} quanto={presente.quanto} enviarPresente={async (f) => {
         const jaPaga = d.convite.pix && f.mes === d.hoje.slice(0, 7);

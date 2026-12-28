@@ -783,5 +783,8 @@ O plano atual de preços, presentes e lançamento fica em um documento separado,
 
 ## Visuais do convite (28/12/2026)
 
-- **Seis visuais:** Cartaz (o de antes), Clássico, Azulejo, Jornal, Cinema e Nossa cor (entrou no lugar do Bossa, recusado pelo dono). No Nossa cor, o casal escolhe entre 10 cores prontas ou põe a sua, e o resto do convite sai dela, sempre com leitura garantida. Mudam letra, cor e composição; o conteúdo é o mesmo. Por enquanto só dá para trocar no convite de exemplo. O casal ainda não escolhe o dele no painel.
+- **Seis visuais:** Cartaz (o de antes), Clássico, Azulejo, Jornal, Cinema e Nossa cor (entrou no lugar do Bossa, recusado pelo dono). No Nossa cor, o casal escolhe entre 10 cores prontas ou põe a sua, e o resto do convite sai dela, sempre com leitura garantida. Mudam letra, cor e composição; o conteúdo é o mesmo. O casal escolhe na aba Convite, vendo a prévia mudar, e o convidado recebe o visual escolhido.
+- **Nossa cor é o modelo que o casal personaliza (pedido do dono):** cor, segunda cor, 4 montagens, 6 letras, 4 recortes de foto, 4 fundos, 3 sinais entre os nomes e 2 formatos de botão. "Mostrar uma ideia pronta" sorteia uma combinação sem trocar as cores do casal, e dá para voltar.
+- **Duas pessoas ao mesmo tempo:** a tela manda só a opção mexida e o servidor junta com o que já está gravado. Quem muda o fundo não desfaz a cor que a outra pessoa acabou de escolher.
+- **Banco:** coluna nova `Visual` em `Eventos`, um texto de até 200 letras. Vazia, vale o Cartaz.
 - **Letras novas, hospedadas no projeto:** EB Garamond, Bricolage Grotesque, Newsreader, Big Shoulders e Jost, todas OFL 1.1.

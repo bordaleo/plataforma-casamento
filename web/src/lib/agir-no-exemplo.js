@@ -1,4 +1,5 @@
 // O painel de exemplo funciona de verdade, só que em memória: nada é enviado nem gravado. As recusas são as mesmas do servidor.
+import { juntarVisual } from './visuais.js';
 import { lerReais, situacao } from './contas.js';
 import { erros } from './erros.js';
 import { juntar } from './frases.js';
@@ -73,6 +74,7 @@ const rotas = [
     // O endereço que a tela sugeriu, e ninguém digitou, não troca o que já está gravado.
     const comEndereco = 'endereco' in c && !(c.sugerido === 'sim' && d.evento.endereco), e = { ...d.evento, ...Object.fromEntries(['recado', 'hora', 'confirmarAte', 'local', 'enderecoDoLocal', 'traje', 'comoPresentear'].filter((k) => k in c).map((k) => [k, opcional(c[k])])) };
     if (comEndereco) e.endereco = c.endereco.trim().toLowerCase();
+    if ('visual' in c) e.visual = c.visual ? juntarVisual(e.visual, c.visual) : null;
     if ('publicado' in c) e.publicado = c.publicado === 'sim';
     if (['comoPresentear', 'recado', 'local', 'enderecoDoLocal', 'traje'].some((k) => e[k] && e[k] !== d.evento[k] && pixNoTexto(e[k]))) falha('pixnotexto');
     if ((comEndereco || e.publicado) && !/^[a-z0-9][a-z0-9-]{1,38}[a-z0-9]$/.test(e.endereco ?? '')) falha('endereco');
