@@ -784,8 +784,40 @@ O plano atual de preços, presentes e lançamento fica em um documento separado,
 ## Visuais do convite (28/12/2026)
 
 - **Seis visuais:** Cartaz (o de antes), Clássico, Azulejo, Jornal, Cinema e Nosso modelo (entrou no lugar do Bossa, recusado pelo dono). No Nosso modelo, o casal escolhe entre 10 cores prontas ou põe a sua, e o resto do convite sai dela, sempre com leitura garantida. Mudam letra, cor e composição; o conteúdo é o mesmo. O casal escolhe na aba Convite, vendo a prévia mudar, e o convidado recebe o visual escolhido.
-- **Nosso modelo é o que o casal personaliza (nome e pedido do dono; só no plano mais completo, bloqueio ainda por construir):** cor, segunda cor, 4 montagens, 6 letras, 4 recortes de foto, 4 fundos, 3 sinais entre os nomes e 2 formatos de botão. "Mostrar uma ideia pronta" sorteia uma combinação sem trocar as cores do casal, e dá para voltar.
+- **Nosso modelo é o que o casal personaliza (nome e pedido do dono; só no plano mais completo; bloqueio construído, veja "Planos"):** cor, segunda cor, 4 montagens, 6 letras, 4 recortes de foto, 4 fundos, 3 sinais entre os nomes e 2 formatos de botão. "Mostrar uma ideia pronta" sorteia uma combinação sem trocar as cores do casal, e dá para voltar.
 - **Duas pessoas ao mesmo tempo:** a tela manda só a opção mexida e o servidor junta com o que já está gravado. Quem muda o fundo não desfaz a cor que a outra pessoa acabou de escolher.
 - **Banco:** coluna nova `Visual` em `Eventos`, um texto de até 200 letras. Vazia, vale o Cartaz.
-- **A cara do painel (opcional; só no plano mais completo, bloqueio ainda por construir):** cada casal pode vestir o painel com as cores do convite dele ou com outras, trocar a letra dos títulos, o fundo e os cantos, e esconder partes do Início. Quem não mexe continua com as cores da casa. Fica em `CaraDoPainel`, no mesmo formato do visual. Verde de pago, vermelho de erro, logo e desenho do salão não mudam. O convidado não vê. O site público continua sempre com as cores da casa.
+- **A cara do painel (opcional; só no plano mais completo; bloqueio construído, veja "Planos"):** cada casal pode vestir o painel com as cores do convite dele ou com outras, trocar a letra dos títulos, o fundo e os cantos, e esconder partes do Início. Quem não mexe continua com as cores da casa. Fica em `CaraDoPainel`, no mesmo formato do visual. Verde de pago, vermelho de erro, logo e desenho do salão não mudam. O convidado não vê. O site público continua sempre com as cores da casa.
 - **Letras novas, hospedadas no projeto:** EB Garamond, Bricolage Grotesque, Newsreader, Big Shoulders e Jost, todas OFL 1.1.
+
+## Planos (28/12/2026)
+
+Três planos: Grátis, Cerimônia e Festa Completa. O preço fica na configuração do servidor, nunca no código.
+
+| | Grátis | Cerimônia | Festa Completa |
+|---|---|---|---|
+| Dinheiro, contratos, fornecedores, convidados, presentes por Pix, montar as mesas | Sim | Sim | Sim |
+| Visuais do convite | Cartaz, Clássico, Azulejo | Mais Jornal e Cinema | Mais o Nosso modelo |
+| Nossa assinatura no fim do convite | Aparece | Não | Não |
+| Cara do painel | Não | Não | Sim |
+| Convidado acha a mesa e escolhe a cadeira | Não | Não | Sim |
+
+**Como funciona**
+- **Experimentar é livre:** o casal prova qualquer visual e as cores do painel. Só ao salvar o sistema diz de qual plano é. O resto do que foi escrito é salvo do mesmo jeito.
+- **Quem recusa é o servidor**, em `Dominio/Planos.cs`. A tela tem a mesma lista em `lib/planos.js`, e um teste confere se as duas batem.
+- **Nada é apagado:** se um casal perder o plano, o que ele guardou some do convite e do painel, mas fica no banco e volta inteiro.
+- **Chave geral:** `Planos__Ligados`. Desligada, que é o padrão, todos usam tudo e o site continua dizendo que está liberado. Só ligar quando der para comprar.
+- **Quem criou o casamento com a chave desligada fica com a Festa Completa.** Regra adotada para ninguém perder o que já usava; o dono pode mudar antes de abrir ao público.
+- **Trocar de plano sem pagar** só existe em ambiente de desenvolvimento, com `Planos__Teste`.
+
+**Ordem de construção**
+- [x] 1. Guardar o plano de cada casal e bloquear no servidor
+- [x] 2. Tela de planos, avisos ao experimentar e site público
+- [ ] 3. Mais fotos no convite (Cerimônia e Festa Completa)
+- [ ] 4. Mais de uma versão do salão (Festa Completa)
+- [ ] 5. Link do buffet que se atualiza sozinho (Festa Completa)
+- [ ] 6. Plaquinhas e cartões para imprimir (Festa Completa)
+- [ ] 7. Cobrança de verdade pelo Mercado Pago, com devolução em 7 dias e subida pagando a diferença. Depende da empresa, dos termos de uso e do ok do dono
+- [ ] 8. Fim do plano 90 dias depois da festa
+
+A tela só anuncia o que já funciona: os itens 3 a 6 entram nela quando ficarem prontos.

@@ -354,6 +354,11 @@ namespace Plataforma.Web.Dados.Migracoes
                         .HasMaxLength(60)
                         .HasColumnType("character varying(60)");
 
+                    b.Property<string>("Plano")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
                     b.Property<decimal>("PorMes")
                         .HasPrecision(14, 2)
                         .HasColumnType("numeric(14,2)");

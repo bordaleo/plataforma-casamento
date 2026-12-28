@@ -66,7 +66,7 @@ public static class RotasDeEvento
 
     public static void MapEvento(this WebApplication app)
     {
-        app.MapPost("/eventos", async (IFormCollection campos, HttpContext http, AppDb db, UserManager<Usuario> usuarios) =>
+        app.MapPost("/eventos", async (IFormCollection campos, HttpContext http, AppDb db, UserManager<Usuario> usuarios, Planos planos) =>
         {
             if (await usuarios.FaltaConfirmar(http.User) is { } falta) return falta;
             var f = new Formulario(campos);
@@ -74,7 +74,7 @@ public static class RotasDeEvento
             var evento = new Evento
             {
                 Id = id, Nome = f.Texto("nome", 120), Tipo = f.Opcao<TipoEvento>("tipo"),
-                Data = f.DataOpcional("data"), Meta = f.Valor("meta", aceitaZero: true), CodigoConvite = NovoSegredo(),
+                Data = f.DataOpcional("data"), Meta = f.Valor("meta", aceitaZero: true), CodigoConvite = NovoSegredo(), Plano = planos.DeQuemChega,
             };
             RotasDaFesta.SemChave(f, null, evento.Nome);
             if (!f.Ok) return Voltar("/eventos/novo", "erro", f.Erro!);
@@ -117,7 +117,7 @@ public static class RotasDeEvento
 
         var g = app.MapGroup("/e/{eventoId:guid}").RequireAuthorization().AddEndpointFilter<SomenteMembros>();
 
-        g.MapPost("/ajustes", async (Guid eventoId, IFormCollection campos, AcessoAoEvento acesso, AppDb db) =>
+        g.MapPost("/ajustes", async (Guid eventoId, IFormCollection campos, AcessoAoEvento acesso, AppDb db, Planos planos) =>
         {
             await using var t = await db.Database.BeginTransactionAsync();
             if (!await acesso.EsperarAVez()) return Results.NotFound();
@@ -130,7 +130,9 @@ public static class RotasDeEvento
             }
             if (campos.ContainsKey("cara"))
             {
-                if (Aparencia.Juntar(e.CaraDoPainel, Formulario.Limpo(campos, "cara"), out var junto)) e.CaraDoPainel = junto; else f.Falhou("cara");
+                if (!Aparencia.Juntar(e.CaraDoPainel, Formulario.Limpo(campos, "cara"), out var junto)) f.Falhou("cara");
+                else if (junto is not null && !planos.TemCara(e)) f.Falhou("plano");
+                else e.CaraDoPainel = junto;
             }
             if (campos.ContainsKey("meta")) e.Meta = f.Valor("meta", aceitaZero: true);
             if (campos.ContainsKey("data"))

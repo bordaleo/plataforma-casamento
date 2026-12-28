@@ -1,4 +1,5 @@
 ---
+import PlanosDoSite from '../ilhas/PlanosDoSite.jsx';
 const hoje = ['O dinheiro de vocês e quanto ele rende', 'A festa, item por item', 'Fornecedores e perguntas de reunião', 'A conta antes de assinar', 'Convidados e mesas', 'Convite e lista de presentes'];
 const duvidas = [
   ['Vocês ficam com o nosso dinheiro?', 'Não. Ele continua no banco de vocês. Aqui fica só a conta: quanto já guardaram, onde está e quanto rende.'],
@@ -10,9 +11,6 @@ const duvidas = [
 ];
 ---
 <section class="planos no-ouro" id="planos">
-  <div class="de-graca"><div><h2>Comecem de graça<i class="pt">.</i></h2>
-    <p class="chamada">Hoje está tudo liberado, e ninguém pede cartão. Vai haver mais de um plano, e os preços ainda estão sendo definidos.</p>
-    <a class="botao" href="/criar-conta">Criar nossa conta</a></div>
-    <div class="liberado no-vinho"><h3>Já podem usar</h3><ul>{hoje.map((x) => <li>{x}</li>)}</ul></div></div>
+  <PlanosDoSite hoje={hoje} client:load />
 </section>
 <section class="duvidas no-vinho" id="duvidas"><h2>Antes de vocês perguntarem<i class="pt">.</i></h2><div>{duvidas.map(([p, r]) => <details><summary>{p}</summary><p>{r}</p></details>)}</div></section>

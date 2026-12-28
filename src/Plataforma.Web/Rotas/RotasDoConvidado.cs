@@ -73,7 +73,7 @@ public static class RotasDoConvidado
             return Results.Bytes(bytes, tipo);
         });
 
-        app.MapGet("/api/c/{endereco}/{codigo?}", async (string endereco, string? codigo, HttpContext http, AppDb db, Relogio relogio, PixDoCasal pix) =>
+        app.MapGet("/api/c/{endereco}/{codigo?}", async (string endereco, string? codigo, HttpContext http, AppDb db, Relogio relogio, PixDoCasal pix, Planos planos) =>
         {
             http.Response.Headers.CacheControl = "no-store";
             if (await Abrir(db, http, endereco) is not { } e) return Results.NotFound();
@@ -81,12 +81,12 @@ public static class RotasDoConvidado
             if (codigo is not null && convite is null) return Results.NotFound();
             var presentes = await db.Presentes.AsNoTracking().Include(p => p.Promessas).OrderBy(p => p.Ordem).ThenBy(p => p.Id).ToListAsync();
             var conta = convite is null ? null : (await pix.Ler()).Vale;   // a chave só sai para quem tem o link de um convite
-            var pecas = convite is null ? [] : await RotasDoSalao.Pecas(db);
+            var pecas = convite is null || !planos.TemLugares(e) ? [] : await RotasDoSalao.Pecas(db);
             var ocupadas = pecas.Any(p => p.Lugares > 0) ? await db.Convidados.AsNoTracking().Where(p => p.ConviteId != convite!.Id && p.MesaId != null).ToListAsync() : null;
             return Results.Json(new
             {
                 relogio.Hoje, Aberto = Aberto(e, relogio.Hoje),
-                Casamento = new { e.Nome, e.Data, Hora = e.Hora?.ToString("HH:mm"), e.Local, e.EnderecoDoLocal, e.Traje, e.Recado, e.ConfirmarAte, e.Visual, Foto = Foto(e), e.Publicado },
+                Casamento = new { e.Nome, e.Data, Hora = e.Hora?.ToString("HH:mm"), e.Local, e.EnderecoDoLocal, e.Traje, e.Recado, e.ConfirmarAte, Visual = planos.Visual(e), Assinatura = planos.Assina(e), Foto = Foto(e), e.Publicado },
                 Presentes = presentes.Select(p => new { p.Id, p.Nome, p.Descricao, Valor = Painel.Centavos(p.Valor), p.Partes, p.ValorLivre, Foto = p.Foto?.StartsWith("/e/") == true ? $"/c/{e.Endereco}/presentes/{p.Id}/foto{p.Foto[p.Foto.IndexOf('?')..]}" : p.Foto, Loja = RotasDosPresentes.Loja(p), Livres = p.Partes - p.Promessas.Sum(x => x.Partes) }),
                 Convite = convite is null ? null : new
                 {
@@ -139,7 +139,7 @@ public static class RotasDoConvidado
             return Voltar(pagina, "aviso", "respondido");
         });
 
-        g.MapPost("/lugares", async (string endereco, string codigo, IFormCollection campos, HttpContext http, AppDb db, Relogio relogio) =>
+        g.MapPost("/lugares", async (string endereco, string codigo, IFormCollection campos, HttpContext http, AppDb db, Relogio relogio, Planos planos) =>
         {
             if (await Abrir(db, http, endereco) is not { } e) return Results.NotFound();
             await using var t = await db.Database.BeginTransactionAsync();
@@ -148,7 +148,7 @@ public static class RotasDoConvidado
             if (await Achar(db, codigo) is not { } c) return Results.NotFound();
             var pagina = $"/c/{endereco}/{codigo}";
             if (!Aberto(e, relogio.Hoje)) return Voltar(pagina, "erro", "prazo");
-            if (!e.EscolherLugar) return Voltar(pagina, "erro", "escolha");
+            if (!e.EscolherLugar || !planos.TemLugares(e)) return Voltar(pagina, "erro", "escolha");
             if (RotasDoSalao.LerLugares(campos) is not { } pedidos) return Voltar(pagina, "erro", "texto");
             var pessoas = c.Convidados.Where(p => pedidos.ContainsKey(p.Id)).ToList();
             if (pessoas.Count < pedidos.Count) return Results.NotFound();

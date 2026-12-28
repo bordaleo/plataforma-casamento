@@ -124,7 +124,7 @@ public static partial class RotasDaFesta
             return Salvo(eventoId);
         });
 
-        g.MapPost("/site", async (Guid eventoId, IFormCollection campos, AcessoAoEvento acesso, AppDb db) =>
+        g.MapPost("/site", async (Guid eventoId, IFormCollection campos, AcessoAoEvento acesso, AppDb db, Planos planos) =>
         {
             await using var t = await db.Database.BeginTransactionAsync();
             if (!await acesso.EsperarAVez()) return Results.NotFound();
@@ -152,7 +152,9 @@ public static partial class RotasDaFesta
             if (Veio("visual"))
             {
                 var visual = Formulario.Limpo(campos, "visual");
-                if (Aparencia.Juntar(e.Visual, visual, out var junto)) e.Visual = junto; else f.Falhou("visual");
+                if (!Aparencia.Juntar(e.Visual, visual, out var junto)) f.Falhou("visual");
+                else if (!planos.TemVisual(e, junto)) f.Falhou("plano");
+                else e.Visual = junto;
             }
             if (Veio("publicado")) e.Publicado = campos["publicado"] == "sim";
             if ((comEndereco || e.Publicado) && !EnderecoAceito().IsMatch(e.Endereco ?? "")) return Erro(eventoId, "endereco");

@@ -1,6 +1,7 @@
 import { useId, useRef, useState } from 'react';
 import { doisNomes } from '../../lib/festa.js';
 import { ajustes, entreNomes, lerVisual, temRecorte, umaIdeia, visuais } from '../../lib/visuais.js';
+import { faltaParaOVisual, nomeDoPlano } from '../../lib/planos.js';
 import { Cores } from '../casamento/Cores.jsx';
 
 /** Uma linha de opções. No teclado funciona como qualquer grupo de opções: setas trocam. */
@@ -10,8 +11,8 @@ export function Opcoes({ qual, v, trocar, desenho, lista = ajustes }) {
 }
 
 /** `mudar` recebe só as opções trocadas. `rascunho` é o que este aparelho ainda não salvou, e `repor` o troca inteiro. */
-export default function EscolherVisual({ valor, mudar, nomes, rascunho, repor }) {
-  const v = lerVisual(valor), id = useId(), [um, outro] = doisNomes(nomes);
+export default function EscolherVisual({ valor, mudar, nomes, rascunho, repor, d }) {
+  const v = lerVisual(valor), id = useId(), [um, outro] = doisNomes(nomes), falta = faltaParaOVisual(d, v.visual);
   // O que havia antes da primeira ideia: pedir várias seguidas não perde o que o casal montou.
   // Guarda só o rascunho: voltar não pode desfazer o que a outra pessoa salvou nesse meio-tempo.
   const ideia = useRef(null), [antes, setAntes] = useState(null), [naIdeia, setNaIdeia] = useState(false);
@@ -20,7 +21,8 @@ export default function EscolherVisual({ valor, mudar, nomes, rascunho, repor })
   return (
     <section className="escolher-visual" id="cara-do-convite">
       <h2 tabIndex="-1">A cara do convite</h2>
-      <fieldset className="visuais"><legend className="so-leitor">Visual</legend>{visuais.map((x) => <label key={x.id}><input type="radio" name={id} checked={v.visual === x.id} onChange={() => trocar({ visual: x.id })} /><span><img src={`/telas/visual-${x.id}.webp`} width="240" height="380" alt="" loading="lazy" /><strong>{x.nome}</strong></span></label>)}</fieldset>
+      <fieldset className="visuais"><legend className="so-leitor">Visual</legend>{visuais.map((x) => <label key={x.id}><input type="radio" name={id} checked={v.visual === x.id} onChange={() => trocar({ visual: x.id })} /><span><img src={`/telas/visual-${x.id}.webp`} width="240" height="380" alt="" loading="lazy" /><strong>{x.nome}</strong>{faltaParaOVisual(d, x.id) && <small className="do-plano">{nomeDoPlano[faltaParaOVisual(d, x.id)]}</small>}</span></label>)}</fieldset>
+      {falta && <p className="pede-plano">Experimentem à vontade. Para o convidado ver assim, este visual pede o plano {nomeDoPlano[falta]}. <a className="elo" href="#planos">Ver os planos</a></p>}
       {v.visual === 'cor' && <div className="do-nosso-jeito">
         <fieldset className="linha-de-cores"><legend>A cor de vocês</legend><Cores valor={v.cor} mudar={(cor) => trocar({ cor })} /></fieldset>
         <Opcoes qual="montagem" v={v} trocar={trocar} desenho={(x) => <i className="mini" data-mini={x} aria-hidden="true" />} />

@@ -1,3 +1,4 @@
+import { nomeDoPlano, temPlano } from '../../lib/planos.js';
 import { useState } from 'react';
 import { conferirSaldo, lerReais, pagaPeloBanco, reais, taxaDoMes } from '../../lib/contas.js';
 import { avisoDeGrupos, contagem, ehComida, paraWhatsApp, umaPorLinha } from '../../lib/festa.js';
@@ -113,6 +114,7 @@ function Ajustes({ d, agir, sair, ir }) {
         <label>Data<input {...campo('data')} type="date" /></label>
         <label>Quanto querem juntar<span className="com-cifra">R$<input {...campo('meta')} inputMode="decimal" /></span></label>
       </Formulario>
+      {d.planos?.ligados && <section className="contrato-do-item"><h3>O plano de vocês</h3><p>{nomeDoPlano[d.evento.plano]}</p><button type="button" className="quieto" onClick={() => ir('planos')}>Ver os planos</button></section>}
       <section className="contrato-do-item"><h3>A cara do painel</h3><p>Ponham aqui a cor e a letra de vocês.</p><button type="button" className="quieto" onClick={() => ir('aparencia')}>Mudar cores e letra</button></section>
       <section className="contrato-do-item"><h3>A foto de vocês</h3>
         <label className="quieto escolher">{d.evento.foto ? 'Trocar a foto' : 'Escolher uma foto'}<input type="file" accept="image/jpeg,image/png,image/webp"
@@ -127,6 +129,18 @@ function Ajustes({ d, agir, sair, ir }) {
         <button className="quieto" onClick={sair}>Sair da conta</button></section>
     </>
   );
+}
+
+const porque = {
+  visual: (plano) => [`Este convite é do plano ${plano}`, 'O visual continua aí na prévia, sem perder nada. Para o convidado ver assim, vocês sobem de plano.', 'Ficar com o visual de antes'],
+  cara: (plano) => [`As cores do painel são do plano ${plano}`, 'O que vocês montaram continua aí. Para ficar assim de verdade, vocês sobem de plano.', 'Voltar às cores de antes'],
+  lugares: (plano) => [`Quem escolhe o lugar`, `No plano ${plano}, cada convidado abre o convite, acha a mesa dele no mapa e pode escolher a cadeira. Em qualquer plano, vocês montam o salão e marcam os lugares por aqui.`, 'Continuar marcando por aqui'],
+};
+/** O casal experimentou algo de outro plano. Diz o que é, e deixa seguir sem ele. */
+function Subir({ motivo, plano, salvou, desistir, ir, fechar }) {
+  const [titulo, texto, ficar] = porque[motivo](nomeDoPlano[plano]);
+  return <Janela titulo={titulo} fechar={fechar}><p>{texto}</p>{salvou && <p>O resto do que vocês mudaram já foi salvo.</p>}
+    <div className="botoes"><button type="button" className="botao" data-foco="" onClick={() => ir('planos')}>Ver os planos</button><button type="button" className="quieto" onClick={() => { desistir?.(); fechar(); }}>{ficar}</button></div></Janela>;
 }
 
 /** Quem guardou: um toque no nome. Outra pessoa também pode ter ajudado. */
@@ -183,6 +197,7 @@ export default function Janelas({ qual, abrir: abrirOutra, d, s, eu, ir: irPara,
       <label>Quando<input name="data" type="date" max={d.hoje} defaultValue={d.hoje} required /></label><label>De onde veio<input name="nota" maxLength="200" placeholder="Opcional" /></label>
       <label className="marcar"><input type="checkbox" name="tipo" value="Inicial" defaultChecked={qual.antes || vazia} /> Já tínhamos este valor antes</label><p className="miudo">O dinheiro continua no banco de vocês. Aqui fica só a anotação.</p></Formulario></Janela>);
   if (qual.tipo === 'sem-cadeira') return <Janela titulo="Não há cadeira livre" fechar={fechar}><p>Ponham mais uma mesa em “Arrumar o salão” e tentem de novo.</p></Janela>;
+  if (qual.tipo === 'subir' || (qual.tipo === 'regras' && !temPlano(d, 'FestaCompleta'))) return <Subir key="subir" {...(qual.tipo === 'regras' ? { motivo: 'lugares', plano: 'FestaCompleta' } : qual)} ir={ir} fechar={fechar} />;
   if (qual.tipo === 'regras') return <Janela titulo="Quem escolhe o lugar" fechar={fechar}><Formulario botao="Salvar" enviar={(c) => agir('/salao/regras', { escolher: c.escolher ?? 'nao', nomes: c.nomes ?? 'nao' })}>
     <label className="marcar"><input type="checkbox" name="escolher" value="sim" defaultChecked={d.evento.escolherLugar} /> Deixar cada convidado escolher a cadeira</label><p className="miudo">Só depois de confirmar, e só entre as cadeiras livres.</p>
     <label className="marcar"><input type="checkbox" name="nomes" value="sim" defaultChecked={d.evento.mostrarNomes} /> Mostrar aos convidados quem já sentou</label><p className="miudo">Aparece só o primeiro nome, e só de quem confirmou.</p></Formulario></Janela>;

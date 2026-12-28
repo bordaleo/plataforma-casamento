@@ -1,13 +1,17 @@
 import { Pt } from '../Marca.jsx';
 import { useEffect, useRef, useState } from 'react';
 import { camposDoSite, mexer, oQueFalta, rascunhoDe, siteDe } from '../../lib/site.js';
-import { juntarVisual, mudarVisual } from '../../lib/visuais.js';
+import { juntarVisual, lerVisual, mudarVisual } from '../../lib/visuais.js';
+import { faltaParaOVisual } from '../../lib/planos.js';
+import { marca } from '../../lib/marca.js';
 import EscolherVisual from './EscolherVisual.jsx';
 import Site from '../casamento/Site.jsx';
 import { Formulario } from './Janela.jsx';
 
 // Só os campos mexidos e ainda não salvos: sobrevivem à troca de tela, e os outros acompanham o que a outra pessoa muda.
 const porSalvar = {};
+/** Se há um visual escolhido e ainda não salvo neste casamento. */
+export const provandoVisual = (id) => !!porSalvar[id]?.visual;
 
 export default function NossoSite({ d, abrir, agir }) {
   const e = d.evento, [, refazer] = useState(0);
@@ -17,13 +21,16 @@ export default function NossoSite({ d, abrir, agir }) {
   const enviando = useRef(false), daPrevia = useRef(false);
   const repor = (visual) => { const { visual: _, ...resto } = rascunho; anotar(visual ? { ...resto, visual } : resto); }, mudarCara = (o) => repor(mudarVisual(rascunho.visual, e.visual, o, enviando.current));
   const salvar = async () => {
-    const foi = rascunho, vemDaPrevia = daPrevia.current; daPrevia.current = false;
+    // Um visual de outro plano fica só na prévia. O resto do que foi escrito é salvo do mesmo jeito.
+    const { visual, ...semVisual } = rascunho, pede = visual ? faltaParaOVisual(d, lerVisual(v.visual).visual) : null, foi = pede ? semVisual : rascunho, sobrou = Object.keys(foi).length > 0;
+    const vemDaPrevia = daPrevia.current; daPrevia.current = false;
     // Quem salvou lá da prévia, no celular, precisa ver o que deu errado.
     enviando.current = true;
-    try { await agir('/site', camposDoSite(foi, e)); } catch (x) { setTimeout(() => document.querySelector('#nosso-site .erro')?.scrollIntoView({ block: 'center' }), 60); throw x; } finally { enviando.current = false; }
+    try { if (!pede || sobrou) await agir('/site', camposDoSite(foi, e)); } catch (x) { setTimeout(() => document.querySelector('#nosso-site .erro')?.scrollIntoView({ block: 'center' }), 60); throw x; } finally { enviando.current = false; }
     // O Salvar da prévia some quando não há mais nada a salvar: o foco passa para o botão ao lado.
-    if (vemDaPrevia) document.querySelector('.da-previa button').focus({ preventScroll: true });
+    if (vemDaPrevia && !pede) document.querySelector('.da-previa button').focus({ preventScroll: true });
     anotar(oQueFalta(porSalvar[e.id] ?? {}, foi));
+    if (pede) abrir({ tipo: 'subir', motivo: 'visual', plano: pede, salvou: sobrou, desistir: () => { const { visual: _, ...resto } = porSalvar[e.id] ?? {}; anotar(resto); } });
   };
   useEffect(() => { if (!falta) return; const f = (x) => x.preventDefault(); addEventListener('beforeunload', f); return () => removeEventListener('beforeunload', f); }, [falta]);
   const [copiou, setCopiou] = useState(false);
@@ -38,7 +45,7 @@ export default function NossoSite({ d, abrir, agir }) {
       <div className="montar-site">
         <div>
           <Formulario botao="Salvar" nome="nosso-site" enviar={salvar}>
-            <EscolherVisual valor={v.visual} mudar={mudarCara} nomes={e.nome} rascunho={rascunho.visual ?? ''} repor={repor} />
+            <EscolherVisual valor={v.visual} mudar={mudarCara} nomes={e.nome} rascunho={rascunho.visual ?? ''} repor={repor} d={d} />
             <h2>O que vai escrito</h2>
             <label>Endereço do site<span className="com-prefixo">/c/<input {...campo('endereco')} onChange={(x) => anotar(mexer(rascunho, e, 'endereco', x.target.value.toLowerCase()))} autoCapitalize="none" spellCheck="false" maxLength="40" pattern="[a-z0-9][a-z0-9\-]{1,38}[a-z0-9]" title="Letras sem acento, números e traço, de 3 a 40" required /></span></label>
             <label>Recado de vocês<textarea {...campo('recado')} rows="4" maxLength="1000" placeholder="Como se conheceram, por que esse lugar, o que esperam do dia" /></label>
@@ -51,6 +58,7 @@ export default function NossoSite({ d, abrir, agir }) {
             <label className="marcar"><input type="checkbox" name="publicado" checked={v.publicado} onChange={(x) => anotar(mexer(rascunho, e, 'publicado', x.target.checked))} disabled={!e.data} /> Deixar o site no ar</label>
             {!e.data && <p className="miudo">Para pôr no ar, falta a data. <button type="button" className="elo" onClick={() => abrir({ tipo: 'ajustes' })}>Escolher a data</button></p>}
           </Formulario>
+          {d.planos?.ligados && e.assinatura && <p className="miudo">No fim do convite aparece “Feito com {marca.nome}”. Nos planos pagos, não. <a className="elo" href="#planos">Ver os planos</a></p>}
           <button className="quieto" onClick={() => abrir({ tipo: 'ajustes' })}>{e.foto ? 'Trocar a foto' : 'Pôr a foto de vocês'}</button>
         </div>
         <figure className="aparelho" id="previa-do-convite"><div tabIndex="0" role="region" aria-label="Prévia do site"><div inert><Site dados={mostra} /></div></div><figcaption>{falta ? 'Prévia. Ainda não salvo.' : 'Como fica no celular'}</figcaption>

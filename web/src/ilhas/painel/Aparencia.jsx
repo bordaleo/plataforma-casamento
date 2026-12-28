@@ -3,6 +3,7 @@ import { contagemDoDia } from '../../lib/caminho.js';
 import { coresDaCara, lerCara, opcoesDaCara, partesDoInicio, tonsDaCara } from '../../lib/cara.js';
 import { reais } from '../../lib/contas.js';
 import { doisNomes } from '../../lib/festa.js';
+import { temPlano } from '../../lib/planos.js';
 import { mudarVisual } from '../../lib/visuais.js';
 import { Cores } from '../casamento/Cores.jsx';
 import { Pt } from '../Marca.jsx';
@@ -18,10 +19,11 @@ function Par({ cara, visual }) {
 }
 
 /** O casal veste o painel. A tela inteira já muda enquanto escolhe, e só fica depois de salvar. O que está em prova mora no Painel: dá para passear pelas telas e voltar. */
-export default function Aparencia({ d, s, cara: v, prova, provar, enviando, setEnviando, agir, avisar }) {
+export default function Aparencia({ d, s, cara: v, prova, provar, enviando, setEnviando, agir, avisar, abrir }) {
   const e = d.evento, id = useId(), titulo = useRef(null), nomes = doisNomes(e.nome), conta = contagemDoDia(d.hoje, e.data, s.mesesDeCaixa);
   const trocar = (o) => provar((r) => mudarVisual(r, e.cara, o, enviando, lerCara));
-  const salvar = async () => { const foi = prova; setEnviando(true); try { if (foi) await agir('/ajustes', { cara: foi }); } finally { setEnviando(false); } provar((r) => (r === foi ? '' : r)); };
+  const pode = temPlano(d, 'FestaCompleta');
+  const salvar = async () => { const foi = prova; if (foi && !pode) return abrir({ tipo: 'subir', motivo: 'cara', plano: 'FestaCompleta', desistir: () => provar('') }); setEnviando(true); try { if (foi) await agir('/ajustes', { cara: foi }); } finally { setEnviando(false); } provar((r) => (r === foi ? '' : r)); };
   // A prova sai antes do envio: o que o casal escolher enquanto a resposta não chega continua de pé. Se falhar, ela volta.
   const deAntes = e.cara, voltar = async () => {
     const foi = prova; provar(''); setEnviando(true);
@@ -30,7 +32,7 @@ export default function Aparencia({ d, s, cara: v, prova, provar, enviando, setE
   };
   return (
     <>
-      <header className="cabeca-da-tela"><h1 ref={titulo} tabIndex={-1}>O painel do jeito de vocês<Pt /></h1><p>Mexam à vontade e passeiem pelas outras telas para ver como fica. Só vale depois de salvar. O convidado não vê.</p></header>
+      <header className="cabeca-da-tela"><h1 ref={titulo} tabIndex={-1}>O painel do jeito de vocês<Pt /></h1><p>Mexam à vontade e passeiem pelas outras telas para ver como fica. Só vale depois de salvar. O convidado não vê.</p>{!pode && <p className="pede-plano">Experimentem à vontade. Para ficar assim, o painel pede o plano Festa Completa. <a className="elo" href="#planos">Ver os planos</a></p>}</header>
       <div className="vestir">
         <aside className="amostra-do-painel no-vinho" aria-hidden="true"><p className="grande-dia-nomes">{nomes.join(' e ')}</p><h2>{conta ? conta.grande : 'Quando vai ser?'}</h2><div><p>{reais(s.guardado)} guardados</p><Trilha parte={e.meta ? Math.min(1, s.guardado / e.meta) : .5} /><span className="botao">Um botão</span></div></aside>
         <Formulario botao="Salvar" enviar={salvar}>

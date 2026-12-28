@@ -153,10 +153,11 @@ public static class RotasDoSalao
             return Salvo(eventoId);
         });
 
-        g.MapPost("/salao/regras", async (Guid eventoId, IFormCollection campos, AcessoAoEvento acesso, AppDb db) =>
+        g.MapPost("/salao/regras", async (Guid eventoId, IFormCollection campos, AcessoAoEvento acesso, AppDb db, Planos planos) =>
         {
             var e = acesso.Evento!;
             if (new[] { "escolher", "nomes" }.Any(c => campos.ContainsKey(c) && campos[c] != "sim" && campos[c] != "nao")) return Erro(eventoId, "texto");
+            if ((campos["escolher"] == "sim" || campos["nomes"] == "sim") && !planos.TemLugares(e)) return Erro(eventoId, "plano");
             if (campos.ContainsKey("escolher")) e.EscolherLugar = campos["escolher"] == "sim";
             if (campos.ContainsKey("nomes")) e.MostrarNomes = campos["nomes"] == "sim";
             await db.SaveChangesAsync();

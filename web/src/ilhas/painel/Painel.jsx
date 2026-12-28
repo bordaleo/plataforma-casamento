@@ -19,6 +19,7 @@ import { Formulario } from './Janela.jsx';
 import Janelas from './Janelas.jsx';
 import Mesas from './Mesas.jsx';
 import NossoSite from './NossoSite.jsx';
+import Planos from './Planos.jsx';
 import Presentes from './Presentes.jsx';
 import { Icone } from './pecas.jsx';
 
@@ -31,7 +32,7 @@ const menu = [
   { nome: 'Convite', icone: <path d="M3 5h14v10H3zM3 6l7 5 7-5" />, telas: [['site', 'Convite', NossoSite]] },
 ];
 // Fora do menu: chega-se por Ajustes e pelo Início.
-const doAjuste = { nome: 'Ajustes', telas: [['aparencia', 'A cara do painel', Aparencia]] };
+const doAjuste = { nome: 'Ajustes', telas: [['aparencia', 'A cara do painel', Aparencia], ['planos', 'Os planos', Planos]] };
 const telas = Object.fromEntries([...menu, doAjuste].flatMap((m) => m.telas.map(([id, , Tela]) => [id, { Tela, grupo: m }])));
 /** O desenho de cada aba e o que está acontecendo nela agora: a aba diz por que vale a pena abrir. */
 const abas = {
@@ -180,7 +181,7 @@ export default function Painel() {
         {exemplo && <p className="faixa do-exemplo">Um casal inventado. Podem mexer em tudo: nada é gravado. <a className="elo" href="/criar-conta">Criar a nossa conta</a></p>}
         {prova && tela !== 'aparencia' && <p className="faixa de-prova">{enviandoCara ? 'Salvando.' : <>Assim fica o painel. Ainda não foi salvo. <span><a className="elo" href="#aparencia">Continuar e salvar</a> <button type="button" className="elo" onClick={() => provar('')}>Desistir</button></span></>}</p>}
         {!exemplo && doSite?.levada?.evento === d.evento.id && <FaltaTrazer trazer={trazer} deixar={() => { guardarConta(null); setDoSite(null); }} />}
-        {grupo.telas.length > 1 && <nav className="abas" aria-label={grupo.nome}>{grupo.telas.map(([id, nome]) => <a key={id} href={`#${id}`} aria-current={tela === id ? 'page' : undefined}><Icone nome={abas[id][0]} /><span><b>{nome}</b> <small>{abas[id][1](d, s)}</small></span></a>)}</nav>}
+        {grupo !== doAjuste && grupo.telas.length > 1 && <nav className="abas" aria-label={grupo.nome}>{grupo.telas.map(([id, nome]) => <a key={id} href={`#${id}`} aria-current={tela === id ? 'page' : undefined}><Icone nome={abas[id][0]} /><span><b>{nome}</b> <small>{abas[id][1](d, s)}</small></span></a>)}</nav>}
         <Amparo key={`${d.evento.id} ${tela}`}><Tela d={d} s={s} cara={cara} prova={prova} provar={provar} enviando={enviandoCara} setEnviando={setEnviandoCara} abrir={setJanela} ir={(t) => { location.hash = t; }} agir={agir} fazer={(caminho, campos, opcoes) => agir(caminho, campos, opcoes).then(() => true, (x) => { setRecado({ texto: x.message }); return false; })} subir={(id) => { const n = d.itens.findIndex((i) => i.id === id); semJanela(agir(`/orcamento/${id}/mover`, { para: 'cima' }, { recado: `“${d.itens[n].nome}” agora é o ${n}º.` })); }} pagar={pagar} avisar={(texto) => setRecado({ texto })} /></Amparo>
       </main>
       <p className="recado" role="status" data-visivel={recado ? '' : undefined}>{recado?.texto}{recado?.desfazer && <> <button type="button" className="elo" onClick={() => Promise.resolve(recado.desfazer()).catch((x) => setRecado({ texto: x.message }))}>Desfazer</button></>}</p>

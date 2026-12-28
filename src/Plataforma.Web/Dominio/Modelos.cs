@@ -58,6 +58,8 @@ public class Evento
 
     /// <summary>Cores e letra do painel deste casal, no mesmo formato (lib/cara.js). Nulo são as cores da casa.</summary>
     public string? CaraDoPainel { get; set; }
+    /// <summary>O que o casal comprou. O que cada plano libera está em Planos.</summary>
+    public Plano Plano { get; set; }
     /// <summary>Falso: só o casal marca os lugares. Verdadeiro: o convidado também escolhe o dele.</summary>
     public bool EscolherLugar { get; set; }
     /// <summary>Se um convidado vê, nas outras cadeiras, o primeiro nome de quem já confirmou.</summary>

@@ -49,7 +49,7 @@ export default function Site({ dados, presenca, dar, lugares, meus, passou, visu
       {lugares}
       {meus}
       {presentes.length > 0 && <ListaDePresentes presentes={presentes} convite={convite} pix={convite?.pix} dar={dar} passou={passou} />}
-      <footer><p>Feito com <Logo /></p></footer>
+      {c.assinatura !== false && <footer><p>Feito com <Logo /></p></footer>}
     </div>
   );
 }

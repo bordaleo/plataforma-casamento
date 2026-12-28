@@ -51,6 +51,7 @@ builder.Services.Configure<Marca>(config.GetSection("Marca"));
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddSingleton<Relogio>();
 builder.Services.AddSingleton<Taxas>();
+builder.Services.AddSingleton<Planos>();
 builder.Services.AddHostedService(s => s.GetRequiredService<Taxas>());
 builder.Services.AddScoped<AcessoAoEvento>();
 builder.Services.AddScoped<PixDoCasal>();
@@ -151,6 +152,7 @@ app.MapSalao();
 app.MapPresentes();
 app.MapConvidado();
 app.MapPainel();
+app.MapPlanos();
 app.MapGet("/api/taxas", (Taxas t) => Results.Json(new { taxas = t.Atuais }));   // o simulador do site usa a mesma taxa do painel
 
 app.Run();

@@ -43,6 +43,7 @@ public class AppDb(DbContextOptions<AppDb> opcoes) : IdentityUserContext<Usuario
         c.Properties<TipoDePeca>().HaveConversion<string>().HaveMaxLength(20);
         c.Properties<TipoAporte>().HaveConversion<string>().HaveMaxLength(20);
         c.Properties<Rende>().HaveConversion<string>().HaveMaxLength(20);
+        c.Properties<Plano>().HaveConversion<string>().HaveMaxLength(20);
         c.Properties<Papel>().HaveConversion<string>().HaveMaxLength(20);
         c.Properties<Plataforma.Nucleo.TipoDeChave>().HaveConversion<string>().HaveMaxLength(20);
     }

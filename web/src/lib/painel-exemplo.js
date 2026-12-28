@@ -1,3 +1,4 @@
+import { temPlano } from './planos.js';
 import { casal, itens, parcelasDoCartorio } from './exemplo.js';
 import { erros } from './erros.js';
 import { primeiroNome } from './festa.js';
@@ -94,6 +95,6 @@ export function conviteDeExemplo() {
 export function comoConvidado(d) {
   const e = d.evento, c = d.convites[0] ?? { id: 'teste', nome: 'Convidado de teste', pessoas: [{ id: 'teste', nome: 'Convidado de teste', restricao: null }] };
   const ocupadas = [...ocupacao(d.convites.slice(1), d.salao).values()].map(({ pessoa: p, estado }) => ({ mesaId: p.mesaId, cadeira: p.cadeira, nome: e.mostrarNomes && estado === 'confirmada' ? primeiroNome(p.nome) : null, confirmada: estado === 'confirmada' }));
-  return { hoje: d.hoje, aberto: !!e.data && d.hoje <= (e.confirmarAte && e.confirmarAte < e.data ? e.confirmarAte : e.data), salao: d.salao.some((p) => p.lugares > 0) ? { pecas: d.salao, escolher: e.escolherLugar, ocupadas } : null, casamento: e, convite: { ...c, respondido: false, recado: null, comoPresentear: e.pix ? null : e.comoPresentear, pix: e.pix && { nome: d.exemplo ? 'Marina Alves, pessoa inventada' : e.pix.nome }, pessoas: c.pessoas.map((p) => ({ ...p, resposta: 'Pendente', mesaId: null, cadeira: null })), promessas: [] },
+  return { hoje: d.hoje, aberto: !!e.data && d.hoje <= (e.confirmarAte && e.confirmarAte < e.data ? e.confirmarAte : e.data), salao: temPlano(d, 'FestaCompleta') && d.salao.some((p) => p.lugares > 0) ? { pecas: d.salao, escolher: e.escolherLugar, ocupadas } : null, casamento: e, convite: { ...c, respondido: false, recado: null, comoPresentear: e.pix ? null : e.comoPresentear, pix: e.pix && { nome: d.exemplo ? 'Marina Alves, pessoa inventada' : e.pix.nome }, pessoas: c.pessoas.map((p) => ({ ...p, resposta: 'Pendente', mesaId: null, cadeira: null })), promessas: [] },
     presentes: d.presentes.map((p) => ({ ...p, livres: p.partes - p.promessas.reduce((s, x) => s + x.partes, 0) })) };
 }
