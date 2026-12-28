@@ -132,7 +132,7 @@ public static class RotasDeEvento
             {
                 if (!Aparencia.Juntar(e.CaraDoPainel, Formulario.Limpo(campos, "cara"), out var junto)) f.Falhou("cara");
                 else if (junto is not null && !planos.TemCara(e)) f.Falhou("plano");
-                else e.CaraDoPainel = junto;
+                else if (planos.TemCara(e)) e.CaraDoPainel = junto;   // sem o plano, limpar não apaga o que está guardado
             }
             if (campos.ContainsKey("meta")) e.Meta = f.Valor("meta", aceitaZero: true);
             if (campos.ContainsKey("data"))

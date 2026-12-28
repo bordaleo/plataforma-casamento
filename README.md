@@ -2,7 +2,7 @@
 
 Plataforma para o casal organizar e pagar o casamento sem se endividar. Ela junta o dinheiro guardado, os contratos, os convidados e os presentes, e mostra o que já cabe no bolso.
 
-> Projeto em desenvolvimento. Ainda não está no ar. O casal, os convidados e os valores das telas são fictícios.
+> Projeto em desenvolvimento. No ar só para teste. O casal, os convidados e os valores das telas são fictícios.
 
 ## Telas
 

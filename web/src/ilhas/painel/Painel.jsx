@@ -92,7 +92,7 @@ export default function Painel() {
   const [provas, setProvas] = useState({}), peca = useRef(null), caso = d?.evento.id, prova = provas[caso] ?? '', cara = lerCara(juntarVisual(d?.evento.cara, prova));
   const provar = (o) => setProvas((p) => ({ ...p, [caso]: typeof o === 'function' ? o(p[caso] ?? '') : o }));
   const [enviandoCara, setEnviandoCara] = useState(false), saindo = useRef(false);
-  useEffect(() => { if (!prova || exemplo) return; const f = (x) => { if (!saindo.current) x.preventDefault(); }; addEventListener('beforeunload', f); return () => removeEventListener('beforeunload', f); }, [prova]);
+  useEffect(() => { if (exemplo || !Object.values(provas).some(Boolean)) return; const f = (x) => { if (!saindo.current) x.preventDefault(); }; addEventListener('beforeunload', f); return () => removeEventListener('beforeunload', f); }, [provas]);
   useLayoutEffect(() => { if (peca.current) vestir(peca.current, cara, d.evento.visual); }, [prova, d?.evento.cara, d?.evento.visual, !d || fora || falhou]);
 
   // As respostas podem chegar fora de ordem: só vale a última busca, e só a do casamento que está aberto.
@@ -156,7 +156,7 @@ export default function Painel() {
   };
   const sair = async () => {
     // A pergunta vem antes de encerrar: quem decide ficar continua dentro da conta.
-    if (prova && !exemplo && !confirm('Sair sem salvar as cores que vocês estão provando?')) return;
+    if (Object.values(provas).some(Boolean) && !exemplo && !confirm('Sair sem salvar as cores que vocês estão provando?')) return;
     saindo.current = true;
     try { if (!exemplo) await enviar('/conta/sair'); location.href = '/'; }
     catch { saindo.current = false; setJanela(null); setRecado({ texto: 'Não deu para sair. Tentem de novo.' }); }

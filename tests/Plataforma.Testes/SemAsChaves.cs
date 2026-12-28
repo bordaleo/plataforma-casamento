@@ -89,6 +89,8 @@ public class SemAsChaves(SiteSemChaves site) : IClassFixture<SiteSemChaves>
     {
         Assert.Contains(Configuracao.Pendencias(Config(("Email:Provedor", "arquivo"), ("EnderecoPublico", "exemplo.test"))), x => x.Contains("SIMULADOS"));
         Assert.Contains(Configuracao.Pendencias(Config(("EnderecoPublico", "exemplo.test"))), x => x.Contains("https://"));
+        Assert.Contains(Configuracao.Pendencias(Config(("Planos:Ligados", "sim"))), x => x.Contains("Planos__Ligados"));
+        Assert.Contains(Configuracao.Pendencias(Config(("Planos:PrecoCerimonia", "dez reais"))), x => x.Contains("Planos__PrecoCerimonia"));
         Assert.Empty(Configuracao.Pendencias(Config(("Email:Provedor", "Brevo"), ("Fotos:Provedor", "cloudinary"), ("EnderecoPublico", "https://exemplo.test"),
             ("Brevo:ApiKey", "x"), ("Email:Remetente", "x"), ("Cloudinary:Nuvem", "x"), ("Cloudinary:Chave", "x"), ("Cloudinary:Segredo", "x"))));
 

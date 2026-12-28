@@ -30,6 +30,29 @@ public class PlanosDoCasal(SiteComPlanos site) : IClassFixture<SiteComPlanos>
     [InlineData("visual=jornal", Plano.Cerimonia), InlineData("letra=alta&visual=cinema", Plano.Cerimonia), InlineData("cor=1f2f55&visual=cor", Plano.FestaCompleta), InlineData("visual=cartaz&visual=cor", Plano.FestaCompleta)]
     public void Cada_visual_tem_o_seu_plano(string? visual, Plano plano) => Assert.Equal(plano, Planos.DoVisual(visual));
 
+    [Theory]
+    [InlineData("10.50", 1050L), InlineData("10,50", 1050L), InlineData("R$ 1.010,50", 101050L), InlineData("10", 1000L)]
+    [InlineData(null, null), InlineData("", null), InlineData("dez reais", null), InlineData("-5", null), InlineData("0", null)]
+    public void O_preco_mal_escrito_nao_derruba_nada(string? texto, long? centavos) => Assert.Equal(centavos, Planos.Centavos(texto));
+
+    [Fact]
+    public async Task Perder_o_plano_nao_trava_o_convite_nem_apaga_a_cara_guardada()
+    {
+        var (n, e) = await site.Casal("Rute");
+        await Passar(n, e, "FestaCompleta");
+        Assert.Equal("aviso=salvo", await Pede(n, e + "/site", new() { ["endereco"] = "q-" + e[^12..], ["visual"] = "visual=cor&cor=0f5c47" }));
+        Assert.Equal("aviso=salvo", await Pede(n, e + "/ajustes", new() { ["cara"] = "tema=nossa&cor=1f2f55" }));
+        await Passar(n, e, "Gratis");
+        // Só um ajuste, sem escolher visual: o recado que veio junto tem de ser salvo.
+        Assert.Equal("aviso=salvo", await Pede(n, e + "/site", new() { ["visual"] = "cor=1f2f55", ["recado"] = "Venham" }));
+        Assert.Equal("aviso=salvo", await Pede(n, e + "/ajustes", new() { ["cara"] = "" }));
+        var d = (await Json(n, "/api" + e)).GetProperty("evento");
+        Assert.Equal(("Venham", JsonValueKind.Null, JsonValueKind.Null), (S(d, "recado"), d.GetProperty("visual").ValueKind, d.GetProperty("cara").ValueKind));
+        await Passar(n, e, "FestaCompleta");
+        d = (await Json(n, "/api" + e)).GetProperty("evento");
+        Assert.Equal(("visual=cor&cor=1f2f55", "tema=nossa&cor=1f2f55"), (S(d, "visual"), S(d, "cara")));
+    }
+
     [Fact]
     public async Task Cada_plano_guarda_so_os_seus_visuais_e_a_recusa_nao_muda_nada()
     {

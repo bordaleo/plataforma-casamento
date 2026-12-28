@@ -80,7 +80,7 @@
 .casamento[data-visual=cinema] .cartaz h1 { color: var(--papel); font-weight: 900; line-height: .82; font-size: min(calc(176cqw / var(--letras, 8)), 30cqw, 19svh); letter-spacing: -.02em; } .casamento[data-visual=cinema] .cartaz h1 em { color: var(--lilas); font-size: .5em; vertical-align: .42em; }
 .casamento[data-visual=cinema] .cartaz :is(.para, .quando-e-onde) { font-weight: 550; } .casamento[data-visual=cinema] .cartaz .botao.claro { background: var(--lilas); color: var(--noite); border-radius: 4px; }
 .casamento[data-visual=cinema] .recado-do-casal { background: var(--noite); color: var(--papel); text-align: center; } .casamento[data-visual=cinema] .recado-do-casal p { margin-inline: auto; font-weight: 450; font-size: clamp(22px, 2.6cqw, 38px); line-height: 1.3; letter-spacing: -.02em; } .casamento[data-visual=cinema] .recado-do-casal + .o-dia { padding-top: clamp(56px, 9cqw, 130px); }
-.casamento[data-visual=cinema] .presenca :is(h2, legend) em { color: var(--lilas); } .casamento[data-visual=cinema] :is(.dar-foto, .dar li .botao, .presenca .botao, .vou span) { border-radius: 4px; } .casamento[data-visual=cinema] footer { background: var(--papel); border-top: 1px solid var(--linha); }
+.casamento[data-visual=cinema] .presenca :is(h2, legend) em { color: var(--lilas); } .casamento[data-visual=cinema] .meus-presentes h2 em { color: var(--rubro); } .casamento[data-visual=cinema] :is(.dar-foto, .dar li .botao, .presenca .botao, .vou span) { border-radius: 4px; } .casamento[data-visual=cinema] footer { background: var(--papel); border-top: 1px solid var(--linha); }
 
 /* ---------- Nosso modelo: o casal escolhe a cor e os ajustes; o resto sai dela (tonsDe e ajustes, em lib/visuais.js) ---------- */
 :is(.casamento, .do-casal)[data-visual=cor] {

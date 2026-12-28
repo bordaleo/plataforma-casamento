@@ -16,7 +16,7 @@ export default function CartoesDosPlanos({ precos, atual, acao }) {
           <div className="acao">{!ja && paga != null && paga < cheio && <p>Vocês já têm o {nomeDoPlano[atual]}: pagam só a diferença, {reais(paga)}.</p>}{acao(id)}</div>
         </article>;
       })}</div>
-      <ul className="promessas">{promessas.map((x) => <li key={x}>{x}</li>)}</ul>
+      <ul className="promessas-dos-planos">{promessas.map((x) => <li key={x}>{x}</li>)}</ul>
     </>
   );
 }

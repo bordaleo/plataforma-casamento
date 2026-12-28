@@ -1,3 +1,5 @@
+using System.Globalization;
+
 namespace Plataforma.Web.Dominio;
 
 /// <summary>Do menor para o maior: quem tem um plano tem tudo dos anteriores.</summary>
@@ -10,13 +12,21 @@ public enum Plano { Gratis, Cerimonia, FestaCompleta }
 public class Planos(IConfiguration config, IHostEnvironment ambiente)
 {
     /// <summary>Desligado, todos usam tudo. Só se liga quando der para comprar.</summary>
-    public bool Ligados { get; } = config.GetValue<bool>("Planos:Ligados");
+    public bool Ligados { get; } = Sim(config["Planos:Ligados"]);
     /// <summary>Deixa trocar de plano sem pagar, para testar. Nunca vale fora do computador de quem desenvolve.</summary>
-    public bool Teste { get; } = config.GetValue<bool>("Planos:Teste") && ambiente.IsDevelopment();
+    public bool Teste { get; } = Sim(config["Planos:Teste"]) && ambiente.IsDevelopment();
     /// <summary>Os preços moram na configuração. Sem eles, a tela mostra os planos sem valor.</summary>
-    public object Precos { get; } = new { Cerimonia = Centavos(config, "Cerimonia"), FestaCompleta = Centavos(config, "FestaCompleta") };
+    public object Precos { get; } = new { Cerimonia = Centavos(config["Planos:PrecoCerimonia"]), FestaCompleta = Centavos(config["Planos:PrecoFestaCompleta"]) };
 
-    private static long? Centavos(IConfiguration c, string nome) => c.GetValue<decimal?>("Planos:Preco" + nome) is > 0 and var v ? (long)(v * 100) : null;
+    // Um valor mal escrito no servidor não pode derrubar o painel nem os convites: vale como vazio, e Configuracao.Pendencias avisa.
+    public static bool Sim(string? texto) => bool.TryParse(texto?.Trim(), out var sim) && sim;
+    /// <summary>Aceita "10.50", "10,50" e "R$ 1.010,50". O que não dá para ler fica sem preço.</summary>
+    public static long? Centavos(string? texto)
+    {
+        var t = (texto ?? "").Replace("R$", "").Trim();
+        if (t.Contains(',')) t = t.Replace(".", "").Replace(',', '.');
+        return decimal.TryParse(t, NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out var v) && v is > 0 and < 100_000 ? (long)(v * 100) : null;
+    }
 
     /// <summary>Casamento criado com os planos desligados fica com tudo para sempre.</summary>
     public Plano DeQuemChega => Ligados ? Plano.Gratis : Plano.FestaCompleta;

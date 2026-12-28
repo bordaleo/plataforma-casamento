@@ -29,7 +29,7 @@ Sem as chaves de e-mail o site abre, mas o código de confirmação não chega e
 
 Já vêm prontos no `render.yaml`: `MigrarAoAbrir=true`, `AtrasDeProxy=true`, `SaltosDoProxy=3`, `Email__Provedor=brevo` e `Fotos__Provedor=cloudinary`.
 
-**Planos:** sem mexer em nada, todos usam tudo. `Planos__Ligados=true` liga os três planos e os bloqueios, e `Planos__PrecoCerimonia` e `Planos__PrecoFestaCompleta` dão os preços. **Não ligar antes de existir a compra:** o casal veria o plano sem ter como comprar.
+**Planos:** sem mexer em nada, todos usam tudo. `Planos__Ligados=true` liga os três planos e os bloqueios, e `Planos__PrecoCerimonia` e `Planos__PrecoFestaCompleta` dão os preços (só o número, com ponto nos centavos: `10.50`). **Não ligar antes de existir a compra:** o casal veria o plano sem ter como comprar.
 
 ## Limites do caminho grátis
 

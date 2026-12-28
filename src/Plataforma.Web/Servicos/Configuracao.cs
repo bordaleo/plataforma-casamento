@@ -47,6 +47,8 @@ public static class Configuracao
         if (UsaCloudinary(c)) foreach (var nome in new[] { "Cloudinary:Nuvem", "Cloudinary:Chave", "Cloudinary:Segredo" }) Falta(nome, "nenhuma foto é guardada");
         else lista.Add("Falta Fotos__Provedor=cloudinary: as fotos ficam no disco do servidor e somem na próxima publicação");
         if (!Uri.TryCreate(c["EnderecoPublico"], UriKind.Absolute, out var u) || u.Scheme != Uri.UriSchemeHttps) lista.Add("EnderecoPublico precisa começar com https://: os links dos e-mails e dos convites saem errados");
+        foreach (var nome in new[] { "Planos:Ligados", "Planos:Teste" }) if (!string.IsNullOrWhiteSpace(c[nome]) && !bool.TryParse(c[nome]!.Trim(), out _)) lista.Add($"{NoServidor(nome)} precisa ser true ou false: está valendo como false");
+        foreach (var nome in new[] { "Planos:PrecoCerimonia", "Planos:PrecoFestaCompleta" }) if (!string.IsNullOrWhiteSpace(c[nome]) && Dominio.Planos.Centavos(c[nome]) is null) lista.Add($"{NoServidor(nome)} não dá para ler como preço: escreva só o número, com ponto nos centavos");
         return lista;
     }
 }

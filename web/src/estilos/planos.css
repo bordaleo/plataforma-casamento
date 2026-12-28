@@ -3,16 +3,16 @@
 .cartao-do-plano { display: flex; flex-direction: column; gap: 14px; padding: clamp(24px, 2.4vw, 36px); border: 1.5px solid var(--borda); border-radius: var(--raio); background: var(--branco); color: var(--tinta); }
 .cartao-do-plano.no-vinho { border-color: transparent; background: var(--vinho); color: var(--branco); }
 .cartao-do-plano header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 14px; } .cartao-do-plano h3 { font-size: 27px; } .no-vinho.cartao-do-plano h3 { font-size: clamp(30px, 3vw, 40px); }
-.selo { padding: 5px 13px; border-radius: 99px; background: var(--ouro); color: var(--tinta); font-size: 15px; font-weight: 650; }
+.cartao-do-plano .selo { padding: 5px 13px; border-radius: 99px; background: var(--ouro); color: var(--tinta); font-size: 15px; font-weight: 650; }
 .preco strong { font-size: 34px; font-weight: 750; letter-spacing: -.03em; } .no-vinho .preco strong { font-size: 46px; } .preco small { font-size: 16px; }
 .cartao-do-plano .frase { font-size: 18px; }
 .cartao-do-plano ul { display: grid; gap: 0; } .cartao-do-plano li { padding: 11px 0; border-top: 1px solid color-mix(in srgb, currentColor 18%, transparent); font-size: 17px; line-height: 1.4; }
 .cartao-do-plano .acao { display: grid; gap: 12px; justify-items: start; margin-top: auto; padding-top: 10px; } .cartao-do-plano .acao :is(.botao, .quieto) { width: 100%; } .e-este { font-weight: 650; }
 .cartao-do-plano.no-vinho .quieto { border-color: #ffffff80; color: inherit; }
-.promessas { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px 40px; margin-top: 32px; } .promessas li { max-width: 26em; font-size: 17px; line-height: 1.5; }
+.promessas-dos-planos { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px 40px; margin-top: 32px; } .promessas-dos-planos li { max-width: 26em; font-size: 17px; line-height: 1.5; }
 .planos-abertura { margin-bottom: clamp(28px, 4vw, 52px); } .planos-abertura .chamada { max-width: 34em; }
 @media (max-width: 1020px) { .planos-lado-a-lado { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } .cartao-do-plano.no-vinho { grid-column: 1 / -1; } }
-@media (max-width: 680px) { .planos-lado-a-lado, .promessas { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 680px) { .planos-lado-a-lado, .promessas-dos-planos { grid-template-columns: minmax(0, 1fr); } }
 /* Avisos de plano perto do que se está provando. */
 .do-plano { display: block; font-size: 13px; font-weight: 500; opacity: .8; }
 .pede-plano { margin: 0; padding: 14px 18px; border-radius: 14px; border: 1.5px solid var(--borda); background: var(--branco); color: var(--tinta); font-size: 17px; } .cabeca-da-tela .pede-plano { max-width: 38em; margin-top: 18px; border-color: transparent; } .pede-plano .elo { color: inherit; }

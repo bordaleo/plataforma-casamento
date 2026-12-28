@@ -153,7 +153,8 @@ public static partial class RotasDaFesta
             {
                 var visual = Formulario.Limpo(campos, "visual");
                 if (!Aparencia.Juntar(e.Visual, visual, out var junto)) f.Falhou("visual");
-                else if (!planos.TemVisual(e, junto)) f.Falhou("plano");
+                // Só ajustes, sem escolher visual, não pedem plano: o visual guardado de antes continua sem aparecer.
+                else if (visual?.Contains("visual=") == true && !planos.TemVisual(e, junto)) f.Falhou("plano");
                 else e.Visual = junto;
             }
             if (Veio("publicado")) e.Publicado = campos["publicado"] == "sim";
