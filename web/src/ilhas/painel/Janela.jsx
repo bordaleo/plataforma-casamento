@@ -31,13 +31,14 @@ export function Janela({ titulo, larga, fechar, children }) {
   );
 }
 
-/** `enviar` recebe os campos; se lançar erro, a mensagem aparece e nada se perde. O id evita gravar duas vezes o mesmo envio. `mudou` avisa de mudança feita por botão, que não é campo do formulário. */
-export function Formulario({ enviar, botao, rodape, mudou, children }) {
+/** `enviar` recebe os campos; se lançar erro, a mensagem aparece e nada se perde. O id evita gravar duas vezes o mesmo envio. `escolha` é o que a pessoa escolheu fora do formulário: quando muda, o erro antigo sai. `mudou` avisa de mudança feita por botão, que não é campo do formulário. */
+export function Formulario({ enviar, botao, rodape, mudou, escolha, children }) {
   const [erro, setErro] = useState('');
   const [indo, setIndo] = useState(false);
   const id = useRef(null);
   // O erro fala do que estava escrito: quando a pessoa muda algo, por campo ou por botão, ele sai. Tela que se atualiza sozinha não o tira.
   const limpar = () => setErro('');
+  useEffect(limpar, [escolha]);
   async function mandar(e) {
     e.preventDefault();
     const form = e.currentTarget;
