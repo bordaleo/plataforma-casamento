@@ -37,19 +37,32 @@ test('"2 filhos" ocupa dois lugares, e nome de gente não é partido', () => {
   for (const [de, para] of Object.entries(casos)) assert.deepEqual(abrirGrupo(de), para, de);
   for (const nome of ['Vó Dita', 'Seu Osmar', 'Um amigo', '1 filho', 'Dom Pedro 2 da Silva', 'Beto Quatro', 'Maria Dois Irmãos', '3º Sargento', 'João e Maria', 'Tomás']) assert.deepEqual(abrirGrupo(nome), [nome], nome);
 });
-test('idade não vira gente, total já conta quem está escrito, e na dúvida não abre', () => {
-  for (const [texto, pessoas] of [['Ana, Bento 3 anos', 2], ['Tia Nice 2 lugares', 2], ['Tia Nice com 2 lugares', 2], ['Família Souza 4 pessoas', 4], ['Ana e 2 filhos', 3], ['Rita +1', 2], ['Ana e 3 pessoas', 4], ['Tia Nice 1 lugar', 1], ['2 casais', 4], ['Ana e um casal', 3], ['Rita 2 filhos', 3],
-    ['Lia com 8 meses', 1], ['Ana e 2 filhos de 3 anos', 3], ['Rita e 2 filhos e 3 netos', 6], ['3 mosqueteiros', 1], ['Casa 2 fundos', 1], ['Família Souza 4 pessoas e 1 bebê', 5], ['Ana e 2 coleguinhas', 3],
-    ['Ana e 2 filhos de 3 e 5 anos', 3], ['2 crianças de 3 e 5 anos', 2], ['João e Maria e 2 filhos de 3 e 5 anos', 3], ['Ana, 2 filhos de 3 e 5 anos', 3], ['Rita e 2 filhos, 3 e 5 anos', 3], ['Rita e 3 filhos de 2, 4 e 6 anos', 4], ['Rita e 4 filhos de 2, 4, 6 e 8 anos', 5], ['2 crianças, 5 anos', 2], ['Ana, Bento, 3 anos', 2], ['Rita e dois filhos de três e cinco anos', 3], ['2 filhos de 3 anos e Lia', 3], ['Bento 3 anos e Lia 5 anos', 1],
-    ['Família Lima 5 pessoas sendo 2 crianças', 5], ['Família Lima 5 pessoas com 2 crianças', 5], ['Família Lima com 5 pessoas', 5], ['Família Souza 2 adultos e 2 crianças', 4], ['Família Souza e 2 filhos', 3], ['Ana e 2 filhos, Beto', 4],
-    ['Família Souza 2 adultos 2 crianças', 4], ['Família Lima com 2 adultos 1 criança', 3], ['Família Souza com 2 adultos e 2 crianças', 4], ['Família Souza 4 pessoas 2 crianças', 4], ['Família Souza 1 criança', 2],
-    ['Rita e 2 filhos, de 3 e 5 anos', 3], ['Rita, Bento, 1 ano e 6 meses', 2], ['Rita, Bento, de 3 anos', 2], ['Rita e 2 filhos, um de 3 e outro de 5 anos', 3], ['Rita e 2 filhos de 1 ano e meio', 3], ['Rita e 2 filhos de 3 anos, Lia', 4]]) assert.equal(lerLista(texto).pessoas, pessoas, texto);
+test('um grupo simples por trecho: idade não vira gente, e o total já conta quem está escrito', () => {
+  for (const [texto, pessoas] of [['Ana, Bento 3 anos', 2], ['Tia Nice 2 lugares', 2], ['Tia Nice com 2 lugares', 2], ['Tia Nice 1 lugar', 1], ['Família Souza 4 pessoas', 4], ['Família Souza, 4 pessoas', 4], ['Família Lima com 5 pessoas', 5], ['Família Souza 2 adultos', 2], ['Família Souza, 2 adultos', 2], ['Família Souza e 2 filhos', 3], ['Família Souza, 2 filhos', 3], ['Família Souza 1 criança', 2],
+    ['Ana e 2 filhos', 3], ['Ana e mais 2', 3], ['Rita +1', 2], ['Ana e 3 pessoas', 4], ['2 casais', 4], ['Ana e um casal', 3], ['Rita 2 filhos', 3], ['Lia com 8 meses', 1], ['3 mosqueteiros', 1], ['Casa 2 fundos', 1], ['Ana e 2 coleguinhas', 3], ['Ana e 2 filhos, Beto', 4], ['Lucas +1, Beto +1', 4], ['João e Maria 2 lugares', 2]]) assert.equal(lerLista(texto).pessoas, pessoas, texto);
   const casos = { '3 homens': ['Homem 1', 'Homem 2', 'Homem 3'], '2 mulheres': ['Mulher 1', 'Mulher 2'], '2 irmãos': ['Irmão 1', 'Irmão 2'], '2 rapazes': ['Rapaz 1', 'Rapaz 2'], '2 casais': ['Pessoa 1', 'Pessoa 2', 'Pessoa 3', 'Pessoa 4'], '2 lugares': ['Acompanhante 1', 'Acompanhante 2'], 'Bento 3 anos': ['Bento 3 anos'], 'Família Souza 3 pessoas': ['Família Souza', 'Acompanhante 1', 'Acompanhante 2'] };
   for (const [de, para] of Object.entries(casos)) { assert.deepEqual(abrirGrupo(de), para, de); assert.deepEqual(para.flatMap(abrirGrupo), para, `${de}, aberto de novo`); }
 });
 test('o aviso conta todos os grupos e diz quando um número não foi entendido', () => {
-  for (const x of ['Bento 3 anos', '1 filho', 'Dom Pedro 2 da Silva']) assert.equal(avisoDeGrupos(x), '', x); assert.match(avisoDeGrupos('Família Silva 5'), /uma pessoa só/); assert.match(avisoDeGrupos('Ana (2 filhos)'), /uma pessoa só/); assert.equal(avisoDeGrupos('3 mosqueteiros'), '“3 mosqueteiros” entra como uma pessoa só.');
+  for (const x of ['Bento 3 anos', '1 filho', 'Dom Pedro 2 da Silva']) assert.equal(avisoDeGrupos(x), '', x); assert.match(avisoDeGrupos('Família Silva 5'), /uma pessoa só/); assert.match(avisoDeGrupos('Ana (2 filhos)'), /uma pessoa só/); assert.match(avisoDeGrupos('3 mosqueteiros'), /^“3 mosqueteiros” entra como uma pessoa só\./);
   assert.match(avisoDeGrupos('2 filhos\n2 netos\n2 tios\n2 primos\n2 amigos'), /Tio 1 e Tio 2\. E mais 2 nomes assim: confiram o total\.$/);
+});
+test('com dois números ou duas ligações o trecho fica inteiro, e a tela avisa', () => {
+  for (const x of ['Lucas +1 e Beto', 'Ana e 2 filhos e Beto e 1 filho', 'Ana e 2 filhos de 3 anos', 'Rita e 2 filhos e 3 netos', '2 filhos de 3 e 5 anos', 'Família Souza 2 adultos e 2 crianças', 'Família Souza 2 crianças e 2 adultos', 'Família Lima 5 pessoas sendo 2 crianças', 'Ana e 2 filhos Beto', 'Ana (2 filhos)', 'Bento 3 anos e Lia', 'Bento 3 anos e Lia 5 anos', '3 anos', 'de 3 anos', '3 e 5 anos', '4', 'Ana 2', 'Ana e 2 Santos', '2 filhos da Ana e Beto'])
+  { assert.deepEqual(abrirGrupo(x), [x], x); assert.equal(avisoDeGrupos(x), `“${x}” entra como uma pessoa só. Se for mais gente, separem cada nome com vírgula.`, x); }
+  for (const x of ['João', 'Bento 3 anos', 'Bento (3 anos)', '1 filho', '1 filho da Ana', 'Um amigo', 'Filho 2', 'Neto 1 da Ana', 'Dom Pedro 2 da Silva', 'Beto Quatro', 'Maria Dois Irmãos', '3º Sargento']) assert.equal(avisoDeGrupos(x), '', x);
+  assert.equal(abrirGrupos('Família Souza, 2 adultos e 2 crianças'), 'Família Souza 2 adultos e 2 crianças'); assert.match(avisoDeGrupos('Família Souza, 2 adultos e 2 crianças'), /uma pessoa só/);
+});
+test('todo nome digitado chega ao servidor, e ninguém nasce chamado "E"', () => {
+  const pedacos = ['', '+1', '+2', 'e 1 filho', 'e 2 filhos', 'com 2 netos', '2 lugares', '4 pessoas', '3 anos', '(3 anos)', 'e mais 2', 'e esposa', 'e 2 filhos de 3 e 5 anos', '2 adultos 1 criança', 'e os 2 filhos da Rosa'], ligas = [' e ', ' ', ', ', ' mais ', ' com ', '; ', '+', ' e mais ', ' (', '\n'];
+  for (const a of pedacos) for (const b of pedacos) for (const c of ['', '2 ', 'Família ', 'os 2 filhos ']) for (const l of ligas) {
+    const texto = `${c}Lucas ${a}${l}Beto ${b}`, saiu = abrirGrupos(texto);
+    for (const nome of texto.match(/\p{Lu}\p{L}+/gu)) assert.ok(saiu.includes(nome), `${texto} => ${saiu}`);
+    for (const x of saiu.split(/[,\n]/)) assert.doesNotMatch(x, /^\s*(?:e|com|mais|os|de)?(?:\s+\d+)?\s*$/i, `${texto} => ${saiu}`);
+  }
+});
+test('texto estranho não trava a tela', () => {
+  for (const x of ['3 e ', '2 ', 'e ', '+', 'Família 2, ', 'os ', '2 filhos da ', ' ']) { const t = x.repeat(Math.ceil(4000 / x.length)), i = performance.now(); lerLista(t); avisoDeGrupos(t); assert.ok(performance.now() - i < 200, x); }
 });
 test('a lista mostra e envia o mesmo número de pessoas', () => {
   const texto = 'Tia Rita, 2 filhos\nVó Dita; Seu Osmar';
