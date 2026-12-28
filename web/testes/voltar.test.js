@@ -1,11 +1,15 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { conviteEsperando, ehConvite, paraOnde } from '../src/lib/voltar.js';
+import { conviteEsperando, daqui, ehConvite, paraOnde } from '../src/lib/voltar.js';
 
 test('quem trocou a senha no meio do convite volta para o convite', () => {
   assert.equal(paraOnde(null, '/convite/aB3-x_9'), '/convite/aB3-x_9');
   assert.equal(paraOnde('/painel', '/convite/aB3'), '/painel');   // o endereço pede outro lugar
   assert.equal(paraOnde(null, null), '/painel');
+});
+test('depois de confirmar o e-mail, só se vai a um caminho deste site', () => {
+  for (const x of ['/painel', '/convite/aB3-x_9', '/painel?e=1#mesas']) assert.equal(daqui(x), x);
+  for (const x of ['//site.exemplo', '/\\site.exemplo', '/\t/site.exemplo', 'https://site.exemplo', 'javascript:1', '', null]) assert.equal(daqui(x), '/painel', String(x));
 });
 test('só um convite daqui fica esperando: endereço de fora não entra', () => {
   for (const x of ['//site.exemplo/convite/a', 'https://site.exemplo/convite/a', '/convite/', '/convite/a?b=1', '/convite/a/b', 'javascript:1', null]) {

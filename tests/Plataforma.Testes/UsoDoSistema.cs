@@ -142,7 +142,7 @@ public class UsoDoSistema(Site site)
     public async Task Email_com_sinal_antes_do_arroba_cria_conta_e_entra(string nome)
     {
         var (n, email) = (site.Abrir(), $"{nome}{Guid.NewGuid():N}@exemplo.test");
-        Assert.Equal("/eventos", (await n.Enviar("/conta/criar", new() { ["nome"] = "Lia", ["email"] = email, ["senha"] = "uma frase boa" })).Destino);
+        Assert.Equal("/confirmar-email?voltar=%2Feventos&aviso=codigo", (await n.Enviar("/conta/criar", new() { ["nome"] = "Lia", ["email"] = email, ["senha"] = "uma frase boa" })).Destino);
         Assert.Equal("/eventos", (await site.Abrir().Enviar("/conta/entrar", new() { ["email"] = email, ["senha"] = "uma frase boa" })).Destino);
     }
 

@@ -95,6 +95,7 @@ export default function Painel() {
     try {
       const quem = await pedir('/eu');
       if (!quem.nome) return location.replace('/entrar?voltar=/painel');
+      if (!quem.confirmado && !quem.eventos.length) return location.replace('/confirmar-email?voltar=/painel');
       setEu(quem);
       const pedido = new URLSearchParams(location.search).get('e');
       const escolhido = id ?? quem.eventos.find((e) => e.id === pedido)?.id ?? quem.eventos.find((e) => e.id === localStorage.evento)?.id ?? quem.eventos[0]?.id;

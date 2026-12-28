@@ -2,7 +2,8 @@ import { Pt } from './Marca.jsx';
 import { useEffect, useState } from 'react';
 import { enviar, pedir } from '../lib/api.js';
 import { juntar } from '../lib/frases.js';
-import { conviteEsperando, ehConvite, levarJunto } from '../lib/voltar.js';
+import { erros } from '../lib/erros.js';
+import { conviteEsperando, daqui, ehConvite, levarJunto } from '../lib/voltar.js';
 import { Formulario } from './painel/Janela.jsx';
 
 export function Esqueci() {
@@ -19,12 +20,56 @@ export function NovaSenha() {
     <label>Nova senha<input name="senha" type="password" minLength="10" autoComplete="new-password" required /><small>Pelo menos 10 letras ou números.</small></label></Formulario>;
 }
 
+/** Depois de criar a conta: o código que chegou por e-mail, e o conserto de quem digitou o endereço errado. */
+export function ConfirmarEmail() {
+  const [eu, setEu] = useState(null), [falhou, setFalhou] = useState(false), [trocando, setTrocando] = useState(false), [recado, setRecado] = useState(''), [erro, setErro] = useState(''), [indo, setIndo] = useState(false), [mandou, setMandou] = useState(false);
+  const voltar = () => daqui(new URLSearchParams(location.search).get('voltar'));
+  const abrir = async () => {
+    try {
+      const x = await pedir('/eu');
+      if (!x.id) return location.replace('/entrar?' + new URLSearchParams({ voltar: voltar() }));
+      if (x.confirmado) return location.replace(voltar());
+      setEu(x); setFalhou(false);
+      return x;
+    } catch { setFalhou(true); }
+  };
+  useEffect(() => {
+    // O aviso vale uma vez: quem recarrega a página amanhã não pode ler que o código acabou de sair.
+    const q = new URLSearchParams(location.search), aviso = q.get('aviso');
+    if (aviso === 'codigo') setMandou(true); else if (aviso === 'demais') setErro(erros.codigosdemais);
+    if (aviso) { q.delete('aviso'); history.replaceState(null, '', location.pathname + '?' + q); }
+    if (ehConvite(voltar())) conviteEsperando.por(voltar());   // quem fecha a aba para ler o e-mail ainda volta ao convite
+    abrir();
+  }, []);
+  const pedirCodigo = async () => { setErro(''); setRecado(''); setIndo(true); try { await enviar('/conta/codigo'); setRecado(mandou ? 'Mandamos de novo.' : ''); setMandou(true); } catch (x) { setErro(x.message); } setIndo(false); };
+  const trocar = async (c) => {
+    // Se a resposta de antes se perdeu, o e-mail já mudou: mostra o que está gravado.
+    try { await enviar('/conta/email', c); } catch (x) { if (x.codigo !== 'mesmoemail' || eu.email.toLowerCase() === c.email.trim().toLowerCase()) throw x; }
+    if (await abrir()) { setTrocando(false); setMandou(true); setErro(''); setRecado('E-mail corrigido.'); }
+  };
+  const outraConta = () => <p><a className="elo" href={'/entrar?' + new URLSearchParams({ voltar: voltar() })}>Entrar com outra conta</a></p>;
+  if (falhou) return <><p>Não deu para abrir. Pode ser a conexão.</p><button type="button" className="botao" onClick={abrir}>Tentar de novo</button></>;
+  if (!eu) return <p role="status">Abrindo</p>;
+  if (trocando) return <><Formulario key="email" botao="Usar este e-mail" enviar={trocar}><label>E-mail certo<input name="email" type="email" maxLength="254" autoComplete="email" defaultValue={eu.email} required autoFocus /></label></Formulario><button type="button" className="quieto" onClick={() => setTrocando(false)}>Voltar</button>{outraConta()}</>;
+  return <><p>{mandou ? 'Mandamos um código de 6 números para ' : 'Para continuar, confirme que este e-mail é seu: '}<strong className="endereco">{eu.email}</strong>.{mandou && ' Olhe também a caixa de spam.'}</p>
+    {recado && <p className="aviso" role="status">{recado}</p>}
+    <Formulario key="codigo" botao="Confirmar" enviar={async (c) => { location.href = await enviar('/conta/confirmar', { ...c, voltar: voltar() }); }}>
+      <label>Código<input name="codigo" inputMode="numeric" autoComplete="one-time-code" maxLength="12" required autoFocus /><small>O código vale por meia hora.</small></label></Formulario>
+    {erro && <p className="erro" role="alert">{erro}</p>}
+    <div className="outras-saidas"><button type="button" className="quieto" disabled={indo} onClick={pedirCodigo}>{indo ? 'Mandando' : mandou ? 'Mandar de novo' : 'Mandar o código'}</button><button type="button" className="quieto" onClick={() => { setErro(''); setRecado(''); setTrocando(true); }}>O e-mail está errado</button></div>{outraConta()}</>;
+}
+
 /** Quem recebeu o link do par. Sem login, passa por Entrar e volta para cá. */
 export function Convite() {
   const [c, setC] = useState(null);
   const [estado, setEstado] = useState('abrindo'), [meus, setMeus] = useState([]);
   useEffect(() => {
-    pedir(`/convite/${encodeURIComponent(location.pathname.split('/')[2] ?? '')}`).then((x) => { conviteEsperando.por(null); setC(x); setEstado('ok'); }, async (x) => {
+    pedir(`/convite/${encodeURIComponent(location.pathname.split('/')[2] ?? '')}`).then(async (x) => {
+      const eu = await pedir('/eu').catch(() => null);
+      if (!eu) return setEstado('falhou');
+      if (!eu.confirmado) return location.replace('/confirmar-email?' + new URLSearchParams({ voltar: location.pathname }));
+      conviteEsperando.por(null); setC(x); setEstado('ok');
+    }, async (x) => {
       if (x.status === 401) return location.replace('/entrar?' + new URLSearchParams({ voltar: location.pathname }));
       if (x.status !== 404) return setEstado('falhou');
       conviteEsperando.por(null);

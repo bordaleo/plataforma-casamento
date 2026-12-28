@@ -777,6 +777,6 @@ O plano atual de preços, presentes e lançamento fica em um documento separado,
 - **Taxa por mês:** calculada com o preço à vista, os valores e as datas. Conta a entrada no dia da compra ou, sem entrada, a primeira parcela um mês depois.
 - **Mesas:** arrastar funciona com mouse e dedo. Tocar no nome e na mesa continua valendo, para teclado e para quem não consegue arrastar.
 - **Voltar uma atualização do banco:** a última (Como paga) foi testada em banco descartável em 27/12, ida e volta, com os dados de antes iguais. Na volta somem só a forma de pagar, o preço à vista e a marca de dinheiro de outro lugar. **Não voltar além dela à mão:** desfazer Guardar ou PixMaisSeguro perde retiradas do guardado ou falha. Nesse caso, restaurar a cópia do banco.
-- **Antes de publicar:** confirmar o e-mail no cadastro e deixar corrigi-lo. Hoje, um erro de digitação dá a conta ao dono do outro endereço.
+- **Antes de publicar:** confirmar o e-mail no cadastro e deixar corrigi-lo. Hoje, um erro de digitação dá a conta ao dono do outro endereço. **Feito em 27/12/2026:** código de 6 números por e-mail, que vale meia hora. Sem confirmar, a conta não cria casamento nem aceita convite, e o e-mail errado pode ser corrigido na mesma tela.
 - **Nome:** "Sim e Ponto" saiu. "Noivos em Dia" está no lugar só até o dono escolher. INPI não consultado, nada registrado.
 - **Site:** saíram a bola dourada, o cartão de valor da capa e o fundo amarelo da segunda tela.

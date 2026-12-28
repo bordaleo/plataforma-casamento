@@ -21,7 +21,7 @@ public static class Exemplo
         var senha = Convert.ToHexStringLower(RandomNumberGenerator.GetBytes(8));
         async Task<Usuario> Pessoa(string nome, string email)
         {
-            var u = new Usuario { Nome = nome, UserName = email, Email = email, Origem = "exemplo" };
+            var u = new Usuario { Nome = nome, UserName = email, Email = email, EmailConfirmed = true, Origem = "exemplo" };
             var r = await usuarios.CreateAsync(u, senha);
             return r.Succeeded ? u : throw new InvalidOperationException(string.Join("; ", r.Errors.Select(e => e.Description)));
         }

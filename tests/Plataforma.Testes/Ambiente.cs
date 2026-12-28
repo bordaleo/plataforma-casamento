@@ -21,9 +21,22 @@ public class Site : WebApplicationFactory<Program>, IAsyncLifetime
     {
         for (var fim = DateTime.UtcNow.AddSeconds(20); ; await Task.Delay(30))
         {
-            var l = Directory.GetFiles(PastaDeEmails, "*.txt").Order().Select(File.ReadAllText).Where(t => t.Contains($"Para: {para}\n")).ToArray();
+            var l = Directory.GetFiles(PastaDeEmails, "*.txt").Order().Select(File.ReadAllText).Where(t => t.Contains($"Para: {para}\n") && !EhCodigo(t)).ToArray();
             if (l.Length >= quantos) return l;
             Assert.True(DateTime.UtcNow < fim, $"Chegaram {l.Length} de {quantos} e-mails.");
+        }
+    }
+
+    private static bool EhCodigo(string texto) => texto.Contains("Assunto: Confirme o seu e-mail");
+
+    /// <summary>Os códigos de confirmação mandados a este endereço, do mais velho ao mais novo. Os outros e-mails não os contam.</summary>
+    public async Task<string[]> Codigos(string para, int quantos = 1)
+    {
+        for (var fim = DateTime.UtcNow.AddSeconds(20); ; await Task.Delay(30))
+        {
+            var l = Directory.GetFiles(PastaDeEmails, "*.txt").Order().Select(File.ReadAllText).Where(t => t.Contains($"Para: {para}\n") && EhCodigo(t)).ToArray();
+            if (l.Length >= quantos) return [.. l.Select(t => System.Text.RegularExpressions.Regex.Match(t, @"^\d{6}\r?$", System.Text.RegularExpressions.RegexOptions.Multiline).Value.Trim())];
+            Assert.True(DateTime.UtcNow < fim, $"Chegaram {l.Length} de {quantos} códigos.");
         }
     }
 
@@ -59,6 +72,8 @@ public class Site : WebApplicationFactory<Program>, IAsyncLifetime
         b.UseSetting("ConnectionStrings:Banco", conexao);
         b.UseSetting("Limites:ContaPorMinuto", "100000");
         b.UseSetting("Limites:ConvidadoPorMinuto", "100000");
+        b.UseSetting("Limites:CodigosPorRede", "100000");
+        b.UseSetting("Limites:CodigosPorDia", "100000");
         // Um site mínimo: os testes daqui são do servidor. As telas têm os próprios testes em web/testes.
         var paginas = Directory.CreateDirectory(Path.Combine(PastaDeEmails, "site")).FullName;
         foreach (var p in new[] { "index", "entrar", "painel", "convite", "404", "erro" }) File.WriteAllText(Path.Combine(paginas, p + ".html"), $"<h1>página {p}</h1>");
@@ -76,7 +91,7 @@ public class Site : WebApplicationFactory<Program>, IAsyncLifetime
     }
 
     protected virtual string Endereco => "http://localhost";
-    public Navegador Abrir() => new(CreateClient(new() { AllowAutoRedirect = false, BaseAddress = new(Endereco) }));
+    public Navegador Abrir() => new(CreateClient(new() { AllowAutoRedirect = false, BaseAddress = new(Endereco) }), this);
 
     /// <summary>Uma pessoa nova, com conta criada e um evento próprio.</summary>
     public async Task<(Navegador Nav, string Evento)> Casal(string nome = "Lia", string? meta = "10.000")
@@ -92,7 +107,7 @@ public class Site : WebApplicationFactory<Program>, IAsyncLifetime
 public record Resposta(HttpStatusCode Status, string Html, string? Destino);
 
 /// <summary>Navega como uma pessoa: guarda os cookies e usa o código de segurança de cada formulário.</summary>
-public class Navegador(HttpClient http)
+public class Navegador(HttpClient http, Site? site = null)
 {
     public HttpClient Http => http;
 
@@ -113,6 +128,8 @@ public class Navegador(HttpClient http)
         var r = await Enviar("/conta/criar", new() { ["nome"] = nome, ["email"] = email, ["senha"] = "uma frase boa", ["voltar"] = voltar });
         Assert.Equal(HttpStatusCode.Redirect, r.Status);
         Assert.DoesNotContain("erro=", r.Destino);
+        // O caminho do código tem os próprios testes. Aqui a conta já nasce confirmada.
+        if (site is not null) await site.NoBanco(db => db.Users.Where(u => u.Email == email).ExecuteUpdateAsync(s => s.SetProperty(u => u.EmailConfirmed, true)));
         return email;
     }
 

@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Antiforgery;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.FileProviders;
 using Plataforma.Web.Dados;
@@ -89,15 +90,15 @@ public static class Painel
                 await http.Response.SendFileAsync(pagina);
             }).DisableAntiforgery();
 
-        app.MapGet("/api/eu", async (HttpContext http, IAntiforgery anti, AppDb db) =>
+        app.MapGet("/api/eu", async (HttpContext http, IAntiforgery anti, AppDb db, UserManager<Usuario> usuarios) =>
         {
             var id = http.User.Id();
             var token = anti.GetAndStoreTokens(http).RequestToken;   // já manda "no-store"; pôr de novo enche o registro de avisos
-            if (id is null) return Results.Json(new { token });
-            var nome = await db.Users.Where(u => u.Id == id).Select(u => u.Nome).FirstOrDefaultAsync();
+            // Senha trocada em outro lugar: para esta tela, a pessoa saiu e precisa entrar de novo.
+            if (id is null || await usuarios.Eu(http.User) is not { } eu) return Results.Json(new { token });
             var eventos = await db.Eventos.Where(e => e.Membros.Any(m => m.UsuarioId == id)).OrderBy(e => e.Data ?? DateOnly.MaxValue)
                 .Select(e => new { e.Id, e.Nome, e.Data }).ToListAsync();
-            return Results.Json(new { token, id, nome, eventos });
+            return Results.Json(new { token, id, eu.Nome, eu.Email, Confirmado = eu.EmailConfirmed, eventos });
         });
 
         app.MapGet("/api/convite/{codigo}", async (string codigo, HttpContext http, AppDb db) =>

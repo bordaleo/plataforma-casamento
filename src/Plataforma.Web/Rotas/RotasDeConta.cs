@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.WebUtilities;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
+using Plataforma.Web.Dados;
 using Plataforma.Web.Dominio;
 using Plataforma.Web.Servicos;
 
@@ -15,7 +16,7 @@ public static class RotasDeConta
     {
         var g = app.MapGroup("/conta").RequireRateLimiting("conta");
 
-        g.MapPost("/criar", async (IFormCollection campos, UserManager<Usuario> usuarios, SignInManager<Usuario> login) =>
+        g.MapPost("/criar", async (IFormCollection campos, UserManager<Usuario> usuarios, SignInManager<Usuario> login, Codigos codigos, HttpContext http) =>
         {
             var f = new Formulario(campos);
             var nome = f.Texto("nome", 80);
@@ -36,8 +37,47 @@ public static class RotasDeConta
             catch (DbUpdateException) { return Voltar(pagina, "erro", "cadastro"); } // dois cliques ao mesmo tempo
             if (!r.Succeeded) return Voltar(pagina, "erro", "cadastro");
             await login.SignInAsync(usuario, isPersistent: true);
-            return Results.LocalRedirect(Destino(voltar));
+            // A tela só diz que mandou o código quando ele foi mesmo.
+            return Voltar(QueryHelpers.AddQueryString("/confirmar-email", "voltar", Destino(voltar)), "aviso", codigos.Mandar(usuario, http) ? "codigo" : "demais");
         });
+
+        // O código só vale para quem está nesta conta: quem recebe um que não pediu não abre nada para ninguém.
+        g.MapPost("/confirmar", async (IFormCollection campos, HttpContext http, UserManager<Usuario> usuarios, Codigos codigos) =>
+        {
+            if (await usuarios.Eu(http.User) is not { } eu) return Results.Unauthorized();
+            var voltar = campos["voltar"].ToString();
+            if (!eu.EmailConfirmed && await codigos.Erro(eu, campos["codigo"].ToString()) is { } erro)
+                return Voltar(QueryHelpers.AddQueryString("/confirmar-email", "voltar", voltar), "erro", erro);
+            return Results.LocalRedirect(Destino(voltar));
+        }).RequireAuthorization();
+
+        g.MapPost("/codigo", async (IFormCollection _, HttpContext http, UserManager<Usuario> usuarios, Codigos codigos) =>
+        {
+            if (await usuarios.Eu(http.User) is not { } eu) return Results.Unauthorized();
+            return eu.EmailConfirmed || codigos.Mandar(eu, http) ? Voltar("/confirmar-email", "aviso", "codigo") : Voltar("/confirmar-email", "erro", "codigosdemais");
+        }).RequireAuthorization();
+
+        // Corrige o e-mail digitado errado, só enquanto a conta está vazia e ninguém provou que ele é seu.
+        g.MapPost("/email", async (IFormCollection campos, HttpContext http, AppDb db, UserManager<Usuario> usuarios, SignInManager<Usuario> login, Codigos codigos) =>
+        {
+            const string pagina = "/confirmar-email";
+            if (await usuarios.Eu(http.User) is not { } eu) return Results.Unauthorized();
+            if (eu.EmailConfirmed || await db.Membros.AnyAsync(m => m.UsuarioId == eu.Id)) return Voltar(pagina, "erro", "emailfixo");
+            var f = new Formulario(campos);
+            var email = f.Texto("email", 254);
+            if (!f.Ok) return Voltar(pagina, "erro", f.Erro!);
+            if (string.Equals(email, eu.Email, StringComparison.OrdinalIgnoreCase)) return Voltar(pagina, "erro", "mesmoemail");
+            if (!codigos.PodeMandar(eu.Id, email, http)) return Voltar(pagina, "erro", "codigosdemais");
+            eu.UserName = eu.Email = email;
+            // Grava o e-mail e invalida, de uma vez, o código e os links de senha que foram para o endereço errado.
+            IdentityResult r;
+            try { r = await usuarios.UpdateSecurityStampAsync(eu); }
+            catch (DbUpdateException) { return Voltar(pagina, "erro", "emailusado"); }
+            if (!r.Succeeded) return Voltar(pagina, "erro", "emailusado");
+            await login.RefreshSignInAsync(eu);
+            codigos.Mandar(eu, http, jaContou: true);
+            return Voltar(pagina, "aviso", "codigo");
+        }).RequireAuthorization();
 
         g.MapPost("/entrar", async (IFormCollection campos, SignInManager<Usuario> login) =>
         {
@@ -59,13 +99,13 @@ public static class RotasDeConta
             IOptions<Marca> marca, IConfiguration config, HttpRequest req) =>
         {
             var usuario = await usuarios.FindByEmailAsync(Formulario.Limpo(campos, "email"));
-            if (usuario is not null && limite.Pode(usuario.Id))
+            if (usuario is not null && limite.PodeOsDois(usuario.Id, usuario.Email!))
             {
                 var token = WebEncoders.Base64UrlEncode(Encoding.UTF8.GetBytes(await usuarios.GeneratePasswordResetTokenAsync(usuario)));
                 var link = $"{Endereco(config, req)}/nova-senha?u={usuario.Id}&t={token}";
                 // Sem o nome da pessoa: ele é texto livre e viraria isca em um e-mail nosso.
                 correio.Mandar(new(usuario.Email!, $"Crie outra senha no {marca.Value.Nome}",
-                    $"Oi.\n\nPara criar outra senha, abra este link em até 2 horas:\n{link}\n\nSe não foi você, pode ignorar."), seFalhar: () => limite.Devolver(usuario.Id));
+                    $"Oi.\n\nPara criar outra senha, abra este link em até 2 horas:\n{link}\n\nSe não foi você, pode ignorar."), seFalhar: () => limite.DevolverOsDois(usuario.Id, usuario.Email!));
             }
             return Voltar("/entrar", "aviso", "email-enviado"); // mesma resposta, exista a conta ou não
         });
@@ -77,9 +117,10 @@ public static class RotasDeConta
             try { token = Encoding.UTF8.GetString(WebEncoders.Base64UrlDecode(campos["t"].ToString())); }
             catch (FormatException) { return Voltar("/entrar", "erro", "link"); }
             if (usuario is null) return Voltar("/entrar", "erro", "link");
+            usuario.EmailConfirmed = true;   // quem abriu o link provou que o e-mail é seu. Grava junto com a senha, ou não grava nada
             var r = await usuarios.ResetPasswordAsync(usuario, token, campos["senha"].ToString());
             if (!r.Succeeded) return Voltar("/entrar", "erro", "link");
-            // Quem abriu o e-mail provou que a conta é sua: as senhas erradas de antes não seguram a nova.
+            // As senhas erradas de antes não seguram a nova.
             await usuarios.SetLockoutEndDateAsync(usuario, null);
             await usuarios.ResetAccessFailedCountAsync(usuario);
             confirmacao.Zerar(usuario.Id);
@@ -95,6 +136,17 @@ public static class RotasDeConta
         limite.Zerar(eu.Id);
         return null;
     }
+
+    /// <summary>
+    /// Quem está na conta, se esta entrada ainda vale. Confere na hora: quem abriu a conta com o e-mail de outra pessoa
+    /// perde o acesso assim que ela troca a senha, sem os minutos que o cookie levaria para cair.
+    /// </summary>
+    internal static async Task<Usuario?> Eu(this UserManager<Usuario> usuarios, ClaimsPrincipal p) =>
+        await usuarios.GetUserAsync(p) is { } u && p.FindFirstValue(usuarios.Options.ClaimsIdentity.SecurityStampClaimType) == u.SecurityStamp ? u : null;
+
+    /// <summary>Nulo se a pessoa pode criar um casamento ou entrar em um: a entrada vale e o e-mail foi confirmado.</summary>
+    internal static async Task<IResult?> FaltaConfirmar(this UserManager<Usuario> usuarios, ClaimsPrincipal p) =>
+        await usuarios.Eu(p) is not { } eu ? Results.Unauthorized() : eu.EmailConfirmed ? null : Voltar("/confirmar-email", "erro", "confirmar");
 
     public static string? Id(this ClaimsPrincipal p) => p.FindFirstValue(ClaimTypes.NameIdentifier);
 

@@ -147,6 +147,7 @@ form.valor-na-hora { display: flex; gap: 6px; } form.valor-na-hora label { displ
 .entrada { min-height: 100svh; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-rows: auto 1fr; gap: 0 clamp(32px, 6vw, 96px); padding: 24px var(--margem) 48px; }
 .entrada > .logo { grid-column: 1 / -1; justify-self: start; }
 .entrada-foto { align-self: center; position: relative; padding: 0 0 6% 6%; } .entrada-foto::before { content: ''; position: absolute; inset: 6% 6% 0 0; border-radius: 50%; background: var(--ouro); } .entrada-foto img { position: relative; width: 100%; aspect-ratio: 1; object-fit: cover; object-position: 50% 22%; border-radius: 50%; }
+.endereco { overflow-wrap: anywhere; } .outras-saidas { display: flex; flex-wrap: wrap; gap: 8px 18px; }
 .entrada-meio { align-self: center; width: min(100%, 440px); display: grid; gap: 20px; padding: 32px 0; } .entrada .elo { display: inline-block; padding: 6px 0; }
 
 .recado { position: fixed; z-index: 60; inset: auto 20px 28px; margin: auto; width: fit-content; padding: 14px 24px; border-radius: 26px; background: var(--vinho); color: var(--branco); font-weight: 600; opacity: 0; transform: translateY(16px); transition: opacity .2s, transform .3s var(--sai); pointer-events: none; box-shadow: 0 0 0 3px var(--branco); } .recado[data-visivel] { opacity: 1; transform: none; pointer-events: auto; } .recado .elo { padding: 0 0 0 12px; }

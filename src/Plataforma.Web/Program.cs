@@ -59,6 +59,11 @@ builder.Services.AddHttpClient<EmpresaPorCnpj>(h => { h.BaseAddress = new("https
     .ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler { AllowAutoRedirect = false, UseCookies = false }).RemoveAllLoggers();
 builder.Services.AddSingleton<LimiteDeSenha>();
 builder.Services.AddSingleton<LimiteDaConfirmacao>();
+builder.Services.AddSingleton<LimiteDeCodigos>();
+builder.Services.AddSingleton<LimiteDeCodigosPorRede>();
+builder.Services.AddSingleton<LimiteDeCodigosPorDia>();
+builder.Services.AddSingleton<LimiteDeTentativasDoCodigo>();
+builder.Services.AddScoped<Codigos>();
 builder.Services.AddSingleton<Correio>();
 builder.Services.AddHostedService(s => s.GetRequiredService<Correio>());
 if (Configuracao.UsaBrevo(config)) builder.Services.AddHttpClient<IEnviaEmail, EmailBrevo>(h => h.Timeout = TimeSpan.FromSeconds(10));

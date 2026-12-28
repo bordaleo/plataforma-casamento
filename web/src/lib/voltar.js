@@ -5,6 +5,9 @@ export const ehConvite = (caminho) => doConvite.test(caminho ?? '');
 /** Para onde ir depois de entrar: o que o endereço pede, ou o convite que ficou esperando a troca da senha. */
 export const paraOnde = (pedido, esperando) => pedido || (ehConvite(esperando) ? esperando : '/painel');
 
+/** Só caminhos deste site: um link não pode levar a outro lugar. */
+export const daqui = (caminho) => (/^\/(?![/\\])[^\s\p{Cc}]*$/u.test(caminho ?? '') ? caminho : '/painel');
+
 /** Espera 2 horas, o mesmo que vale o link da senha. Depois disso, quem entrar neste aparelho pode ser outra pessoa. */
 const PRAZO = 2 * 60 * 60 * 1000;
 export const conviteEsperando = {

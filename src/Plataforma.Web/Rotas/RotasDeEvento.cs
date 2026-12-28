@@ -66,8 +66,9 @@ public static class RotasDeEvento
 
     public static void MapEvento(this WebApplication app)
     {
-        app.MapPost("/eventos", async (IFormCollection campos, HttpContext http, AppDb db) =>
+        app.MapPost("/eventos", async (IFormCollection campos, HttpContext http, AppDb db, UserManager<Usuario> usuarios) =>
         {
+            if (await usuarios.FaltaConfirmar(http.User) is { } falta) return falta;
             var f = new Formulario(campos);
             var (id, quem) = (IdDoEnvio(campos), http.User.Id()!);
             var evento = new Evento
@@ -91,9 +92,10 @@ public static class RotasDeEvento
             return Results.LocalRedirect($"/e/{evento.Id}");
         }).RequireAuthorization();
 
-        app.MapPost("/convite/{codigo}", async (string codigo, IFormCollection _, HttpContext http, AppDb db, Correio correio, IOptions<Marca> marca) =>
+        app.MapPost("/convite/{codigo}", async (string codigo, IFormCollection _, HttpContext http, AppDb db, Correio correio, IOptions<Marca> marca, UserManager<Usuario> usuarios) =>
         {
             var usuarioId = http.User.Id()!;
+            if (await usuarios.FaltaConfirmar(http.User) is { } falta) return falta;
             await using var t = await db.Database.BeginTransactionAsync();
             // Gasta o código no próprio banco: dois cliques ao mesmo tempo não colocam duas pessoas.
             var evento = await db.Eventos.FirstOrDefaultAsync(e => e.CodigoConvite == codigo);

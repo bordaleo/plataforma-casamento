@@ -13,8 +13,8 @@ public static class Configuracao
     {
         var lista = new List<string>();
         void Falta(string nome, string efeito) { if (string.IsNullOrWhiteSpace(c[nome])) lista.Add($"Falta {NoServidor(nome)}: {efeito}."); }
-        if (UsaBrevo(c)) foreach (var nome in new[] { "Brevo:ApiKey", "Email:Remetente" }) Falta(nome, "nenhum e-mail sai");
-        else lista.Add("Falta Email__Provedor=brevo: os e-mails são SIMULADOS, ninguém recebe");
+        if (UsaBrevo(c)) foreach (var nome in new[] { "Brevo:ApiKey", "Email:Remetente" }) Falta(nome, "nenhum e-mail sai, e ninguém consegue abrir conta nova");
+        else lista.Add("Falta Email__Provedor=brevo: os e-mails são SIMULADOS, ninguém recebe nem consegue abrir conta nova");
         if (UsaCloudinary(c)) foreach (var nome in new[] { "Cloudinary:Nuvem", "Cloudinary:Chave", "Cloudinary:Segredo" }) Falta(nome, "nenhuma foto é guardada");
         else lista.Add("Falta Fotos__Provedor=cloudinary: as fotos ficam no disco do servidor e somem na próxima publicação");
         if (!Uri.TryCreate(c["EnderecoPublico"], UriKind.Absolute, out var u) || u.Scheme != Uri.UriSchemeHttps) lista.Add("EnderecoPublico precisa começar com https://: os links dos e-mails e dos convites saem errados");

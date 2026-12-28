@@ -35,7 +35,9 @@ public class PainelNovo(Site site)
     {
         var n = site.Abrir();
         Assert.False((await Json(n, "/api/eu")).TryGetProperty("nome", out _));
-        Assert.Equal("/painel", Para(await Mandar(n, "/conta/criar", new() { ["nome"] = "Lia", ["email"] = $"{Guid.NewGuid():N}@exemplo.test", ["senha"] = "uma frase boa", ["voltar"] = "/painel" })));
+        var email = $"{Guid.NewGuid():N}@exemplo.test";
+        Assert.Equal("/confirmar-email?voltar=%2Fpainel&aviso=codigo", Para(await Mandar(n, "/conta/criar", new() { ["nome"] = "Lia", ["email"] = email, ["senha"] = "uma frase boa", ["voltar"] = "/painel" })));
+        Assert.Equal("/painel", Para(await Mandar(n, "/conta/confirmar", new() { ["codigo"] = (await site.Codigos(email))[0], ["voltar"] = "/painel" })));
         var e = Para(await Mandar(n, "/eventos", new() { ["nome"] = "Lia e Rui", ["tipo"] = "Casamento", ["data"] = "2090-05-10", ["meta"] = "38.000" }));
         Assert.Contains("novo=", Para(await Mandar(n, e + "/aportes", new() { ["quem"] = "Lia", ["valor"] = "2.500,55", ["data"] = "2026-01-01" })));
         var item = Para(await Mandar(n, e + "/orcamento", new() { ["categoria"] = "Festa", ["descricao"] = "Jantar", ["previsto"] = "900", ["unidades"] = "3", ["minimo"] = "1", ["nomes"] = "Vó Dita\nTio Jorge" })).Split('?')[0];
@@ -115,7 +117,9 @@ public class PainelNovo(Site site)
         var convite = "/convite/" + (await Json(dona, "/api" + e)).GetProperty("evento").GetProperty("convite").GetString();
         Assert.Equal(HttpStatusCode.Unauthorized, (await site.Abrir().Http.GetAsync("/api" + convite)).StatusCode);
         var par = site.Abrir();
-        Assert.Equal(convite, Para(await Mandar(par, "/conta/criar", new() { ["nome"] = "Par", ["email"] = $"{Guid.NewGuid():N}@exemplo.test", ["senha"] = "uma frase boa", ["voltar"] = convite })));
+        var email = $"{Guid.NewGuid():N}@exemplo.test";
+        Assert.Equal("/confirmar-email?voltar=" + Uri.EscapeDataString(convite) + "&aviso=codigo", Para(await Mandar(par, "/conta/criar", new() { ["nome"] = "Par", ["email"] = email, ["senha"] = "uma frase boa", ["voltar"] = convite })));
+        Assert.Equal(convite, Para(await Mandar(par, "/conta/confirmar", new() { ["codigo"] = (await site.Codigos(email))[0], ["voltar"] = convite })));
         Assert.Equal("Dona", (await Json(par, "/api" + convite)).GetProperty("quem").GetString());
         Assert.StartsWith(e, Para(await Mandar(par, convite, [])));
         Assert.Equal(2, (await Json(par, "/api" + e)).GetProperty("evento").GetProperty("pessoas").GetArrayLength());
