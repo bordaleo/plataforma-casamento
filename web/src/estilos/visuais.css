@@ -1,0 +1,100 @@
+/* As caras do convite. "Cartaz" é a de casamento.css; cada bloco daqui muda letra, cor e composição de uma delas.
+   O casal troca a foto e os nomes: nada aqui pode depender de uma foto só nem de nome curto. */
+@import '@fontsource-variable/bodoni-moda/opsz.css';
+@import '@fontsource-variable/eb-garamond/index.css';
+@import '@fontsource-variable/eb-garamond/wght-italic.css';
+@import '@fontsource-variable/bricolage-grotesque/index.css';
+@import '@fontsource-variable/newsreader/opsz.css';
+@import '@fontsource-variable/newsreader/opsz-italic.css';
+@import '@fontsource-variable/big-shoulders/index.css';
+@import '@fontsource-variable/jost/index.css';
+
+.provador { position: sticky; z-index: 5; top: 0; display: flex; gap: 6px; justify-content: safe center; padding: 8px 12px; overflow-x: auto; background: #1d1320; scrollbar-width: none; }
+.provador button { flex: none; min-height: 44px; padding: 0 18px; border: 1.5px solid #ffffff70; border-radius: 99px; background: none; color: #fff; font: 600 16px/1 'Gabarito Variable', sans-serif; }
+.provador [aria-pressed=true] { background: #ffc422; border-color: #ffc422; color: #1d1320; } .provador :focus-visible { outline: 3px solid #fff; outline-offset: -5px; }
+.provador + .casamento .cartaz { min-height: min(calc(100svh - 108px), 215cqw); }
+
+/* ---------- Clássico: papel, moldura fina e retrato oval ---------- */
+:is(.casamento, .do-casal)[data-visual=classico] {
+  --lilas: #dfe7df; --rubro: #1f4a38; --noite: #17352a; --papel: #fcfdfb; --nevoa: #eef3ee; --linha: #17352a38; --apagado: #55695f; --borda: #17352a80;
+  --sans: 'EB Garamond Variable', 'Georgia', serif; --serifa: 'EB Garamond Variable', 'Georgia', serif; font-size: 19px;
+}
+:is(.casamento, .do-casal)[data-visual=classico] :is(h1, h2, h3) { font-family: 'Bodoni Moda Variable', 'Georgia', serif; font-weight: 520; font-stretch: 100%; letter-spacing: -.02em; line-height: 1.04; font-optical-sizing: none; font-variation-settings: 'opsz' 20; }
+.casamento[data-visual=classico] .cartaz { display: grid; grid-template-columns: 1fr; align-content: center; justify-items: center; gap: clamp(18px, 3svh, 36px); padding: clamp(44px, 7cqw, 76px) 28px; background: var(--papel); color: var(--noite); text-align: center; }
+.casamento[data-visual=classico] .cartaz::after { content: ''; z-index: 0; inset: clamp(12px, 1.8cqw, 26px); background: none; border: 1px solid var(--noite); outline: 3px solid var(--noite); outline-offset: 4px; pointer-events: none; }
+.casamento[data-visual=classico] .cartaz img { position: static; width: auto; height: clamp(230px, 40svh, 440px); aspect-ratio: 4 / 5; border-radius: 50%; object-position: 50% 40%; }
+.casamento[data-visual=classico] .cartaz-texto { width: auto; max-width: 100%; padding: 0; justify-items: center; gap: 14px; }
+.casamento[data-visual=classico] .cartaz h1 { color: var(--noite); font-size: min(calc(148cqw / var(--letras, 8)), 18cqw, 17svh, 150px); letter-spacing: -.03em; line-height: .92; }
+.casamento[data-visual=classico] .cartaz h1 em { color: var(--rubro); font-size: .72em; font-weight: 450; }
+.casamento[data-visual=classico] .para { font-style: italic; font-weight: 450; } .casamento[data-visual=classico] .cartaz .botao.claro { width: auto; background: var(--noite); color: var(--papel); border-radius: 0; padding-inline: 34px; }
+.casamento[data-visual=classico] :is(.recado-do-casal, .o-dia) { text-align: center; } .casamento[data-visual=classico] .recado-do-casal { background: var(--lilas); } .casamento[data-visual=classico] .recado-do-casal p { margin-inline: auto; font-style: italic; font-weight: 450; letter-spacing: -.01em; line-height: 1.3; }
+.casamento[data-visual=classico] .recado-do-casal + .o-dia { padding-top: clamp(56px, 9cqw, 130px); } .casamento[data-visual=classico] .o-dia dt { font-style: italic; font-size: 19px; } .casamento[data-visual=classico] .o-dia dd { font-weight: 560; letter-spacing: -.01em; } .casamento[data-visual=classico] .o-dia dd span { font-size: 19px; }
+.casamento[data-visual=classico] :is(.dar-foto, .dar li .botao, .presenca .botao, .vou span) { border-radius: 0; } .casamento[data-visual=classico] footer { background: var(--papel); border-top: 1px solid var(--linha); }
+
+/* ---------- Azulejo: painel geométrico azul e branco ---------- */
+:is(.casamento, .do-casal)[data-visual=azulejo] {
+  --lilas: #d5e0fb; --rubro: #1538a6; --noite: #0d1f5c; --papel: #fff; --nevoa: #edf2fe; --linha: #0d1f5c30; --apagado: #4d5b8a; --borda: #0d1f5c80;
+  --sans: 'Bricolage Grotesque Variable', 'Arial', sans-serif; --serifa: 'Bricolage Grotesque Variable', 'Arial', sans-serif;
+}
+:is(.casamento, .do-casal)[data-visual=azulejo] em { font-style: normal; font-size: 1em; font-weight: 300; }
+.casamento[data-visual=azulejo] .cartaz { display: grid; align-items: stretch; grid-template: 88px minmax(260px, 1fr) auto / minmax(0, 1fr); background: var(--papel); color: var(--noite); }
+.casamento[data-visual=azulejo] .cartaz::after { content: none; }
+.casamento[data-visual=azulejo] .cartaz .enfeite { display: block; grid-area: 1 / 1; background: url(./azulejo.svg) 0 0 / 264px; }
+.casamento[data-visual=azulejo] .cartaz img { position: relative; z-index: 0; inset: auto; grid-area: 2 / 1; width: 100%; height: 0; min-height: 100%; }
+.casamento[data-visual=azulejo] .cartaz-texto { grid-area: 3 / 1; padding-block: 24px; } .casamento[data-visual=azulejo] .cartaz h1 { color: var(--rubro); font-size: min(calc(150cqw / var(--letras, 8)), 21cqw, 15svh); font-weight: 750; }
+.casamento[data-visual=azulejo] .cartaz .botao.claro { background: var(--rubro); color: #fff; border-radius: 0; }
+.casamento[data-visual=azulejo] .recado-do-casal { background: var(--rubro); color: #fff; } .casamento[data-visual=azulejo] .recado-do-casal p { font-weight: 500; } .casamento[data-visual=azulejo] .recado-do-casal + .o-dia { padding-top: clamp(56px, 9cqw, 130px); }
+.casamento[data-visual=azulejo] .presenca { border-top: 88px solid; border-image: url(./azulejo.svg) 80 0 0 / 88px 0 0 round; } .casamento[data-visual=azulejo] .presenca { background: var(--noite); }
+.casamento[data-visual=azulejo] :is(.dar-foto, .dar li .botao, .presenca .botao, .vou span) { border-radius: 0; }
+
+/* ---------- Jornal: primeira página ---------- */
+:is(.casamento, .do-casal)[data-visual=jornal] {
+  --lilas: #dcdcda; --rubro: #111; --noite: #111; --papel: #f1f1ef; --nevoa: #e2e2df; --linha: #11111140; --apagado: #555; --borda: #11111180;
+  --sans: 'Newsreader Variable', 'Georgia', serif; --serifa: 'Newsreader Variable', 'Georgia', serif; font-size: 18px;
+}
+:is(.casamento, .do-casal)[data-visual=jornal] :is(h1, h2, h3) { font-stretch: 100%; font-weight: 700; letter-spacing: -.045em; } :is(.casamento, .do-casal)[data-visual=jornal] em { font-weight: 500; font-variation-settings: normal; font-optical-sizing: auto; }
+.casamento[data-visual=jornal] .cartaz { display: grid; grid-template: 'para' auto 'nomes' auto 'quando' auto 'foto' minmax(260px, 1fr) 'botao' auto / minmax(0, 1fr); gap: 0; padding: 14px clamp(20px, 5cqw, 80px) 24px; background: var(--papel); color: var(--noite); }
+.casamento[data-visual=jornal] .cartaz::after { content: none; } .casamento[data-visual=jornal] .cartaz-texto { display: contents; }
+.casamento[data-visual=jornal] .para { grid-area: para; padding-bottom: 10px; border-bottom: 1px solid; text-align: center; font-size: clamp(17px, 1.5cqw, 20px); font-weight: 450; font-style: italic; }
+.casamento[data-visual=jornal] .cartaz h1 { grid-area: nomes; padding: .12em 0 .16em; color: var(--noite); text-align: center; line-height: .84; letter-spacing: -.06em; font-size: min(calc(168cqw / var(--letras, 8)), 25cqw); } .casamento[data-visual=jornal] .cartaz h1 em { color: inherit; font-size: .8em; }
+.casamento[data-visual=jornal] .quando-e-onde { grid-area: quando; padding: 9px 0; border-block: 4px double; text-align: center; font-weight: 550; font-size: clamp(17px, 1.5cqw, 20px); }
+.casamento[data-visual=jornal] .cartaz img { position: relative; z-index: 0; inset: auto; grid-area: foto; width: 100%; height: 0; min-height: calc(100% - 16px); margin-top: 16px; filter: grayscale(1) contrast(1.12); }
+.casamento[data-visual=jornal] .cartaz .botao.claro { grid-area: botao; margin-top: 16px; border-radius: 0; background: var(--noite); color: var(--papel); }
+.casamento[data-visual=jornal] .recado-do-casal { background: var(--papel); padding-top: clamp(32px, 4cqw, 60px); } .casamento[data-visual=jornal] .recado-do-casal p { max-width: 30em; font-weight: 420; font-size: clamp(22px, 2.3cqw, 32px); line-height: 1.32; letter-spacing: -.015em; } .casamento[data-visual=jornal] .recado-do-casal p::first-letter { float: left; font-size: 3.7em; line-height: .78; font-weight: 700; padding: .06em .08em 0 0; }
+.casamento[data-visual=jornal] .o-dia { position: relative; } .casamento[data-visual=jornal] .o-dia dl { border-top: 4px double; } .casamento[data-visual=jornal] .o-dia dl > div { border-top: 0; }
+.casamento[data-visual=jornal] .dar-foto img { filter: grayscale(1) contrast(1.05); } .casamento[data-visual=jornal] :is(.dar-foto, .dar li .botao, .presenca .botao, .vou span) { border-radius: 0; }
+
+/* ---------- Cinema: cartaz de filme ---------- */
+:is(.casamento, .do-casal)[data-visual=cinema] {
+  --lilas: #dcc79a; --rubro: #8c1c13; --noite: #0c0c0f; --papel: #f6f6f7; --nevoa: #e8e8ea; --linha: #0c0c0f2e; --apagado: #5b5b63; --borda: #0c0c0f80;
+  --serifa: 'Big Shoulders Variable', 'Arial Narrow', sans-serif;
+}
+:is(.casamento, .do-casal)[data-visual=cinema] :is(h1, h2, h3) { font-family: 'Big Shoulders Variable', 'Arial Narrow', sans-serif; font-weight: 850; letter-spacing: -.01em; text-transform: uppercase; line-height: .9; } :is(.casamento, .do-casal)[data-visual=cinema] em { font-style: normal; font-size: 1em; font-weight: 850; color: #a7894c; }
+.casamento[data-visual=cinema] .cartaz { display: flex; align-items: end; background: var(--noite); color: var(--papel); } .casamento[data-visual=cinema] .cartaz::after { content: ''; background: linear-gradient(#0c0c0f59, transparent 24%, transparent 40%, #0c0c0f 64%); }
+.casamento[data-visual=cinema] .cartaz img { position: absolute; z-index: -2; inset: 0; width: 100%; height: 66%; object-position: 50% 45%; filter: saturate(.72) contrast(1.12) brightness(.92); }
+.casamento[data-visual=cinema] .cartaz-texto { justify-items: center; text-align: center; padding-bottom: clamp(26px, 4cqw, 48px); gap: 14px; }
+.casamento[data-visual=cinema] .cartaz h1 { color: var(--papel); font-weight: 900; line-height: .82; font-size: min(calc(176cqw / var(--letras, 8)), 30cqw, 19svh); letter-spacing: -.02em; } .casamento[data-visual=cinema] .cartaz h1 em { color: var(--lilas); font-size: .5em; vertical-align: .42em; }
+.casamento[data-visual=cinema] .cartaz :is(.para, .quando-e-onde) { font-weight: 550; } .casamento[data-visual=cinema] .cartaz .botao.claro { background: var(--lilas); color: var(--noite); border-radius: 4px; }
+.casamento[data-visual=cinema] .recado-do-casal { background: var(--noite); color: var(--papel); text-align: center; } .casamento[data-visual=cinema] .recado-do-casal p { margin-inline: auto; font-weight: 450; font-size: clamp(22px, 2.6cqw, 38px); line-height: 1.3; letter-spacing: -.02em; } .casamento[data-visual=cinema] .recado-do-casal + .o-dia { padding-top: clamp(56px, 9cqw, 130px); }
+.casamento[data-visual=cinema] .presenca :is(h2, legend) em { color: var(--lilas); } .casamento[data-visual=cinema] :is(.dar-foto, .dar li .botao, .presenca .botao, .vou span) { border-radius: 4px; } .casamento[data-visual=cinema] footer { background: var(--papel); border-top: 1px solid var(--linha); }
+
+/* ---------- Bossa: capa de disco ---------- */
+:is(.casamento, .do-casal)[data-visual=bossa] {
+  --lilas: #ffb48f; --rubro: #c43f0c; --noite: #0b4137; --papel: #fbfdfc; --nevoa: #e4efeb; --linha: #0b413733; --apagado: #456a62; --borda: #0b413780; --laranja: #ff6b2c;
+  --sans: 'Jost Variable', 'Futura', sans-serif; --serifa: 'Jost Variable', 'Futura', sans-serif; font-size: 18px;
+}
+:is(.casamento, .do-casal)[data-visual=bossa] :is(h1, h2, h3) { font-weight: 700; letter-spacing: -.05em; } :is(.casamento, .do-casal)[data-visual=bossa] em { font-style: normal; font-size: 1em; font-weight: 700; color: var(--rubro); }
+.casamento[data-visual=bossa] .cartaz { display: flex; align-items: end; background: var(--noite); color: var(--papel); } .casamento[data-visual=bossa] .cartaz::after { content: none; }
+.casamento[data-visual=bossa] .cartaz img { position: absolute; z-index: 0; inset: 22px max(-12cqw, -44px) auto auto; width: min(92cqw, max(180px, 100svh - 470px)); height: auto; aspect-ratio: 1; border-radius: 50%; }
+.casamento[data-visual=bossa] .cartaz .enfeite { display: block; position: absolute; z-index: -1; left: -34cqw; top: 34cqw; width: 62cqw; aspect-ratio: 1; border-radius: 50%; background: var(--laranja); }
+.casamento[data-visual=bossa] .cartaz-texto { position: relative; z-index: 1; } .casamento[data-visual=bossa] .cartaz h1 { color: var(--papel); text-transform: lowercase; font-weight: 750; line-height: .8; font-size: min(calc(156cqw / var(--letras, 8)), 26cqw, 22svh); letter-spacing: -.065em; } .casamento[data-visual=bossa] .cartaz h1 em { color: var(--laranja); }
+.casamento[data-visual=bossa] .cartaz .botao.claro { background: var(--laranja); color: #0b2f28; } .casamento[data-visual=bossa] .recado-do-casal { background: var(--laranja); color: #0b2f28; } .casamento[data-visual=bossa] .recado-do-casal p { font-weight: 600; } .casamento[data-visual=bossa] .recado-do-casal + .o-dia { padding-top: clamp(56px, 9cqw, 130px); }
+.casamento[data-visual=bossa] .presenca em { color: var(--laranja); } .casamento[data-visual=bossa] .dar-foto { border-radius: 50%; } .casamento[data-visual=bossa] .dar-foto > b { left: 50%; bottom: 8%; translate: -50%; white-space: nowrap; }
+
+@container (min-width: 900px) {
+  .casamento[data-visual=classico] .cartaz h1 span { display: inline; } .casamento[data-visual=classico] .cartaz h1 { font-size: min(calc(150cqw / var(--todas, 14)), 15svh, 150px); }
+  .casamento[data-visual=azulejo] .cartaz { grid-template: minmax(0, 1fr) / 24fr 36fr 40fr; } .casamento[data-visual=azulejo] .cartaz .enfeite { grid-area: 1 / 1; background-size: 24cqw; } .casamento[data-visual=azulejo] .cartaz img { grid-area: 1 / 2; } .casamento[data-visual=azulejo] .cartaz-texto { grid-area: 1 / 3; align-content: end; padding: clamp(32px, 4cqw, 64px); } .casamento[data-visual=azulejo] .cartaz h1 { font-size: min(calc(58cqw / var(--letras, 8)), 9.4cqw, 22svh); }
+  .casamento[data-visual=jornal] .cartaz { grid-template: 'para para' auto 'nomes nomes' auto 'foto quando' auto 'foto botao' minmax(200px, 1fr) / minmax(0, 7fr) minmax(0, 3fr); column-gap: 4cqw; } .casamento[data-visual=jornal] .cartaz img { min-height: 100%; margin: 0; } .casamento[data-visual=jornal] .cartaz .quando-e-onde { padding: 18px 0; border-bottom: 0; text-align: left; font-size: 2.6cqw; line-height: 1.15; letter-spacing: -.03em; } .casamento[data-visual=jornal] .cartaz h1 { font-size: min(calc(172cqw / var(--todas, 14)), 15cqw, 30svh); } .casamento[data-visual=jornal] .cartaz h1 span { display: inline; } .casamento:is([data-visual=jornal], [data-visual=classico], [data-visual=cinema]) .cartaz h1 em { margin-left: .22em; } .casamento[data-visual=jornal] .cartaz .botao.claro { align-self: end; }
+  .casamento[data-visual=cinema] .cartaz h1 span { display: inline; } .casamento[data-visual=cinema] .cartaz h1 { font-size: min(calc(196cqw / var(--todas, 14)), 16cqw, 27svh); }
+  .casamento[data-visual=bossa] .cartaz img { inset: 50% 4cqw auto auto; translate: 0 -50%; width: min(50cqw, 88svh); } .casamento[data-visual=bossa] .cartaz .enfeite { left: auto; right: calc(4cqw + min(50cqw, 88svh) * .72); top: 9%; width: min(24cqw, 42svh); } .casamento[data-visual=bossa] .cartaz h1 { font-size: min(calc(86cqw / var(--letras, 8)), 15cqw, 32svh); }
+}

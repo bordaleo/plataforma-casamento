@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { doisNomes } from '../../lib/festa.js';
+import { visualDe } from '../../lib/visuais.js';
 import { Logo } from '../Marca.jsx';
 import { ListaDePresentes } from './Presentear.jsx';
 
@@ -10,20 +11,21 @@ const dias = (de, ate) => Math.round((deIso(ate) - deIso(de)) / 864e5);
 /** Os nomes ocupam a largura toda, sejam curtos ou longos. */
 function Nomes({ nome }) {
   const ref = useRef(null), partes = doisNomes(nome);
-  useEffect(() => { ref.current.style.setProperty('--letras', Math.max(5, ...partes.map((p) => p.length))); }, [nome]);
+  useEffect(() => { ref.current.style.setProperty('--letras', Math.max(5, ...partes.map((p) => p.length))); ref.current.style.setProperty('--todas', Math.max(8, partes.join(' e ').length)); }, [nome]);
   return <h1 ref={ref}><span>{partes[0]}</span>{partes[1] && <span><em>e</em> {partes[1]}</span>}</h1>;
 }
 
 /** O site do casal. O painel usa esta mesma peça para mostrar como está ficando. */
-export default function Site({ dados, presenca, dar, lugares, meus, passou }) {
+export default function Site({ dados, presenca, dar, lugares, meus, passou, visual }) {
   const { casamento: c, presentes, hoje, convite } = dados;
   const pendente = convite?.pessoas.some((p) => p.resposta === 'Pendente');
   const mapa = c.enderecoDoLocal || c.local;
   const faltam = c.data ? dias(hoje, c.data) : null;
   return (
-    <div className="casamento">
+    <div className="casamento" data-visual={visualDe(visual)}>
       <header className="cartaz">
         <img src={c.foto ?? '/fotos/mesa-longa-1280.webp'} alt="" />
+        <i className="enfeite" aria-hidden="true" />
         <div className="cartaz-texto">
           {convite && <p className="para">Para {convite.nome}</p>}
           <Nomes nome={c.nome} />

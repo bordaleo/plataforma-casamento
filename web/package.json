@@ -10,8 +10,13 @@
   "dependencies": {
     "@astrojs/react": "^7.1.11",
     "@fontsource-variable/archivo": "^6.0.0",
+    "@fontsource-variable/big-shoulders": "^6.0.2",
     "@fontsource-variable/bodoni-moda": "^6.0.0",
+    "@fontsource-variable/bricolage-grotesque": "^6.0.2",
+    "@fontsource-variable/eb-garamond": "^6.0.1",
     "@fontsource-variable/gabarito": "^6.0.0",
+    "@fontsource-variable/jost": "^6.0.0",
+    "@fontsource-variable/newsreader": "^6.0.2",
     "astro": "^7.5.3",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",

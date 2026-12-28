@@ -780,3 +780,8 @@ O plano atual de preços, presentes e lançamento fica em um documento separado,
 - **Antes de publicar:** confirmar o e-mail no cadastro e deixar corrigi-lo. Hoje, um erro de digitação dá a conta ao dono do outro endereço. **Feito em 27/12/2026:** código de 6 números por e-mail, que vale meia hora. Sem confirmar, a conta não cria casamento nem aceita convite, e o e-mail errado pode ser corrigido na mesma tela.
 - **Nome:** "Sim e Ponto" saiu. "Noivos em Dia" está no lugar só até o dono escolher. INPI não consultado, nada registrado. **Escolhido em 28/12/2026: Daqui ao Altar.**
 - **Site:** saíram a bola dourada, o cartão de valor da capa e o fundo amarelo da segunda tela.
+
+## Visuais do convite (28/12/2026)
+
+- **Seis visuais:** Cartaz (o de antes), Clássico, Azulejo, Jornal, Cinema e Bossa. Mudam letra, cor e composição; o conteúdo é o mesmo. Por enquanto só dá para trocar no convite de exemplo. O casal ainda não escolhe o dele no painel.
+- **Letras novas, hospedadas no projeto:** EB Garamond, Bricolage Grotesque, Newsreader, Big Shoulders e Jost, todas OFL 1.1.

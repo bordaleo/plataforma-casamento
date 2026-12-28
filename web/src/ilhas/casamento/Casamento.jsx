@@ -9,6 +9,7 @@ import { Formulario, Janela } from '../painel/Janela.jsx';
 import Lugares from './Lugares.jsx';
 import { Dar, MeusPresentes, Pagar } from './Presentear.jsx';
 import Site from './Site.jsx';
+import { visuais, visualDe } from '../../lib/visuais.js';
 
 function Pessoa({ p, sozinha }) {
   const [vai, setVai] = useState(p.resposta === 'Pendente' ? '' : p.resposta);
@@ -47,8 +48,16 @@ function Presenca({ d, agir }) {
   );
 }
 
+/** No convite de exemplo dá para experimentar as caras. A escolha fica no endereço, para poder mandar a alguém. */
+function Provador({ visual, trocar }) {
+  return <div className="provador" role="group" aria-label="Visual do convite">{visuais.map((v) => <button key={v.id} type="button" aria-pressed={v.id === visual} onClick={() => trocar(v.id)}>{v.nome}</button>)}</div>;
+}
+
 export default function Casamento() {
   const [d, setD] = useState(null), [erro, setErro] = useState(''), [presente, setPresente] = useState(null), [pagando, setPagando] = useState(null), [aviso, setAviso] = useState('');
+  const [visual, setVisual] = useState(() => visualDe(new URLSearchParams(location.search).get('visual')));
+  useEffect(() => { document.body.dataset.visual = visual; }, [visual]);
+  const trocar = (id) => { setVisual(id); const u = new URL(location.href); u.searchParams.set('visual', id); history.replaceState(null, '', u); };
   const [, endereco, codigo] = location.pathname.split('/').filter(Boolean);
   // "Ver como o convidado vê": o convite do próprio casal, no mesmo modo do exemplo, em que nada é gravado.
   const exemplo = !endereco, previa = exemplo && new URLSearchParams(location.search).get('como'), caminho = `/c/${endereco?.toLowerCase()}${codigo ? '/' + codigo : ''}`;
@@ -101,7 +110,8 @@ export default function Casamento() {
   return (
     <main>
       {(exemplo || !d.casamento.publicado) && <p className="so-o-casal">{previa ? <>É assim que o convidado vê. Podem tocar em tudo: nada é gravado. <a href="/painel#presentes">Voltar ao painel</a></> : exemplo ? 'Convite de exemplo, com um casal inventado.' : 'Só vocês veem esta página. Ela ainda não está no ar.'}</p>}
-      <Site dados={d} lugares={d.salao && d.convite && <Lugares d={d} agir={agir} avisar={setAviso} />} dar={daParaDar ? (p, partes, quanto) => setPresente({ id: p.id, partes, quanto }) : undefined} passou={!!d.casamento.data && !daParaDar}
+      {exemplo && !previa && <Provador visual={visual} trocar={trocar} />}
+      <Site dados={d} visual={exemplo ? visual : undefined} lugares={d.salao && d.convite && <Lugares d={d} agir={agir} avisar={setAviso} />} dar={daParaDar ? (p, partes, quanto) => setPresente({ id: p.id, partes, quanto }) : undefined} passou={!!d.casamento.data && !daParaDar}
         meus={<MeusPresentes d={d} pagar={setPagando} desistir={(id) => agir(`/promessas/${id}/desistir`, {}, 'O presente voltou para a lista.')} lembrete={(id) => (exemplo ? { href: '#meus-presentes', onClick: () => setAviso('No convite de verdade, isto põe um lembrete na agenda do celular.') } : { href: `${caminho}/promessas/${id}/lembrete.ics`, download: 'presente.ics' })} />} presenca={d.convite && <Presenca d={d} agir={agir} />} />
       {escolhido && <Janela titulo={escolhido.nome} fechar={() => setPresente(null)}><Dar d={d} p={escolhido} partes={presente.partes} quanto={presente.quanto} enviarPresente={async (f) => {
         const jaPaga = d.convite.pix && f.mes === d.hoje.slice(0, 7);

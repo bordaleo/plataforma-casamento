@@ -22,6 +22,7 @@
 .aparelho .cartaz { min-height: 640px; } .so-o-casal + .casamento .cartaz { min-height: min(calc(100svh - 48px), 215cqw); } @media (max-width: 360px) { .so-o-casal + .casamento .cartaz { min-height: min(calc(100svh - 72px), 215cqw); } }
 .cartaz img { position: absolute; z-index: -2; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 40%; animation: aproxima 1.8s var(--sai) both; }
 .cartaz::after { content: ''; position: absolute; z-index: -1; inset: 0; background: linear-gradient(transparent 25%, #10090fd9 88%); }
+.enfeite { display: none; }
 @keyframes aproxima { from { transform: scale(1.12); } }
 .cartaz-texto { width: 100%; padding: clamp(20px, 5cqw, 64px); display: grid; justify-items: start; gap: clamp(12px, 1.6cqw, 22px); }
 .cartaz h1 { font-size: min(calc(136cqw / var(--letras, 8)), 21cqw, 25svh); font-weight: 850; line-height: .84; letter-spacing: -.055em; } .aparelho .cartaz h1 { font-size: min(calc(136cqw / var(--letras, 8)), 21cqw); }
