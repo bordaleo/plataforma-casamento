@@ -86,6 +86,7 @@ export default function Painel() {
   const [janela, setJanela] = useState(null);
   const [recado, setRecado] = useState(null);   // { texto, desfazer }
   const [doSite, setDoSite] = useState(contaDoSite);   // os números montados no site que ainda não chegaram à conta
+  useEffect(() => setJanela(null), [d?.evento.id]);   // uma janela aberta enquanto o outro casamento carregava é do anterior
   const atual = useRef(null); atual.current = d;   // duas ações seguidas no exemplo partem sempre do último estado
   const exemplo = useMemo(() => new URLSearchParams(location.search).has('exemplo'), []);
   // A cara que o casal está provando, só o que mudou. Vale no painel inteiro, também nas outras telas, até salvar ou desistir.
@@ -97,7 +98,7 @@ export default function Painel() {
 
   // As respostas podem chegar fora de ordem: só vale a última busca, e só a do casamento que está aberto.
   const vez = useRef(0), evento = useRef(null);
-  const buscar = useCallback(async (id, serve = () => true) => { if (id !== evento.current) return; const n = ++vez.current, x = await pedir(`/e/${id}`).catch((erro) => { if (saiuDaConta(erro) && id === evento.current) { evento.current = null; localStorage.removeItem('evento'); setD(null); setFora(true); } throw erro; }); if (n === vez.current && id === evento.current && serve()) setD(x); }, []);
+  const buscar = useCallback(async (id, serve = () => true) => { if (id !== evento.current) return; const n = ++vez.current, x = await pedir(`/e/${id}`).catch((erro) => { if (saiuDaConta(erro) && id === evento.current) { evento.current = null; localStorage.removeItem('evento'); setD(null); setFora(true); } throw erro; }); if (id !== evento.current) return; if (n === vez.current && serve()) setD(x); return x; }, []);
 
   const aberta = useRef(null);
   aberta.current = !exemplo && !janela && d ? d.evento.id : null;
@@ -134,7 +135,8 @@ export default function Painel() {
   if (!d) return eu && !eu.eventos.length ? <Primeiro nome={eu.nome} pronto={async (r) => { await carregar(); setDoSite(contaDoSite()); setRecado({ texto: r }); }} /> : <p className="abrindo">Abrindo a conta de vocês</p>;
 
   const s = situacao(d), { Tela, grupo } = telas[tela];
-  /** `opcoes`: true ou { manter } deixa a janela aberta; { recado, desfazer } troca o aviso, e recado vazio não avisa nada. */
+  /** Devolve os dados de depois da mudança, ou nada se não vieram ou se o casal já foi para outro casamento.
+   * `opcoes`: true ou { manter } deixa a janela aberta; { recado, desfazer } troca o aviso, e recado vazio não avisa nada. */
   const agir = async (caminho, campos, opcoes = {}) => {
     const daqui = janela, manter = opcoes === true || !!opcoes.manter;
     if (d.evento.id === evento.current) vez.current++;   // uma busca que já estava no ar traria a conta de antes desta mudança
@@ -145,7 +147,8 @@ export default function Painel() {
     if (!manter) setJanela((j) => (j === daqui ? null : j));   // uma janela aberta depois não fecha por causa desta resposta
     if (opcoes.recado !== undefined) setRecado(opcoes.recado ? { texto: opcoes.recado, desfazer: opcoes.desfazer } : null);
     else setRecado({ texto: caminho === '/aportes' || campos?.recebido === 'sim' ? 'Anotado. A conta já mudou.' : caminho === '/saldo' ? 'Saldo conferido.' : caminho.endsWith('/excluir') ? 'Apagado.' : 'Salvo.' });
-    if (!exemplo) try { await buscar(d.evento.id); } catch { setRecado({ texto: 'Salvo, mas a tela não atualizou. Recarreguem a página.' }); }
+    if (exemplo) return atual.current;
+    try { return await buscar(d.evento.id); } catch { setRecado({ texto: 'Salvo, mas a tela não atualizou. Recarreguem a página.' }); }
   };
   const semJanela = (p) => p.catch((x) => setRecado({ texto: x.message }));
   /** Marca uma parcela, ou desmarca. Dá para voltar atrás nos dois casos. */
