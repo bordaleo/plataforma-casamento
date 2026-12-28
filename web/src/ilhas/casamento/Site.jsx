@@ -14,12 +14,11 @@ function Nomes({ nome, entre, preso, jeito }) {
   const ref = useRef(null), partes = doisNomes(nome);
   useLayoutEffect(() => { ref.current.style.setProperty('--letras', Math.max(5, ...partes.map((p) => p.length))); ref.current.style.setProperty('--todas', Math.max(8, partes.join(' e ').length)); ref.current.style.setProperty('--linha', Math.max(5, partes[0].length, partes[1] ? partes[1].length + 3 : 0)); ref.current.style.setProperty('--palavra', Math.max(5, ...partes.join(' ').split(/\s+/).map((p) => p.length), partes[1] ? partes[1].split(/\s+/)[0].length + (entre === '&' ? 3 : 2) : 0)); }, [nome, entre]);
   useLayoutEffect(() => {
-    const h1 = ref.current, medir = () => fazerCaber(h1); let antes = '';
-    medir();
-    // A altura da capa muda junto com a letra: só a largura e a janela pedem outra medida.
-    const vigia = new ResizeObserver(() => { const agora = `${h1.closest('.cartaz').clientWidth} ${innerHeight}`; if (agora !== antes) { antes = agora; medir(); } });
-    vigia.observe(h1.closest('.cartaz')); addEventListener('resize', medir); document.fonts?.addEventListener('loadingdone', medir);
-    return () => { vigia.disconnect(); removeEventListener('resize', medir); document.fonts?.removeEventListener('loadingdone', medir); };
+    const h1 = ref.current; let antes = fazerCaber(h1);
+    const mudou = () => { antes = fazerCaber(h1, antes); }, chegouLetra = () => { antes = fazerCaber(h1); };
+    const vigia = new ResizeObserver(mudou);
+    vigia.observe(h1.closest('.cartaz')); addEventListener('resize', mudou); document.fonts?.addEventListener('loadingdone', chegouLetra);
+    return () => { vigia.disconnect(); removeEventListener('resize', mudou); document.fonts?.removeEventListener('loadingdone', chegouLetra); };
   }, [nome, entre, jeito]);
   return <h1 ref={ref}><span>{partes[0]}</span>{partes[1] && <span><em>{entre}</em>{preso ? '\u00a0' : ' '}{partes[1]}</span>}</h1>;
 }
