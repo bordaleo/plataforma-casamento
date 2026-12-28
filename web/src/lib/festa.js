@@ -23,7 +23,7 @@ export const ehComida = (i) => /jantar|almo[cç]o|buffet|bufê|comida|churrasco/
 // Só abre um grupo simples: um número e no máximo uma ligação no trecho. O resto fica como foi escrito, e a tela avisa. Todo nome digitado chega ao servidor.
 const porExtenso = { um: 1, uma: 1, dois: 2, duas: 2, tres: 3, três: 3, quatro: 4, cinco: 5, seis: 6, sete: 7, oito: 8, nove: 9, dez: 10 };
 const numeros = new RegExp(`(?<![\\p{L}\\d])(?:\\d{1,3}|${Object.keys(porExtenso).join('|')})(?![\\p{L}\\d])`, 'giu'), ligacoes = /(?<!\S)(?:e mais|e com|e|com|mais)(?!\S)|\+/gi;
-const ligaNoFim = /(?:^|\s)(e mais|e com|e|com|mais)$|\+$/i, artigo = /(?:^|\s)(?:os|as|meus|minhas|seus|suas)$/i, idade = /^(?:anos?|aninhos?|m[eê]s|meses)\)?$/i, daquem = /^d[aeo]s?\s/i;
+const ligaNoFim = /(?:^|\s)(e mais|e com|e|com|mais)$|\+$/i, artigo = /(?:^|\s)(?:os|as|meus|minhas|seus|suas)$/i, idade = /^(?:anos?|aninhos?|m[eê]s|meses)\)?$/i, soIdade = /^\d{1,3} (?:anos?|aninhos?|m[eê]s|meses)$/i, daquem = /^d[aeo]s?\s/i;
 const vaga = /^(lugar|cadeira|convite)$/, daFamilia = /^(?:a\s+)?fam[ií]lia(?=\s|$)/i, parteDaFamilia = /^(adult[oa]|homem|mulher|jovem|idos[oa]|convidad[oa]|pessoa)$/;
 const gente = new Set('filho filha filhinho filhinha neto neta bisneto bisneta sobrinho sobrinha primo prima irmao irma tio tia avo cunhado cunhada afilhado afilhada enteado enteada genro nora sogro sogra pai mae namorado namorada noivo noiva marido esposa padrinho madrinha dama pajem amigo amiga colega vizinho vizinha crianca bebe adolescente jovem adulto adulta idoso idosa homem mulher menino menina rapaz moca garoto garota senhor senhora gemeo gemea convidado convidada acompanhante pessoa casal lugar cadeira convite'.split(' '));
 const singular = (p) => p.toLowerCase().replace(/^casais$/, 'casal').replace(/ões$/, 'ão').replace(/ns$/, 'm').replace(/([rz])es$/, '$1').replace(/s$/, '');
@@ -46,12 +46,12 @@ export function abrirGrupo(nome) {
   const { algarismo, quantos, ligacao, quem, palavra, deQuem } = p, chave = chaveDe(palavra), conhecida = gente.has(chave), casal = chave === 'casal';
   // O que sobra depois do grupo precisa ser "da Ana", sem outra ligação. "2 filhos Beto" não abre: o Beto sumiria.
   if ((deQuem && !daquem.test(deQuem)) || (deQuem.match(ligacoes) ?? []).length || idade.test(palavra) || (palavra && !conhecida && !/^\p{Ll}+$/u.test(palavra))) return so;
-  // "Beto Quatro" é nome de gente, "Dom Pedro 2 da Silva" também; "Um amigo" já é uma pessoa só.
-  if (!ligacao && (quem ? !conhecida || !algarismo : quantos === 1 || (palavra ? !conhecida : !deQuem))) return so;
   const n = Math.min(21, quantos * (casal ? 2 : 1)), sufixo = deQuem && ` ${deQuem}`;   // 21 já passa do limite de um convite, e a recusa aparece
   // "Família Souza 4 pessoas" e "Tia Nice com 2 lugares" dizem o total, já com quem está escrito antes.
   const total = quem && (!ligacao || ligacao === 'com') && (vaga.test(chave) || (daFamilia.test(quem) ? parteDaFamilia.test(chave) : chave === 'pessoa' && !ligacao));
-  if (total) return [quem, ...lugaresPara(n - 1, 'Acompanhante', sufixo)];
+  if (total) return n === 1 && deQuem ? so : [quem, ...lugaresPara(n - 1, 'Acompanhante', sufixo)];
+  // "Beto Quatro" é nome de gente, "Dom Pedro 2 da Silva" também; "Um amigo" já é uma pessoa só.
+  if (!ligacao && (quem ? !conhecida || !algarismo : (quantos === 1 && !casal) || (palavra ? !conhecida : !deQuem))) return so;
   const s = casal ? 'pessoa' : !palavra || vaga.test(chave) ? 'acompanhante' : singular(palavra);
   return [...(quem ? [quem] : []), ...lugaresPara(n, s[0].toUpperCase() + s.slice(1), sufixo)];
 }
@@ -61,11 +61,11 @@ function naDuvida(trecho) {
   const { algarismo, quantos, ligacao, quem, palavra, deQuem } = p;
   if (!quem || /^(?:de|tem)$/i.test(quem)) return !(quantos === 1 && gente.has(chaveDe(palavra)) && (!deQuem || daquem.test(deQuem)));
   if (idade.test(palavra)) return !!deQuem;
-  return !!ligacao || (algarismo && !(!palavra && (deQuem ? daquem.test(deQuem) : gente.has(chaveDe(quem)))));
+  return !!ligacao || (algarismo && !(!palavra && (deQuem ? daquem.test(deQuem) : gente.has(semSinais(quem.toLowerCase())))));
 }
-/** A vírgula separa pessoas. Só "Família Souza, 4 pessoas" segue junto, para contar como "Família Souza 4 pessoas". */
+/** A vírgula separa pessoas. Só seguem juntos "Família Souza, 4 pessoas", para contar como sem a vírgula, e "Bento, 3 anos", que é a idade do Bento. */
 const nomesDe = (linha) => linha.split(/[,;]/).map((x) => x.trim().replace(/\s+/g, ' ')).filter(Boolean)
-  .reduce((l, x) => (daFamilia.test(l.at(-1) ?? '') && !partesDe(l.at(-1)) && /^\d/.test(x) ? [...l.slice(0, -1), `${l.at(-1)} ${x}`] : [...l, x]), []);
+  .reduce((l, x) => (l.length && !partesDe(l.at(-1)) && (daFamilia.test(l.at(-1)) ? /^\d/ : soIdade).test(x) ? [...l.slice(0, -1), `${l.at(-1)} ${x}`] : [...l, x]), []);
 /** A lista pronta para enviar, com os grupos simples abertos. */
 export const abrirGrupos = (texto) => texto.split('\n').map((l) => nomesDe(l).flatMap(abrirGrupo).join(', ')).join('\n');
 /** Um convite que já existe recebe uma pessoa por linha, com os grupos abertos. */
