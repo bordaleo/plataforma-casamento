@@ -1,5 +1,4 @@
 import '../estilos/casamento.css';
-import '../estilos/visuais.css';
 import { useEffect, useMemo, useRef } from 'react';
 import { conviteDeExemplo } from '../lib/painel-exemplo.js';
 import Site from './casamento/Site.jsx';

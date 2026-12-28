@@ -53,7 +53,7 @@ public class Evento
     /// <summary>Pix ou outra instrução do casal. Só aparece para quem abre pelo link do convite.</summary>
     public string? ComoPresentear { get; set; }
     public DateOnly? ConfirmarAte { get; set; }
-    /// <summary>Visual do convite, como "visual=cor&amp;cor=1f2f55". Quem dá sentido às opções é a tela (lib/visuais.js). Nulo é o nosso modelo, o Nossa cor.</summary>
+    /// <summary>Visual do convite, como "visual=cor&amp;cor=1f2f55". Quem dá sentido às opções é a tela (lib/visuais.js). Nulo é o visual inicial, o Cartaz.</summary>
     public string? Visual { get; set; }
 
     /// <summary>Cores e letra do painel deste casal, no mesmo formato (lib/cara.js). Nulo são as cores da casa.</summary>

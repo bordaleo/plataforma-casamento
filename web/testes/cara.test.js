@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import { agirNoExemplo } from '../src/lib/agir-no-exemplo.js';
 import { lerCara, opcoesDaCara, tonsDaCara, tonsDoPainel } from '../src/lib/cara.js';
 import { painelDeExemplo } from '../src/lib/painel-exemplo.js';
-import { contraste, cores, juntarVisual, lerVisual, misturar, mudarVisual, tonsDe, visuais } from '../src/lib/visuais.js';
+import { contraste, juntarVisual, lerVisual, misturar, mudarVisual, visuais } from '../src/lib/visuais.js';
 
 test('sem escolher nada, o painel fica com as cores da casa', () => {
   for (const t of ['', null, undefined, 'tema=x&cor=red&cor2=url(a)&letra=toString&semd=2']) { const c = lerCara(t); assert.deepEqual(c, lerCara('')); assert.deepEqual(tonsDaCara(c, null), {}); }
@@ -31,9 +31,8 @@ test('o painel pode seguir as cores de qualquer visual do convite', () => {
   assert.deepEqual(tonsDaCara(lerCara('tema=convite'), 'visual=cor&cor=1f2f55'), tonsDoPainel({ cor: '#1f2f55', cor2: '' }));
   assert.deepEqual(tonsDaCara(lerCara('tema=nossa'), 'visual=classico'), tonsDoPainel({ cor: '#1f4a38', cor2: '' }));
 });
-test('o Nossa cor é o modelo de quem ainda não escolheu', () => { assert.equal(lerVisual(null).visual, 'cor'); assert.equal(visuais[0].id, 'cor'); assert.equal(lerVisual('').cor, cores[0].cor); });
+test('quem ainda não escolheu fica no Cartaz, e o visual da cor se chama Nosso modelo', () => { assert.equal(lerVisual(null).visual, 'cartaz'); assert.equal(visuais.find((v) => v.id === 'cor').nome, 'Nosso modelo'); });
 test('no exemplo, a cara junta só o que mudou', () => {
   const d = painelDeExemplo(), a = agirNoExemplo(d, '/ajustes', { cara: 'tema=nossa&cor=1f2f55' }), b = agirNoExemplo(a, '/ajustes', { cara: 'letra=alta' });
   assert.equal(b.evento.cara, 'tema=nossa&cor=1f2f55&letra=alta'); assert.equal(b.evento.nome, d.evento.nome); assert.equal(agirNoExemplo(b, '/ajustes', { cara: '' }).evento.cara, null);
 });
-test('a cor padrão escrita no estilo é a mesma que o programa calcula', () => { const css = readFileSync('src/estilos/visuais.css', 'utf8'); for (const [k, x] of Object.entries(tonsDe(cores[0].cor))) for (const g of ['casal', 'segunda']) assert.ok(css.includes(`--${g}-${k}: ${x};`), k); });

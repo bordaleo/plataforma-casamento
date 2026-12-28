@@ -1,14 +1,14 @@
-/** As caras que o convite pode ter. A primeira é o nosso modelo: vale para quem ainda não escolheu. Cada uma muda letra, cor e composição; o conteúdo é sempre o mesmo. */
+/** As caras que o convite pode ter. A primeira vale para quem ainda não escolheu. Cada uma muda letra, cor e composição; o conteúdo é sempre o mesmo. */
 export const visuais = [
-  { id: 'cor', nome: 'Nossa cor', frase: 'A cor do casal no convite inteiro' },
   { id: 'cartaz', nome: 'Cartaz', frase: 'Colorido e direto' },
   { id: 'classico', nome: 'Clássico', frase: 'Papel, moldura e retrato oval' },
   { id: 'azulejo', nome: 'Azulejo', frase: 'Azul, branco e geometria' },
   { id: 'jornal', nome: 'Jornal', frase: 'O casamento na primeira página' },
   { id: 'cinema', nome: 'Cinema', frase: 'Cartaz de filme, para festa à noite' },
+  { id: 'cor', nome: 'Nosso modelo', frase: 'A cor do casal no convite inteiro' },
 ];
 
-/** O que o casal ajusta no visual "Nossa cor". A primeira opção de cada lista é a que vale quando ninguém escolheu. */
+/** O que o casal ajusta no visual "Nosso modelo". A primeira opção de cada lista é a que vale quando ninguém escolheu. */
 export const ajustes = {
   montagem: { nome: 'Montagem', opcoes: [['lado', 'Foto no meio'], ['moldura', 'Foto na moldura'], ['cheia', 'Foto inteira'], ['letras', 'Só os nomes']] },
   letra: { nome: 'Letra', opcoes: [['moderna', 'Moderna'], ['classica', 'Clássica'], ['delicada', 'Delicada'], ['marcante', 'Marcante'], ['revista', 'Revista'], ['alta', 'Alta']] },
@@ -25,7 +25,7 @@ export function lerVisual(texto) {
   return { visual: visualDe(p.get('visual')), cor: corDe(p.get('cor')), cor2: segunda && /^[0-9a-f]{6}$/i.test(segunda) ? corDe(segunda) : '',
     ...Object.fromEntries(Object.entries(ajustes).map(([k, { opcoes }]) => [k, (opcoes.find(([id]) => id === p.get(k)) ?? opcoes[0])[0]])) };
 }
-/** Só leva o que foge do padrão. Trocar de visual não perde os ajustes já feitos no "Nossa cor". */
+/** Só leva o que foge do padrão. Trocar de visual não perde os ajustes já feitos no "Nosso modelo". */
 export function escreverVisual(v) {
   const base = lerVisual(''), p = new URLSearchParams();
   for (const k of Object.keys(base)) if (v[k] !== base[k]) p.set(k, v[k].replace('#', ''));
@@ -45,7 +45,7 @@ export function juntarVisual(salvo, mudancas) {
 }
 /** Só estas montagens têm recorte: nas outras a foto vai de ponta a ponta, ou não aparece. */
 export const temRecorte = (v) => v.montagem === 'lado' || v.montagem === 'moldura';
-/** O que vai para a página. Os ajustes só valem no "Nossa cor": nos outros visuais o desenho já vem pronto. */
+/** O que vai para a página. Os ajustes só valem no "Nosso modelo": nos outros visuais o desenho já vem pronto. */
 export const marcasDe = (v) => ({ 'data-visual': v.visual, ...(v.visual === 'cor' && { 'data-montagem': v.montagem, 'data-letra': v.letra, 'data-foto': temRecorte(v) ? v.foto : 'reta', 'data-estampa': v.estampa, 'data-botao': v.botao, 'data-dupla': v.cor2 ? '' : undefined }) });
 export const entreNomes = (v) => (v.visual === 'cor' && { ecom: '&', mais: '+' }[v.entre]) || 'e';
 /** Uma ideia ao acaso, para quem não sabe por onde começar. As cores do casal ficam. `sorte` devolve um número de 0 a 1. */
@@ -54,7 +54,7 @@ export function umaIdeia({ cor, cor2 }, sorte = Math.random) {
   return { visual: 'cor', cor, cor2: cor2 || (sorte() < .5 ? um(cores.filter((c) => c.cor !== cor)).cor : ''), ...Object.fromEntries(Object.entries(ajustes).map(([k, { opcoes }]) => [k, um(opcoes)[0]])) };
 }
 
-/** Cores prontas para o visual "Nossa cor". O casal também pode pôr qualquer outra. */
+/** Cores prontas para o visual "Nosso modelo". O casal também pode pôr qualquer outra. */
 export const cores = [
   { nome: 'Terracota', cor: '#b4532f' }, { nome: 'Marsala', cor: '#7d2a35' }, { nome: 'Rosa-queimado', cor: '#b0636b' }, { nome: 'Mostarda', cor: '#d39a2a' }, { nome: 'Champanhe', cor: '#d8c3a0' },
   { nome: 'Verde-oliva', cor: '#6b7345' }, { nome: 'Esmeralda', cor: '#0f5c47' }, { nome: 'Azul-serenidade', cor: '#8fa9c9' }, { nome: 'Azul-marinho', cor: '#1f2f55' }, { nome: 'Lavanda', cor: '#a99ac7' },

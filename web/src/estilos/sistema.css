@@ -135,7 +135,7 @@ form.valor-na-hora { display: flex; gap: 6px; } form.valor-na-hora label { displ
 
 /* Convite */
 .montar-site { display: grid; grid-template-columns: minmax(0, 1fr) 380px; gap: clamp(28px, 5vw, 80px); align-items: start; } .montar-site .formulario { max-width: 600px; margin-bottom: 18px; }
-/* A cara do convite: seis desenhos e, no "Nossa cor", os ajustes. */
+/* A cara do convite: seis desenhos e, no "Nosso modelo", os ajustes. */
 .montar-site .formulario h2 { font-size: clamp(26px, 2.400vw, 34px); } .escolher-visual { display: grid; gap: 18px; padding-bottom: 26px; margin-bottom: 8px; border-bottom: 1px solid var(--linha); }
 .visuais { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; } .visuais label, .opcoes label { position: relative; display: block; } .visuais input, .opcoes input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
 .visuais span { display: grid; gap: 8px; } .visuais img { width: 100%; height: auto; aspect-ratio: 240 / 340; object-fit: cover; object-position: top; border-radius: 16px; } .visuais strong { font-size: 17px; } .visuais input:checked + span img { box-shadow: 0 0 0 3px var(--branco), 0 0 0 7px var(--vinho); } .visuais input:checked + span strong { text-decoration: underline; text-decoration-color: var(--ouro); text-decoration-thickness: 4px; text-underline-offset: 5px; } .visuais input:focus-visible + span img { outline: 3px solid var(--vinho); outline-offset: 9px; }

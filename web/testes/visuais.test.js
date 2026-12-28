@@ -5,8 +5,8 @@ import { agirNoExemplo } from '../src/lib/agir-no-exemplo.js';
 import { painelDeExemplo } from '../src/lib/painel-exemplo.js';
 import { ajustes, contraste, corDe, cores, entreNomes, escreverVisual, juntarVisual, lerVisual, marcasDe, mudarVisual, tonsDe, umaIdeia, visuais, visualDe } from '../src/lib/visuais.js';
 
-test('um visual desconhecido vira o Nossa cor, o nosso modelo', () => {
-  for (const id of [undefined, null, '', 'nada', 'bossa', '"><script>']) assert.equal(visualDe(id), 'cor');
+test('um visual desconhecido vira o Cartaz, o de sempre', () => {
+  for (const id of [undefined, null, '', 'nada', 'bossa', '"><script>']) assert.equal(visualDe(id), 'cartaz');
   for (const v of visuais) assert.equal(visualDe(v.id), v.id);
 });
 
