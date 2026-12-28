@@ -783,5 +783,5 @@ O plano atual de preços, presentes e lançamento fica em um documento separado,
 
 ## Visuais do convite (28/12/2026)
 
-- **Seis visuais:** Cartaz (o de antes), Clássico, Azulejo, Jornal, Cinema e Bossa. Mudam letra, cor e composição; o conteúdo é o mesmo. Por enquanto só dá para trocar no convite de exemplo. O casal ainda não escolhe o dele no painel.
+- **Seis visuais:** Cartaz (o de antes), Clássico, Azulejo, Jornal, Cinema e Nossa cor (entrou no lugar do Bossa, recusado pelo dono). No Nossa cor, o casal escolhe entre 10 cores prontas ou põe a sua, e o resto do convite sai dela, sempre com leitura garantida. Mudam letra, cor e composição; o conteúdo é o mesmo. Por enquanto só dá para trocar no convite de exemplo. O casal ainda não escolhe o dele no painel.
 - **Letras novas, hospedadas no projeto:** EB Garamond, Bricolage Grotesque, Newsreader, Big Shoulders e Jost, todas OFL 1.1.
