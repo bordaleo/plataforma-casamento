@@ -6,6 +6,7 @@ import { lerReais } from '../../lib/contas.js';
 import { oQueSaiu, semPrefixo } from '../../lib/festa.js';
 import { diaLongo, juntar } from '../../lib/frases.js';
 import { comoEsta, doOutro, paraMandar } from '../../lib/resposta.js';
+import { reenvio } from '../../lib/reenvio.js';
 import { Formulario, Janela } from '../painel/Janela.jsx';
 import Lugares from './Lugares.jsx';
 import { Dar, MeusPresentes, Pagar } from './Presentear.jsx';
@@ -36,18 +37,18 @@ function Pessoa({ p, sozinha, valor, mudar, outro }) {
  * Se outra pessoa respondeu nesse meio tempo, o que ela mandou aparece ao lado, e o próximo envio parte daí.
  */
 function Responder({ v, sozinha, mandar, mexeu }) {
-  const [visto, setVisto] = useState(() => comoEsta(v)), [meus, setMeus] = useState({}), [outro, setOutro] = useState({}), [conflito, setConflito] = useState(null), mandei = useRef([]), aviso = useRef(null);
-  const base = { ...comoEsta(v), ...visto };   // quem o casal pôs no convite agora entra como está
+  const [visto, setVisto] = useState(() => comoEsta(v)), [meus, setMeus] = useState({}), [outro, setOutro] = useState({}), [conflito, setConflito] = useState(null), mandei = useRef([]), aviso = useRef(null), [deNovo] = useState(reenvio);
+  // Quem o casal pôs no convite agora entra como está, e fica assim: uma releitura depois de uma queda já pode trazer o que esta pessoa mandou.
+  const base = { ...comoEsta(v), ...visto };
+  if (Object.keys(base).length > Object.keys(visto).length) setVisto(base);
   const valor = (k) => meus[k] ?? base[k], mudar = (k, x) => setMeus((m) => ({ ...m, [k]: x }));
   useEffect(() => { if (conflito) aviso.current.focus(); }, [conflito]);
   const enviar = async ({ id }) => {
-    const x = paraMandar(v.pessoas, base, meus);
-    mandei.current.push(x);
-    try { await mandar({ id, ...x }); }
+    try { await deNovo(base, (b, foram) => paraMandar(v.pessoas, b, meus, foram), (x) => mandar({ id, ...x }).catch((e) => { if (e.semResposta) mandei.current.push(x); throw e; })); mandei.current = []; }
     catch (e) {
       if (!e.convite) throw e;
       const gravado = comoEsta(e.convite);
-      setOutro(doOutro(base, gravado, meus, mandei.current)); setVisto(gravado); setConflito({ texto: e.message });
+      setOutro(doOutro(base, gravado, meus, mandei.current, outro)); mandei.current = []; setVisto(gravado); setConflito({ texto: e.message });
     }
   };
   return <>{conflito && <p className="erro" role="alert" ref={aviso} tabIndex={-1}>{conflito.texto}</p>}<div onInput={mexeu}><Formulario botao="Mandar a resposta" enviar={enviar}>

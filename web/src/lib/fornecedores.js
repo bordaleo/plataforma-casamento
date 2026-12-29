@@ -1,4 +1,5 @@
 // Fornecedores: quem procurar primeiro, o que perguntar e o que cada proposta muda na festa.
+import { oQueMudou } from './reenvio.js';
 import { lerReais, reais, situacao } from './contas.js';
 import { contagem, paraWhatsApp, semPrefixo } from './festa.js';
 import { diaLongo, emReais, maiorFalta } from './frases.js';
@@ -61,13 +62,12 @@ export function efeito(d, f) {
   const antes = item.contratado ?? item.previsto, s = situacao(escolher(d, f));
   return { total, antes, diferenca: antes ? total - antes : null, faltaNoDia: s.faltaNoDia, semPreco: s.semPreco, furo: maiorFalta(d.hoje, s), contratado: item.contratado != null, semData: !d.evento.data, naFesta: item.previsto === total };
 }
+/** A proposta no formato do formulário da reunião. */
+export const propostaDe = (f) => ({ preco: f.preco != null ? emReais(f.preco) : '', porFora: emReais(f.porFora) });
 /** Só o que mudou nesta tela, com o que ela mostrava: a outra pessoa pode ter corrigido a proposta com a reunião aberta. O que não dá para ler como valor vai assim mesmo, para o servidor dizer que não entendeu. */
-export function mudouNaProposta(f, { preco = '', porFora = '' }) {
-  const mudou = (texto, era) => (texto.trim() ? lerReais(texto) ?? NaN : null) !== era;
-  return {
-    ...(mudou(preco, f.preco) && { preco, de_preco: f.preco != null ? emReais(f.preco) : '' }),
-    ...(mudou(porFora || '0', f.porFora) && { porFora, de_porFora: emReais(f.porFora) }),
-  };
+export function mudouNaProposta(base, { preco = '', porFora = '' }, foram) {
+  const ler = (t) => (t.trim() ? lerReais(t) ?? NaN : null);
+  return oQueMudou(base, { preco, porFora: porFora.trim() || '0' }, foram, (a, b) => ler(a) === ler(b));
 }
 
 export const frasesDoEfeito = (e) => [

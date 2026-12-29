@@ -131,7 +131,7 @@ public static class RotasDosFornecedores
             if (campos.ContainsKey("porFora")) x.PorFora = f.Valor("porFora", aceitaZero: true);
             if (x.Preco + x.PorFora > Dinheiro.Maximo) f.Falhou("valor");
             if (!f.Ok) return Erro(eventoId, f.Erro!);
-            if (Visto.Mudou(campos, "preco", antes.Preco, x.Preco) || Visto.Mudou(campos, "porFora", antes.PorFora, x.PorFora)) return Erro(eventoId, "mudouproposta");
+            if ((Visto.Mudou(campos, "preco", antes.Preco, x.Preco) || Visto.Mudou(campos, "porFora", antes.PorFora, x.PorFora)) && !Visto.EhMeu(campos, antes.Preco, antes.PorFora)) return Erro(eventoId, "mudouproposta");
             if (x.Situacao == SituacaoDoFornecedor.Escolhido && antes != (x.Preco, x.PorFora)) await Aplicar(db, x, x.Item!);
             await db.SaveChangesAsync();
             await t.CommitAsync();

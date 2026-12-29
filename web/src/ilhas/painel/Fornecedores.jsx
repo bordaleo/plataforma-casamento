@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { lerReais, reais } from '../../lib/contas.js';
 import { contratos, direitos, perguntas } from '../../lib/perguntas.js';
-import { antecedencia, efeito, falarCom, fotoDoItem, frasesDoEfeito, mudouNaProposta, ondeProcurar, pedirIndicacao, pessoasNaConta, primeiraMensagem, quemFaz, quemProcurar, recadoDaEscolha, roteiro, semResposta, textoDasPerguntas, tipoDe, tipos, totalDe } from '../../lib/fornecedores.js';
+import { antecedencia, efeito, falarCom, fotoDoItem, frasesDoEfeito, mudouNaProposta, ondeProcurar, pedirIndicacao, pessoasNaConta, primeiraMensagem, propostaDe, quemFaz, quemProcurar, recadoDaEscolha, roteiro, semResposta, textoDasPerguntas, tipoDe, tipos, totalDe } from '../../lib/fornecedores.js';
+import { reenvio } from '../../lib/reenvio.js';
 import { paraWhatsApp } from '../../lib/festa.js';
 import { dia, emReais } from '../../lib/frases.js';
 import { enviar } from '../../lib/api.js';
@@ -152,14 +153,15 @@ function Pergunta({ q, n, id, salvar, tirar }) {
 }
 
 export function Reuniao({ d, f, agir, abrir, avisar }) {
-  const [envio] = useState(() => crypto.randomUUID?.());
+  const [envio] = useState(() => crypto.randomUUID?.()), [deNovo] = useState(reenvio);
+  const propor = (valores, recado) => deNovo(propostaDe(f), (base, foram) => mudouNaProposta(base, valores, foram), (campos) => agir(`/fornecedores/${f.id}/proposta`, { id: envio, ...campos }, { manter: true, recado }).then((r) => { setErro(''); return r; }));
   const [soPreco, setSoPreco] = useState(false), [minha, setMinha] = useState(''), [erro, setErro] = useState(''), item = itemDe(d, f), todas = roteiro(f), faltam = todas.filter((q) => !q.r).length, lista = soPreco ? todas.filter((q) => q.preco) : todas, texto = textoDasPerguntas(f, item?.nome ?? ''), aberta = useRef(true);
   useEffect(() => { aberta.current = true; return () => { aberta.current = false; }; }, []);
   const mandar = (l) => agir(`/fornecedores/${f.id}/respostas`, { respostas: JSON.stringify(l) }, { manter: true, recado: '' }).then(() => { setErro(''); return true; }, (x) => { if (aberta.current) setErro(x.message); else avisar('Uma resposta não foi salva. Ela está guardada neste aparelho: abram a reunião de novo.'); return false; });
   const porMinha = async () => { const p = minha.trim(); if (!p) return true; if (!await mandar([{ p, r: f.respostas.find((x) => x.p === p)?.r ?? '', minha: true }])) return false; setMinha(''); setSoPreco(false); return true; };
   const seguir = (tipo) => async (e) => {
     const janela = e.currentTarget.closest('dialog'), preco = janela.querySelector('.na-conversa form[data-mexeu]');
-    if (preco) try { await agir(`/fornecedores/${f.id}/proposta`, { id: envio, ...mudouNaProposta(f, Object.fromEntries(new FormData(preco))) }, { manter: true, recado: '' }); } catch (x) { return setErro(x.message); }
+    if (preco) try { await propor(Object.fromEntries(new FormData(preco)), ''); } catch (x) { return setErro(x.message); }
     if (!await porMinha()) return;
     janela.querySelectorAll('form[data-mexeu]').forEach((x) => x.removeAttribute('data-mexeu'));   // já foi tudo salvo: não há o que perguntar
     abrir({ tipo, id: f.id });
@@ -167,7 +169,7 @@ export function Reuniao({ d, f, agir, abrir, avisar }) {
   return <div className="reuniao">
     <p>{[item?.nome, f.reuniaoDia && `${dia(f.reuniaoDia)}${f.reuniaoHora ? `, às ${f.reuniaoHora}` : ''}`].filter(Boolean).join(', ')}. {faltam ? `${faltam === 1 ? 'Falta 1 resposta' : `Faltam ${faltam} respostas`}.` : 'Tudo respondido.'} O que vocês escrevem aqui se salva sozinho.</p>
     <div className="botoes"><Copiar texto={texto}>Copiar as perguntas</Copiar><a className="quieto" href={paraWhatsApp(texto)} target="_blank" rel="noreferrer">Mandar no WhatsApp</a>{!f.reuniaoDia && <button className="quieto" onClick={seguir('fornecedor')}>Marcar o dia</button>}</div>
-    <PorFora d={d} f={f} agir={(...x) => agir(...x).then((r) => { setErro(''); return r; })} envio={envio} />
+    <PorFora d={d} f={f} propor={propor} />
     <div className="filtros" role="group" aria-label="Mostrar"><button type="button" aria-pressed={!soPreco} onClick={() => setSoPreco(false)}>Todas</button><button type="button" aria-pressed={soPreco} onClick={() => setSoPreco(true)}>As que mexem no preço</button></div>
     {erro && <p className="erro" role="alert">{erro}</p>}
     <ol className="perguntas">{lista.map((q) => <Pergunta key={q.p} q={q} n={todas.indexOf(q) + 1} id={d.exemplo ? null : f.id} salvar={(x, r, antes) => mandar([{ p: x.p, r, minha: !!x.minha, antes }])} tirar={q.minha && !q.r ? () => mandar([{ p: q.p, r: '', antes: '' }]) : null} />)}</ol>
@@ -178,9 +180,9 @@ export function Reuniao({ d, f, agir, abrir, avisar }) {
 }
 
 /** O preço e o que apareceu por fora, mexidos ali mesmo durante a conversa. */
-function PorFora({ d, f, agir, envio }) {
+function PorFora({ d, f, propor }) {
   const e = efeito(d, f);
-  return <section className="na-conversa no-vinho"><Formulario botao="Refazer a conta" enviar={({ preco, porFora }) => agir(`/fornecedores/${f.id}/proposta`, { id: envio, ...mudouNaProposta(f, { preco, porFora }) }, { manter: true, recado: f.situacao === 'Escolhido' && itemDe(d, f)?.contratado == null && ((lerReais(preco) ?? null) !== f.preco || (lerReais(porFora) ?? 0) !== f.porFora) ? 'Anotado. A festa já mudou.' : 'Proposta anotada.' })}>
+  return <section className="na-conversa no-vinho"><Formulario botao="Refazer a conta" enviar={({ preco, porFora }) => propor({ preco, porFora }, f.situacao === 'Escolhido' && itemDe(d, f)?.contratado == null && ((lerReais(preco) ?? null) !== f.preco || (lerReais(porFora) ?? 0) !== f.porFora) ? 'Anotado. A festa já mudou.' : 'Proposta anotada.')}>
     <div className="lado-a-lado"><label>A proposta{f.porPessoa && ', por pessoa'}<span className="com-cifra">R$<input key={f.preco} name="preco" inputMode="decimal" defaultValue={f.preco != null ? emReais(f.preco) : ''} /></span></label><label>Apareceu algo por fora?<span className="com-cifra">R$<input key={f.porFora} name="porFora" inputMode="decimal" defaultValue={f.porFora ? emReais(f.porFora) : ''} placeholder="0" /></span></label></div></Formulario>
     <div role="status">{e ? <><p className="grande">{reais(e.total)}</p>{frasesDoEfeito(e).map((x) => <p key={x}>{x}</p>)}</> : <p>Com a proposta, a conta diz na hora se cabe na festa de vocês.</p>}</div></section>;
 }
