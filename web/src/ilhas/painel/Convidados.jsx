@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { abrirGrupos, avisoDeGrupos, contagem, lerLista, listaVazia, lugares, paraWhatsApp, primeiroNome, semPrefixo } from '../../lib/festa.js';
 import { foraDoContrato, juntar } from '../../lib/frases.js';
 import { chaveDe } from '../../lib/salao.js';
@@ -29,19 +29,22 @@ function comoEsta(pessoas) {
 
 function Convite({ d, c, novo, abrir, fazer }) {
   const pendentes = c.pessoas.filter((p) => p.resposta === 'Pendente'), sentados = pendentes.filter((p) => p.mesaId), so = c.pessoas.length === 1;
-  // O nome vai junto porque o servidor só mexe em quem veio no envio.
-  const mudar = (l) => ({ nome: c.nome, ...Object.fromEntries(l.flatMap(([p, r]) => [[`p_${p.id}`, p.nome], [`r_${p.id}`, r]])) });
+  // Vai só a resposta, com a que estava na tela: se o convidado respondeu neste instante, a dele não some.
+  const mudar = (l, era) => Object.fromEntries(l.flatMap(([p, r]) => [[`r_${p.id}`, r], [`de_r_${p.id}`, era]]));
   /** Quem não vai perde a cadeira. Desfazer devolve a resposta e, se ninguém sentou nela, a cadeira também. */
   const voltar = async (r) => {
     const levantou = r === 'NaoVai' && sentados.length > 0;
-    if (await fazer(`/convites/${c.id}`, mudar(pendentes.map((p) => [p, 'Pendente'])), { recado: levantou ? '' : 'Voltou como estava.' }) && levantou) await fazer('/lugares', Object.fromEntries(sentados.map((p) => [`l_${p.id}`, chaveDe(p.mesaId, p.cadeira)])), { recado: 'Voltou como estava, com a cadeira.' });
+    if (await fazer(`/convites/${c.id}`, mudar(pendentes.map((p) => [p, 'Pendente']), r), { recado: levantou ? '' : 'Voltou como estava.' }) && levantou) await fazer('/lugares', Object.fromEntries(sentados.map((p) => [`l_${p.id}`, chaveDe(p.mesaId, p.cadeira)])), { recado: 'Voltou como estava, com a cadeira.' });
   };
-  const responder = (r) => fazer(`/convites/${c.id}`, mudar(pendentes.map((p) => [p, r])), { recado: `${c.nome}: ${r === 'Vai' ? (so ? 'vai' : 'vão') : so ? 'não vai' : 'não vão'}.`, desfazer: () => voltar(r) });
-  return <li id={`v-${c.id}`} data-novo={novo ? '' : undefined}>
+  const responder = (r) => fazer(`/convites/${c.id}`, mudar(pendentes.map((p) => [p, r]), 'Pendente'), { recado: `${c.nome}: ${r === 'Vai' ? (so ? 'vai' : 'vão') : so ? 'não vai' : 'não vão'}.`, desfazer: () => voltar(r) });
+  // "Vão" e "Não vão" somem depois do toque: quem usa o teclado continua neste convite.
+  const linha = useRef(null), tocou = useRef(false);
+  useEffect(() => { if (tocou.current && !pendentes.length) { tocou.current = false; if (document.activeElement === document.body) linha.current.querySelector('.editar-convite').focus({ preventScroll: true }); } });
+  return <li ref={linha} id={`v-${c.id}`} data-novo={novo ? '' : undefined}>
     <button type="button" className="pessoas" data-mais={c.pessoas.length > 2 ? `+${c.pessoas.length - 2}` : undefined} onClick={() => abrir({ tipo: 'convite', id: c.id })} aria-label={`Editar o convite de ${c.nome}`}>{c.pessoas.slice(0, 5).map((p) => <i key={p.id} data-resposta={p.resposta} title={p.nome}>{iniciais(p.nome)}</i>)}{c.pessoas.length > 5 && <i>+{c.pessoas.length - 5}</i>}</button>
     <div className="convite-quem"><strong>{c.nome}</strong><p>{comoEsta(c.pessoas)}</p>{c.recado && <q>{c.recado}</q>}</div>
-    <div className="convite-acoes">{pendentes.length > 0 && <><button className="vai" onClick={() => responder('Vai')}><Icone nome="certo" />{pendentes.length > 1 ? 'Vão' : 'Vai'}</button><button className="nao-vai" onClick={() => responder('NaoVai')}><Icone nome="nao" />{pendentes.length > 1 ? 'Não vão' : 'Não vai'}</button>{d.evento.publicado && <a className="quieto" href={paraWhatsApp(recadoDoConvite(d.evento, c))} target="_blank" rel="noreferrer">WhatsApp</a>}</>}
-      <button className="quieto" onClick={() => abrir({ tipo: 'convite', id: c.id })} aria-label={`Editar ${c.nome}`}><Icone nome="lapis" />Editar</button></div>
+    <div className="convite-acoes">{pendentes.length > 0 && <><button className="vai" onClick={() => { tocou.current = true; responder('Vai'); }}><Icone nome="certo" />{pendentes.length > 1 ? 'Vão' : 'Vai'}</button><button className="nao-vai" onClick={() => { tocou.current = true; responder('NaoVai'); }}><Icone nome="nao" />{pendentes.length > 1 ? 'Não vão' : 'Não vai'}</button>{d.evento.publicado && <a className="quieto" href={paraWhatsApp(recadoDoConvite(d.evento, c))} target="_blank" rel="noreferrer">WhatsApp</a>}</>}
+      <button className="quieto editar-convite" onClick={() => abrir({ tipo: 'convite', id: c.id })} aria-label={`Editar ${c.nome}`}><Icone nome="lapis" />Editar</button></div>
   </li>;
 }
 

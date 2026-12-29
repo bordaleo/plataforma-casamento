@@ -87,7 +87,7 @@ export function situacaoDaParte(c, hoje) {
     const vence = `${reais(a.proxima.valor)} ${quandoVence(hoje, a.proxima.vencimento)}`;
     if (a.atrasada) return { estado: 'atrasado', nome: 'Parcela atrasada', texto: vence };
     if (a.quantas === 1) return { estado: 'fechado', nome: 'Falta pagar', texto: `${vence}${forma(i)}` };
-    return { estado: 'pagando', nome: a.pagas ? 'Pagando' : 'Fechado', texto: `${a.pagas} de ${a.quantas} parcelas pagas${forma(i)}. A próxima, de ${vence}` };
+    return { estado: 'pagando', nome: a.pagas ? 'Pagando' : 'Fechado', texto: `${a.pagas} de ${a.quantas} parcelas pagas${forma(i)}. A próxima, de ${reais(a.proxima.valor)}, ${quandoVence(hoje, a.proxima.vencimento)}` };
   }
   if (c.estado === 'sem-valor') return { estado: 'aberto', nome: 'Falta fechar', texto: i.porPessoa ? `${reais(i.porPessoa)} por pessoa. Falta a lista de convidados` : 'Quanto deve custar?' };
   return { estado: 'aberto', nome: 'Falta fechar', texto: c.estado === 'coberto' ? 'O que vocês guardaram já paga' : c.estado === 'em-parte' ? `O que vocês guardaram já paga ${i.porPessoa ? 'a parte de ' : ''}${c.cobertas} ${i.porPessoa ? `dos ${i.unidades} convidados` : `de ${i.unidades}`}` : c.usado || c.falta < i.valor ? `Faltam ${reais(c.falta)} para poder pagar` : 'Ainda vão guardar para isto' };

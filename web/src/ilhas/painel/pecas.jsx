@@ -2,12 +2,12 @@ import { useEffect, useRef, useState } from 'react';
 import { emReais } from '../../lib/frases.js';
 import { useVar } from '../Marca.jsx';
 /** Quando o botão usado some da tela, o foco do teclado vai para o título da parte onde ele estava. */
-export function useFoco(parte) {
+export function useFoco(parte, titulo = 'h2') {
   const ultimo = useRef(null);
   useEffect(() => { const f = (e) => { ultimo.current = e.target; }; document.addEventListener('focusin', f); return () => document.removeEventListener('focusin', f); }, []);
   useEffect(() => {
     if (!ultimo.current || ultimo.current.isConnected || document.activeElement !== document.body) return;
-    ultimo.current = null; const t = parte.current?.querySelector('h2'); if (t) { t.tabIndex = -1; t.focus({ preventScroll: true }); }
+    ultimo.current = null; const t = parte.current?.querySelector(titulo); if (t) { t.tabIndex = -1; t.focus({ preventScroll: true }); }
   });
 }
 const DESENHOS = {

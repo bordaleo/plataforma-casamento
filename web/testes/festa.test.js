@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { abrirGrupo, abrirGrupos, avisoDeGrupos, contagem, daquiAMeses, doisNomes, enderecoSugerido, lerLista, listaVazia, lugares, mesesParaDar, oQueSaiu, umaPorLinha } from '../src/lib/festa.js';
+import { abrirGrupo, abrirGrupos, avisoDeGrupos, contagem, nomeDoConvite, daquiAMeses, doisNomes, enderecoSugerido, lerLista, listaVazia, lugares, mesesParaDar, oQueSaiu, umaPorLinha } from '../src/lib/festa.js';
 import { painelDeExemplo } from '../src/lib/painel-exemplo.js';
 import { mesesRestantes, situacao } from '../src/lib/contas.js';
 
@@ -90,4 +90,13 @@ test('o convidado sabe o que o casal tirou', () => {
 });
 test('em um convite que já existe, cada pessoa vai em uma linha e "2 filhos" são duas', () => {
   assert.equal(umaPorLinha('Rita e 2 filhos\n\nPaulo, Bia\n Nina '), 'Rita\nFilho 1\nFilho 2\nPaulo\nBia\nNina'); assert.equal(umaPorLinha(''), '');
+});
+test('dois nomes ligados por "e" entram como uma pessoa, e a tela avisa', () => {
+  for (const x of ['Rita e Paulo', 'Rita e filhos', 'Família Souza e amigos']) { assert.deepEqual(abrirGrupo(x), [x]); assert.match(avisoDeGrupos(x), /entra como uma pessoa só\. Se for mais gente, separem cada nome com vírgula\./); }
+  for (const x of ['Enzo Silva', 'Tia Nice', 'Beatriz Leite']) assert.equal(avisoDeGrupos(x), '');
+});
+test('o nome do convite cabe em 80 letras sem perder ninguém, como no servidor', () => {
+  assert.equal(nomeDoConvite(['Vó Dita', 'Seu Osmar']), 'Vó Dita e Seu Osmar');
+  assert.equal(nomeDoConvite(['Maria Aparecida de Albuquerque Cavalcanti', 'José Antônio Vasconcelos de Oliveira Filho', 'Ana']), 'Maria, José e Ana');
+  assert.equal(nomeDoConvite(Array.from({ length: 20 }, (_, i) => `Convidado${String(i + 1).padStart(2, '0')} da Silva`)), 'Convidado01, Convidado02, Convidado03, Convidado04, Convidado05 e mais 15');
 });

@@ -84,6 +84,7 @@ function Comparar({ d, l, abrir }) {
 /** Anotar ou corrigir um fornecedor. */
 export function FichaDoFornecedor({ d, f, itemId, agir, abrir }) {
   const [item, setItem] = useState(f?.itemId ?? itemId ?? ''), doItem = d.itens.find((i) => i.id === item), [tipo, setTipo] = useState(f?.tipo ?? (doItem ? tipoDe(doItem.nome) : 'outro')), [cnpj, setCnpj] = useState(f?.cnpj ?? ''), [porPessoa, setPorPessoa] = useState(f?.porPessoa ?? null), [empresa, setEmpresa] = useState(null), [erro, setErro] = useState('');
+  const [versao, setVersao] = useState(f?.versao);   // a ficha como estava quando a janela abriu
   const conferir = async () => {
     setErro(''); setEmpresa(null);
     if (d.exemplo) return setErro('A consulta de CNPJ funciona na conta de vocês. Aqui os fornecedores são inventados.');
@@ -94,18 +95,18 @@ export function FichaDoFornecedor({ d, f, itemId, agir, abrir }) {
     const form = e.currentTarget.closest('dialog').querySelector('form[data-mexeu]');
     if (form) {
       if (!form.reportValidity()) return false;
-      try { await agir(`/fornecedores/${f.id}`, { porPessoa: 'nao', ...Object.fromEntries(new FormData(form)) }, { manter: true, recado: 'O que vocês escreveram foi salvo.' }); form.removeAttribute('data-mexeu'); } catch (x) { setErro(x.message); return false; }
+      try { const ficou = await agir(`/fornecedores/${f.id}`, { porPessoa: 'nao', ...Object.fromEntries(new FormData(form)), versao }, { manter: true, recado: 'O que vocês escreveram foi salvo.' }); setVersao(ficou?.fornecedores.find((x) => x.id === f.id)?.versao); form.removeAttribute('data-mexeu'); } catch (x) { setErro(x.message); return false; }
     }
     return true;
   };
   const seguir = (tipoDaJanela) => async (e) => { if (await salvarAntes(e)) abrir({ tipo: tipoDaJanela, id: f.id }); };
   return <>
-    <Formulario botao={f ? 'Salvar' : 'Guardar'} enviar={(c) => agir(f ? `/fornecedores/${f.id}` : '/fornecedores', { ...c, porPessoa: c.porPessoa ?? 'nao' })}>
+    <Formulario botao={f ? 'Salvar' : 'Guardar'} enviar={(c) => agir(f ? `/fornecedores/${f.id}` : '/fornecedores', { ...c, porPessoa: c.porPessoa ?? 'nao', versao })}>
       <label>Nome<input name="nome" maxLength="120" defaultValue={f?.nome} placeholder="Estúdio, pessoa ou empresa" data-foco="" required /></label>
-      {f ? null : <label>Para quê<select name="item" value={item} onChange={(e) => { setItem(e.target.value); const i = d.itens.find((x) => x.id === e.target.value); if (i) setTipo(tipoDe(i.nome)); }}><option value="">Algo que ainda não está na festa</option>{d.itens.map((i) => <option key={i.id} value={i.id}>{i.nome}</option>)}</select></label>}
+      {f ? null : <label>Para quê<select name="item" value={item} onChange={(e) => { setItem(e.target.value); const i = d.itens.find((x) => x.id === e.target.value); if (i) setTipo(tipoDe(i.nome)); }}><option value="">Algo fora da festa</option>{d.itens.map((i) => <option key={i.id} value={i.id}>{i.nome}</option>)}</select></label>}
       {!f && !item && <label>O que é<input name="novoItem" maxLength="120" placeholder="Bolo, flores, banda" onChange={(e) => setTipo(tipoDe(e.target.value))} required /></label>}
       <label>Perguntas prontas de<select name="tipo" value={tipo} onChange={(e) => setTipo(e.target.value)}>{Object.entries(tipos).map(([k, x]) => <option key={k} value={k}>{x.nome}</option>)}</select></label>
-      <label>Contato<input name="contato" maxLength="120" defaultValue={f?.contato ?? ''} placeholder="WhatsApp, @instagram ou e-mail" /></label>
+      <label>Contato<input name="contato" maxLength="120" defaultValue={f?.contato ?? ''} placeholder="WhatsApp ou e-mail" /></label>
       <div className="lado-a-lado"><label>Proposta<span className="com-cifra">R$<input name="preco" inputMode="decimal" defaultValue={f?.preco != null ? emReais(f.preco) : ''} placeholder="Ainda não sei" /></span></label>
         <label>Cobrado por fora<span className="com-cifra">R$<input name="porFora" inputMode="decimal" defaultValue={f?.porFora ? emReais(f.porFora) : ''} placeholder="0" /></span></label></div>
       <label className="marcar"><input type="checkbox" name="porPessoa" value="sim" checked={porPessoa ?? doItem?.porPessoa != null} onChange={(e) => setPorPessoa(e.target.checked)} /> A proposta é por pessoa</label>

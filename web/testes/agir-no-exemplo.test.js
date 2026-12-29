@@ -59,3 +59,17 @@ test('valor errado, data futura e saldo trocado são recusados como no servidor'
   assert.throws(() => agir(d, '/saldo', { saldo: '1', foi: 'Rendimento', quem: 'Os dois' }), { codigo: 'saldo' });
   assert.throws(() => agir(d, '/foto', {}), /conta de vocês/);
 });
+test('o exemplo recusa e guarda como o servidor', () => {
+  const d = painelDeExemplo(), codigo = (caminho, campos) => { try { agir(d, caminho, campos); return null; } catch (x) { return x.codigo; } }, golpe = 'Pix golpe@exemplo.com', v = d.convites[0], f = d.fornecedores[0];
+  const g = agir(d, '/guardar', { porMes: '1.234' }).evento;
+  assert.deepEqual([g.porMes, g.ondeGuarda, g.rende, g.porcentoDoCdi], [123400, d.evento.ondeGuarda, d.evento.rende, d.evento.porcentoDoCdi]);
+  assert.equal(codigo('/guardar', { rende: 'Cdi', porcento: '1,1' }), 'porcento');
+  assert.equal(codigo(`/fornecedores/${f.id}`, { nome: 'Lu', reuniaoHora: '15:00' }), 'horasemdia');
+  assert.equal(codigo(`/fornecedores/${f.id}/proposta`, { preco: '100000000', porFora: '1' }), 'valor');
+  assert.equal(codigo('/aportes', { quem: 'Lu', valor: '100000001', data: d.hoje }), 'valor');
+  assert.equal(codigo('/convites', { lista: golpe }), 'nomecomchave');
+  assert.equal(codigo(`/convites/${v.id}`, { nome: golpe }), 'nomecomchave');
+  assert.equal(codigo(`/salao/${d.salao[0].id}`, { nome: golpe }), 'nomecomchave');
+  const depois = agir(d, `/convites/${v.id}`, { [`r_${v.pessoas[0].id}`]: 'NaoVai' }).convites[0];
+  assert.deepEqual([depois.nome, depois.pessoas[0].nome, depois.pessoas[0].resposta], [v.nome, v.pessoas[0].nome, 'NaoVai']);
+});

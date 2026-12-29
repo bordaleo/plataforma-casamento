@@ -43,7 +43,7 @@ const abas = {
   festa: ['festa', (d) => (d.itens.length ? `${d.itens.filter((i) => i.contratado != null).length} de ${d.itens.length} fechados` : 'Comecem por aqui')], fornecedores: ['conversa', (d) => { const n = d.fornecedores.filter((f) => f.situacao !== 'Descartado').length; return n ? `${n} em vista` : 'Orçamentos e reuniões'; }], fechar: ['certo', () => 'Antes de assinar'],
   convidados: ['gente', (d) => { const n = contagem(d.convites); return n.total ? `${n.total} ${n.total === 1 ? 'pessoa' : 'pessoas'}` : 'Comecem por aqui'; }],
   mesas: ['mesa', (d) => { if (!d.salao.some((p) => p.lugares > 0)) return 'Montar o salão'; const n = d.convites.flatMap((c) => c.pessoas).filter((p) => p.resposta !== 'NaoVai' && !p.mesaId).length; return n ? `${n} sem lugar` : 'Todos com lugar'; }],
-  presentes: ['presente', (d) => { const n = d.presentes.flatMap((p) => p.promessas).filter((p) => p.avisadaEm && !p.recebidaEm && !p.naoAchadaEm).length; return n ? `${n} Pix para conferir` : d.presentes.length ? `${d.presentes.length} na lista` : 'Montar a lista'; }],
+  presentes: ['presente', (d) => { const n = d.presentes.flatMap((p) => p.promessas).filter((p) => p.avisadaEm && !p.recebidaEm).length; return n ? `${n} Pix para conferir` : d.presentes.length ? `${d.presentes.length} na lista` : 'Montar a lista'; }],
 };
 const telaDaUrl = () => (location.hash.slice(1) in telas ? location.hash.slice(1) : 'inicio');
 

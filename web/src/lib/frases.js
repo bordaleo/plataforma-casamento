@@ -9,8 +9,8 @@ export const diaLongo = (iso) => deIso(iso).toLocaleDateString('pt-BR', { day: '
 export const diaDaSemana = (iso) => deIso(iso).toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }).replace('-feira', '');
 export const emReais = (c) => (c / 100).toLocaleString('pt-BR', { minimumFractionDigits: c % 100 ? 2 : 0 });
 
-/** Mês, por extenso, `n` meses depois de hoje. */
-export const mesDe = (hoje, n) => { const [a, m] = hoje.split('-').map(Number); return new Date(a, m - 1 + n, 15).toLocaleDateString('pt-BR', { month: 'long' }); };
+/** Mês, por extenso, `n` meses depois de hoje. Em outro ano, diz qual: "março" sozinho pareceria o próximo. */
+export const mesDe = (hoje, n) => { const [a, m] = hoje.split('-').map(Number), x = new Date(a, m - 1 + n, 15), mes = x.toLocaleDateString('pt-BR', { month: 'long' }); return x.getFullYear() === a ? mes : `${mes} de ${x.getFullYear()}`; };
 /** A maior falta e o mês dela. Toda tela que fala de dinheiro que não chega usa esta: a primeira falta pode ser bem menor. Nulo quando o dinheiro chega. */
 export const maiorFalta = (hoje, s) => (s.pior ? { mes: mesDe(hoje, s.pior.mes), falta: -s.pior.saldo } : null);
 export const fraseDaFalta = (hoje, s) => { const f = maiorFalta(hoje, s); return f && `em ${f.mes} faltam ${reais(f.falta)} para as parcelas`; };

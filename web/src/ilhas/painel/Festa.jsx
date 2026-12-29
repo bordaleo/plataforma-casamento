@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { lerReais, reais } from '../../lib/contas.js';
 import { fotoDoItem, quemFaz, semFornecedor, tipos, totalDe, pessoasNaConta } from '../../lib/fornecedores.js';
 import { emReais, foraDoContrato, noDia } from '../../lib/frases.js';
@@ -6,10 +6,10 @@ import { andamento, situacaoDaParte, tituloDaFesta } from '../../lib/pagamento.j
 import { semPrefixo } from '../../lib/festa.js';
 import { Pt } from '../Marca.jsx';
 import PodemosFechar from '../PodemosFechar.jsx';
-import { Icone, Subir, Trilha, ValorNaHora } from './pecas.jsx';
+import { Icone, Subir, Trilha, useFoco, ValorNaHora } from './pecas.jsx';
 
 /** Os campos que o servidor espera, a partir do item como está. */
-const comoFormulario = (i) => ({ descricao: i.nome, categoria: i.categoria, minimo: i.minimo, previsto: emReais(i.porPessoa != null ? 0 : i.previsto), porPessoa: i.porPessoa ? emReais(i.porPessoa) : '', fixo: i.fixo ? emReais(i.fixo) : '', unidades: i.porPessoa != null ? '' : i.unidades ?? '', nomes: i.porPessoa != null ? '' : i.nomes.join('\n'), fornecedor: i.fornecedor ?? '', contato: i.contato ?? '' });
+const comoFormulario = (i) => ({ versao: i.versao, descricao: i.nome, categoria: i.categoria, minimo: i.minimo, previsto: emReais(i.porPessoa != null ? 0 : i.previsto), porPessoa: i.porPessoa ? emReais(i.porPessoa) : '', fixo: i.fixo ? emReais(i.fixo) : '', unidades: i.porPessoa != null ? '' : i.unidades ?? '', nomes: i.porPessoa != null ? '' : i.nomes.join('\n'), fornecedor: i.fornecedor ?? '', contato: i.contato ?? '' });
 
 /** Uma parte da festa: em que pé ela está, quanto custa e o próximo passo. */
 function Parte({ c, n, d, abrir, subir, fazer }) {
@@ -47,10 +47,11 @@ export function Festa({ d, s, abrir, subir, ir, fazer }) {
 /** Uma proposta que veio de outra tela já chega preenchida. */
 export const proposta = { valor: null };
 export function Fechar({ d, s, abrir }) {
+  const topo = useRef(null); useFoco(topo, 'h1');
   const [texto, setTexto] = useState(''), [erro, setErro] = useState(''), [total, setTotal] = useState(() => { const v = proposta.valor; proposta.valor = null; return v; }), lido = lerReais(texto), n = pessoasNaConta(d);
   const prontas = [...d.fornecedores.filter((f) => f.situacao !== 'Descartado' && d.itens.find((i) => i.id === f.itemId)?.contratado == null).map((f) => ({ id: f.id, nome: f.nome, valor: totalDe(f, n) })).filter((x) => x.valor),
     ...d.itens.filter((i) => i.contratado == null && i.previsto > 0).map((i) => ({ id: i.id, nome: i.nome, valor: i.previsto }))];
-  return <><header className="cabeca-da-tela no-vinho"><h1>Podemos fechar?</h1><p>Vejam aqui, antes de assinar, se uma proposta cabe no dinheiro de vocês. Nada é gravado.</p>
+  return <><header className="cabeca-da-tela no-vinho" ref={topo}><h1>Podemos fechar?</h1><p>Vejam aqui, antes de assinar, se uma proposta cabe no dinheiro de vocês. Nada é gravado.</p>
     {total != null ? <button className="quieto" onClick={() => setTotal(null)}>Outra proposta</button> : <><form className="proposta" onSubmit={(e) => { e.preventDefault(); if (lido > 0) setTotal(lido); else setErro('Escrevam só o valor, como 5.000.'); }}><label>De quanto é a proposta?<span className="com-cifra">R$<input inputMode="decimal" value={texto} onChange={(e) => { setTexto(e.target.value); setErro(''); }} aria-invalid={!!erro} placeholder="Ex.: 5.000" required /></span></label><p className="erro" role="alert">{erro}</p><button className="botao ouro">Fazer a conta</button></form>
       {prontas.length > 0 && <div className="sugestoes"><span>Ou usem uma daqui:</span>{prontas.slice(0, 8).map((x) => <button key={x.id} type="button" onClick={() => setTotal(x.valor)}>{x.nome}, {reais(x.valor)}</button>)}</div>}</>}</header>
     {total != null && <><PodemosFechar key={total} noPainel nomes={semPrefixo(d.evento.nome)} outras={s.outras} combinado={d.evento.porMes > 0} semData={!d.evento.data} base={{ total, entrada: Math.round(total / 200) * 100, guardado: s.naConta, porMes: s.plano, meses: s.mesesDeCaixa, festa: s.ateLa }} /><p className="faixa">Fecharam? <button className="elo" onClick={() => abrir({ tipo: 'pagamento' })}>Registrar o pagamento</button></p></>}</>;

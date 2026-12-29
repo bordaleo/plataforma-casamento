@@ -5,6 +5,7 @@ import { lerReais, situacao } from './contas.js';
 import { erros } from './erros.js';
 import { juntar } from './frases.js';
 import { aplicar, escolher, juntarRespostas } from './fornecedores.js';
+import { nomeDoConvite } from './festa.js';
 import { formas, retratoDe } from './pagamento.js';
 import { comLista, mesasNoExemplo } from './painel-exemplo.js';
 import { pixNoTexto } from './site.js';
@@ -13,7 +14,7 @@ import { comVersao, desenhoDe, maximoDeVersoes } from './versoes.js';
 const falha = (codigo) => { throw Object.assign(new Error(erros[codigo]), { codigo }); };
 let ultimo = 0;
 const novoId = () => `x${++ultimo}`;
-const dinheiro = (t, zero = false) => { const v = zero && !String(t ?? '').trim() ? 0 : lerReais(t); return v != null && v <= 1e11 && (zero ? v >= 0 : v > 0) ? v : falha('valor'); };
+const dinheiro = (t, zero = false) => { const v = zero && !String(t ?? '').trim() ? 0 : lerReais(t); return v != null && v <= 1e10 && (zero ? v >= 0 : v > 0) ? v : falha('valor'); };
 const texto = (t) => String(t ?? '').trim() || falha('texto'), opcional = (t) => String(t ?? '').trim() || null;
 const inteiro = (t, de, ate, erro = 'quantidade') => { const n = Number(t); return Number.isInteger(n) && n >= de && n <= ate ? n : falha(erro); };
 const trocar = (l, id, f) => l.map((x) => (x.id === id ? f(x) : x)), sem = (l, id) => l.filter((x) => x.id !== id);
@@ -24,7 +25,8 @@ function lerItem(c) {
   const porPessoa = c.porPessoa ? dinheiro(c.porPessoa) : null, unidades = c.unidades ? inteiro(c.unidades, 1, 5000) : null;
   return { nome: texto(c.descricao), fornecedor: opcional(c.fornecedor), contato: opcional(c.contato), previsto: dinheiro(c.previsto, true), porPessoa, fixo: porPessoa ? dinheiro(c.fixo, true) : 0, unidades, nomes: linhas(c.nomes) };
 }
-const lerFornecedor = (c) => ({ tipo: c.tipo || 'outro', nome: texto(c.nome), contato: opcional(c.contato), cnpj: opcional(c.cnpj)?.replace(/[^0-9a-z]/gi, '').toUpperCase() ?? null, preco: c.preco ? dinheiro(c.preco) : null, porPessoa: c.porPessoa === 'sim', porFora: dinheiro(c.porFora, true), reuniaoDia: c.reuniaoDia || null, reuniaoHora: (c.reuniaoDia && c.reuniaoHora) || null, nota: opcional(c.nota) });
+const lerFornecedor = (c) => semExagero({ tipo: c.tipo || 'outro', nome: texto(c.nome), contato: opcional(c.contato), cnpj: opcional(c.cnpj)?.replace(/[^0-9a-z]/gi, '').toUpperCase() ?? null, preco: c.preco ? dinheiro(c.preco) : null, porPessoa: c.porPessoa === 'sim', porFora: dinheiro(c.porFora, true), reuniaoDia: c.reuniaoDia || null, reuniaoHora: c.reuniaoHora ? (c.reuniaoDia ? c.reuniaoHora : falha('horasemdia')) : null, nota: opcional(c.nota) });
+const semExagero = (f) => ((f.preco ?? 0) + f.porFora > 1e10 ? falha('valor') : f);
 const lerPresente = (c, hoje) => {
   const de = c.lojaDe ? dinheiro(c.lojaDe) : null, ate = c.lojaAte ? dinheiro(c.lojaAte) : de;
   if (c.livre === 'sim' && dinheiro(c.valor) > 5e6) falha('minimolivre');
@@ -54,9 +56,9 @@ const rotas = [
   }],
   [/^\/guardar$/, (d, c) => {
     const porcento = c.rende === 'Cdi' ? (lerReais(c.porcento) ?? 0) / 100 : 100;
-    if (!(porcento > 0 && porcento <= 300)) falha('porcento');
+    if (!(porcento >= 10 && porcento <= 300)) falha('porcento');
     if (c.soSeFaltar === 'sim') return { ...d, evento: { ...d.evento, porMes: d.evento.porMes > 0 ? d.evento.porMes : dinheiro(c.porMes, true) } };
-    return { ...d, evento: { ...d.evento, porMes: dinheiro(c.porMes, true), ondeGuarda: opcional(c.onde), rende: c.rende, porcentoDoCdi: porcento } };
+    return { ...d, evento: { ...d.evento, ...('porMes' in c && { porMes: dinheiro(c.porMes, true) }), ...('onde' in c && { ondeGuarda: opcional(c.onde) }), ...('rende' in c && { rende: c.rende, porcentoDoCdi: porcento }) } };
   }],
   [/^\/ajustes$/, (d, c) => {
     // Só muda o campo que veio, como no servidor.
@@ -108,7 +110,7 @@ const rotas = [
   }],
   [/^\/fornecedores\/cnpj$/, () => { throw new Error('A consulta de CNPJ funciona na conta de vocês. Aqui os fornecedores são inventados.'); }],
   [/^\/fornecedores\/([^/]+)$/, (d, c, id) => mudarProposta(d, id, lerFornecedor(c))],
-  [/^\/fornecedores\/([^/]+)\/proposta$/, (d, c, id) => mudarProposta(d, id, { preco: c.preco ? dinheiro(c.preco) : null, porFora: dinheiro(c.porFora, true) })],
+  [/^\/fornecedores\/([^/]+)\/proposta$/, (d, c, id) => mudarProposta(d, id, semExagero({ preco: c.preco ? dinheiro(c.preco) : null, porFora: dinheiro(c.porFora, true) }))],
   [/^\/fornecedores\/([^/]+)\/situacao$/, (d, c, id) => ({ ...d, fornecedores: trocar(d.fornecedores, id, (f) => ({ ...f, situacao: c.para })) })],
   [/^\/fornecedores\/([^/]+)\/respostas$/, (d, c, id) => ({ ...d, fornecedores: trocar(d.fornecedores, id, (f) => {
     let l = f.respostas;
@@ -121,16 +123,19 @@ const rotas = [
     const novos = linhas(texto(c.lista)).map((l) => l.split(/[,;]/).map((n) => n.trim()).filter(Boolean)).filter((l) => l.length);
     if (!novos.length) falha('texto');
     if (novos.some((l) => l.length > 20)) falha('pessoas');
-    return { ...d, convites: [...d.convites, ...novos.map((l) => ({ id: novoId(), nome: juntar(l).slice(0, 80), codigo: 'exemplo', recado: null, respondidoEm: null, pessoas: l.map(pessoa) }))] };
+    if (novos.flat().some(pixNoTexto)) falha('nomecomchave');
+    return { ...d, convites: [...d.convites, ...novos.map((l) => ({ id: novoId(), nome: nomeDoConvite(l), codigo: 'exemplo', recado: null, respondidoEm: null, pessoas: l.map(pessoa) }))] };
   }],
   [/^\/convites\/([^/]+)$/, (d, c, id) => ({ ...d, convites: trocar(d.convites, id, (v) => {
     const pessoas = v.pessoas.filter((p) => c[`p_${p.id}`] == null || c[`p_${p.id}`].trim()).map((p) => {
       const resposta = c[`r_${p.id}`] ?? p.resposta;
       return { ...p, nome: opcional(c[`p_${p.id}`]) ?? p.nome, resposta, restricao: `c_${p.id}` in c ? opcional(c[`c_${p.id}`]) : p.restricao, ...(resposta === 'NaoVai' && { mesaId: null, cadeira: null }) };
     });
-    const todas = [...pessoas, ...linhas(c.novas).map(pessoa)];
-    return todas.length && todas.length <= 20 ? { ...v, nome: texto(c.nome), pessoas: todas } : falha('pessoas');
+    const todas = [...pessoas, ...linhas(c.novas).map(pessoa)], nome = 'nome' in c ? texto(c.nome) : v.nome, tinha = [v.nome, ...v.pessoas.map((p) => p.nome)];
+    if ([nome, ...todas.map((p) => p.nome)].some((x) => !tinha.includes(x) && pixNoTexto(x))) falha('nomecomchave');
+    return todas.length && todas.length <= 20 ? { ...v, nome, pessoas: todas } : falha('pessoas');
   }) })],
+  [/^\/convites\/([^/]+)\/link$/, (d) => d],   // o link do exemplo é um só
   [/^\/convites\/([^/]+)\/mover$/, (d, c, id) => ({ ...d, convites: mover(d.convites, id, c.para) })],
   [/^\/convites\/([^/]+)\/excluir$/, (d, c, id) => (d.presentes.some((p) => p.promessas.some((x) => x.conviteId === id)) ? falha('promessa') : { ...d, convites: sem(d.convites, id) })],
   [/^\/versoes$/, (d, c) => (d.versoes.length >= maximoDeVersoes ? falha('muitasversoes') : !d.salao.some((p) => p.lugares > 0) ? falha('semsalao') : { ...d, versoes: [...d.versoes, { id: c.id ?? novoId(), nome: texto(c.nome), numero: 1, ...desenhoDe(d) }] })],
@@ -165,6 +170,8 @@ const rotas = [
 ];
 
 export function agirNoExemplo(d, caminho, campos = {}) {
+  // O nome da mesa também aparece para o convidado.
+  if (/^\/salao(\/[^/]+)?$/.test(caminho) && [campos?.nome, ...(campos?.pecas ? JSON.parse(campos.pecas).map((p) => p.nome) : [])].some((x) => x && pixNoTexto(x))) falha('nomecomchave');
   const c = campos ?? {}, mesas = mesasNoExemplo(d, caminho, c);
   if (mesas) return mesas;
   for (const [rota, faz] of rotas) { const m = rota.exec(caminho); if (m) return comLista(faz(d, c, m[1])); }

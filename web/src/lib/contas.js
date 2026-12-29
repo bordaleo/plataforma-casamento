@@ -104,7 +104,8 @@ export function podemosFechar({ guardado, porMes, meses, total, entrada, vezes, 
   const cabe = (e, v) => fluxo(guardado, porMes, meses, [...outras, ...pagamentos(total, e, v)]).every((l) => l.saldo >= 0);
   const saidas = [];
   if (furo) {
-    for (let v = vezes + 1; v <= Math.max(vezes, meses - 1); v++) if (cabe(entrada, v)) { saidas.push({ tipo: 'vezes', valor: v }); break; }
+    // Até 24 vezes, que é o que a régua da tela oferece.
+    for (let v = vezes + 1; v <= Math.max(vezes, Math.min(24, meses - 1)); v++) if (cabe(entrada, v)) { saidas.push({ tipo: 'vezes', valor: v }); break; }
     for (let e = Math.floor((entrada - 1) / 10000) * 10000; e >= 0; e -= 10000) if (cabe(e, vezes)) { saidas.push({ tipo: 'entrada', valor: e }); break; }
     const minimo = minimoPorMes(guardado, meses, [...outras, ...pagamentos(total, entrada, vezes)]);
     if (Number.isFinite(minimo)) saidas.push({ tipo: 'porMes', valor: Math.ceil(minimo / 1000) * 1000 });

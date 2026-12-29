@@ -43,3 +43,6 @@ test('tudo pago com gente a mais na lista não vira "tudo em dia"', () => {
   const s = { ...situacao(painelDeExemplo()), abertas: [], pior: null }, d = painelDeExemplo(); calmo(d); d.fornecedores = []; d.salao = [{ lugares: 8 }]; d.convites.forEach((c) => c.pessoas.forEach((p) => { p.resposta = 'Vai'; }));
   assert.equal(agora(d, s), null); assert.match(agora(d, { ...s, aMais: 100, foraDoContrato: [{ id: 'jantar', nome: 'Jantar', contratadas: 80, lista: 90, aMais: 10, porPessoa: 10 }] }).texto, /é para 80, e a lista tem 90/);
 });
+test('o mês de outro ano diz o ano', () => {
+  assert.equal(mesDe('2026-12-29', 0), 'dezembro'); assert.equal(mesDe('2026-12-29', 3), 'março de 2027'); assert.equal(mesDe('2026-12-29', 15), 'março de 2028');
+});

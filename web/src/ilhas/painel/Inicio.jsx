@@ -27,7 +27,7 @@ export default function Inicio({ d, s, cara, abrir, ir, pagar, fazer }) {
   ].filter((p) => !cara['sem' + p.tecla]);
   return (
     <>
-      <section className="grande-dia no-vinho" data-foto={e.foto ? '' : undefined} data-curto={conta && !conta.antes ? '' : undefined}>
+      <section className="grande-dia no-vinho" data-foto={e.foto ? '' : undefined} data-curto={!conta?.antes ? '' : undefined}>
         <div className="grande-dia-foto">{e.foto ? <img src={e.foto} alt="" /> : null}
           <label className="escolher"><Icone nome="foto" />{e.foto ? 'Trocar a foto' : 'Pôr a foto de vocês'}<input type="file" accept="image/jpeg,image/png,image/webp" onChange={(x) => { const foto = x.target.files[0]; x.target.value = ''; if (foto) fazer('/foto', { foto }); }} /></label></div>
         <div className="grande-dia-texto">

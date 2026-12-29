@@ -44,6 +44,7 @@ function DaLoja({ d, trouxe, guardar }) {
 
 /** Um presente. Enquanto o casal escreve o nome, a foto, o preço de loja e a divisão já vêm sugeridos. */
 export function Presente({ d, p, ideia, agir }) {
+  const [versao] = useState(p?.versao);   // o presente como estava quando a janela abriu
   const base = p ?? ideia, [nome, setNome] = useState(base?.nome ?? ''), [total, setTotal] = useState(base ? paraEnviar(base.valorLivre ? base.valor : base.valor * base.partes) : ''), [partes, setPartes] = useState(base?.valorLivre ? 1 : base?.partes ?? 1), [livre, setLivre] = useState(!!base?.valorLivre), [link, setLink] = useState(base?.link ?? '');
   const [foto, setFoto] = useState(base?.foto ?? null), [arquivo, setArquivo] = useState(null), [mexeuNaFoto, setMexeuNaFoto] = useState(!!base?.foto), [vendoFotos, setVendoFotos] = useState(false);
   const emTexto = (l) => ({ de: l ? paraEnviar(l.de) : '', ate: l ? paraEnviar(l.ate) : '', vistoEm: l?.vistoEm ?? null });
@@ -86,7 +87,7 @@ export function Presente({ d, p, ideia, agir }) {
   // Foto, sugestões e botões não são campos do formulário: compara com o que a janela tinha ao abrir.
   const escolhas = [nome, total, String(partes), livre, link, foto, arquivo, precos.de, precos.ate, compara], [comoAbriu] = useState(escolhas), mudou = escolhas.some((x, k) => x !== comoAbriu[k]);
   const salvar = async (f) => {
-    const dados = { ...campos({ nome, descricao: f.descricao, valor, partes: n, foto: arquivo ? base?.foto : foto, loja: compara && !livre ? loja : null, valorLivre: livre, link }), id: f.id };
+    const dados = { ...campos({ nome, descricao: f.descricao, valor, partes: n, foto: arquivo ? base?.foto : foto, loja: compara && !livre ? loja : null, valorLivre: livre, link }), id: f.id, versao };
     const id = p?.id ?? f.id;
     await agir(p ? `/presentes/${p.id}` : '/presentes', dados, arquivo ? true : undefined);
     if (arquivo) await agir(`/presentes/${id}/foto`, d.exemplo ? { foto: arquivo, previa: foto } : { foto: arquivo });
@@ -142,7 +143,7 @@ export function Catalogo({ d, s, ate, agir }) {
   );
 }
 
-const tipos = [['Aleatoria', 'Aleatória', 'O código comprido que o banco cria', 'text'], ['Email', 'E-mail', 'voces@email.com', 'email'], ['Celular', 'Celular', '(31) 98888-7777', 'tel'], ['Cpf', 'CPF', '000.000.000-00', 'text'], ['Cnpj', 'CNPJ', '00.000.000/0000-00', 'text']];
+const tipos = [['Aleatoria', 'Aleatória', 'O código do banco', 'text'], ['Email', 'E-mail', 'voces@email.com', 'email'], ['Celular', 'Celular', '(31) 98888-7777', 'tel'], ['Cpf', 'CPF', '000.000.000-00', 'text'], ['Cnpj', 'CNPJ', '00.000.000/0000-00', 'text']];
 const quando = (iso) => new Date(iso).toLocaleString('pt-BR', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' });
 const Senha = () => <label>A senha da conta de vocês<input name="senha" type="password" autoComplete="current-password" required /><small>Pedimos de novo porque é aqui que alguém poderia desviar os presentes.</small></label>;
 

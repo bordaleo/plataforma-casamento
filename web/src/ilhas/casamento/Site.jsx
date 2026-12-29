@@ -10,10 +10,10 @@ const deIso = (iso) => new Date(iso + 'T12:00:00');
 const hora = (h) => h && h.replace(':00', 'h').replace(':', 'h');
 const dias = (de, ate) => Math.round((deIso(ate) - deIso(de)) / 864e5);
 
-/** Os nomes ocupam a largura toda, sejam curtos ou longos. `jeito` é o visual: mudou a letra ou a montagem, mede de novo. */
+/** Os nomes ocupam a largura toda. Os muito longos quebram em linhas, em vez de ficar menores que a data. `jeito` é o visual: mudou a letra ou a montagem, mede de novo. */
 function Nomes({ nome, entre, preso, jeito }) {
   const ref = useRef(null), partes = doisNomes(nome);
-  useLayoutEffect(() => { ref.current.style.setProperty('--letras', Math.max(5, ...partes.map((p) => p.length))); ref.current.style.setProperty('--todas', Math.max(8, partes.join(' e ').length)); ref.current.style.setProperty('--linha', Math.max(5, partes[0].length, partes[1] ? partes[1].length + 3 : 0)); ref.current.style.setProperty('--palavra', Math.max(5, ...partes.join(' ').split(/\s+/).map((p) => p.length), partes[1] ? partes[1].split(/\s+/)[0].length + (entre === '&' ? 3 : 2) : 0)); }, [nome, entre]);
+  useLayoutEffect(() => { ref.current.style.setProperty('--letras', Math.min(18, Math.max(5, ...partes.map((p) => p.length)))); ref.current.style.setProperty('--todas', Math.min(30, Math.max(8, partes.join(' e ').length))); ref.current.style.setProperty('--linha', Math.max(5, partes[0].length, partes[1] ? partes[1].length + 3 : 0)); ref.current.style.setProperty('--palavra', Math.max(5, ...partes.join(' ').split(/\s+/).map((p) => p.length), partes[1] ? partes[1].split(/\s+/)[0].length + (entre === '&' ? 3 : 2) : 0)); }, [nome, entre]);
   useLayoutEffect(() => {
     const h1 = ref.current; let antes = fazerCaber(h1);
     const mudou = () => { antes = fazerCaber(h1, antes); }, chegouLetra = () => { antes = fazerCaber(h1); };

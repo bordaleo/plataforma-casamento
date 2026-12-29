@@ -202,3 +202,9 @@ test('conferir o saldo: o que sobra da diferença, e o que o casal desmarca', ()
   assert.deepEqual(c(20000), [-30000, 'ba', 'b', 0]); assert.deepEqual(c(20000, new Set()), [-30000, 'ba', '', -30000]); assert.deepEqual(c(20000, new Set(['a', 'b'])), [-30000, 'ba', 'ba', 10000]);
   assert.deepEqual(c(60000), [10000, '', '', 10000]); assert.equal(conferirSaldo(s, null).mudou, null);
 });
+test('dividir em mais vezes nunca passa das 24 que a tela oferece', () => {
+  for (const meses of [30, 60]) for (let total = 1000000; total <= 9000000; total += 250000) {
+    const s = podemosFechar({ guardado: 0, porMes: 200000, meses, total, entrada: 0, vezes: 3 }).saidas.find((x) => x.tipo === 'vezes');
+    assert.ok(!s || s.valor <= 24, `${meses} meses, ${total}: ${s?.valor}`);
+  }
+});

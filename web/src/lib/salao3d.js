@@ -6,7 +6,7 @@ import {
 } from 'three';
 import { cadeiras, chaveDe, encaixar, medidas, passoNaTela, SALAO, tampo, temLugares } from './salao.js';
 
-const OURO = '#ffc422', VINHO = '#4a0e22', VERDE = '#1f8a4c', MADEIRA = '#dcb887', CREME = '#fff8ec';
+const OURO = '#ffc422', VINHO = '#4a0e22', VERDE = '#1d8449', MADEIRA = '#dcb887', CREME = '#fff8ec';
 // "chamada" é a cadeira de quem o casal está mudando de lugar e ainda não confirmou: tem a marca de escolhida, sem o verde.
 const ASSENTO = { livre: '#f3e2c4', reservada: OURO, chamada: OURO, confirmada: VERDE, escolhida: VERDE }, marcada = (estado) => estado === 'escolhida' || estado === 'chamada';
 const PELES = ['#f3cfae', '#e4b08a', '#c98d63', '#9c6540', '#6f452c'], CABELOS = ['#2b1a17', '#4a2c1f', '#7a4a2a', '#1d1416', '#b98a52', '#8d8580'];

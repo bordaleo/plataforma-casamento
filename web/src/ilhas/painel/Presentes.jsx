@@ -1,11 +1,12 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Pt } from '../Marca.jsx';
 import { reais } from '../../lib/contas.js';
 import { mesComAno, nomeDoMes, paraWhatsApp, somaDosPresentes } from '../../lib/festa.js';
 import { dadas, dicas, fotoDe, motivoDaParada, parada } from '../../lib/presentes.js';
-import { Trilha } from './pecas.jsx';
+import { Trilha, useFoco } from './pecas.jsx';
 
 export default function Presentes({ d, abrir, ir, fazer }) {
+  const topo = useRef(null); useFoco(topo, 'h1');
   const t = somaDosPresentes(d.presentes), convite = (id) => d.convites.find((c) => c.id === id), e = d.evento, chaveDasDicas = `dicas-${d.exemplo ? 'exemplo' : e.id}`;
   const [vistas, setVistas] = useState(() => { try { return JSON.parse((d.exemplo ? sessionStorage : localStorage)[chaveDasDicas] ?? '[]'); } catch { return []; } });
   const dispensar = (id) => { const l = [...vistas, id]; setVistas(l); try { (d.exemplo ? sessionStorage : localStorage)[chaveDasDicas] = JSON.stringify(l); } catch { /* sem lugar para guardar, vale só agora */ } };
@@ -14,10 +15,10 @@ export default function Presentes({ d, abrir, ir, fazer }) {
   const dica = dicas(d).find((x) => !vistas.includes(x.id)), semLista = !d.presentes.length;
   const link = (c) => (d.exemplo ? `${location.origin}/casamento` : `${location.origin}/c/${e.endereco}/${c?.codigo}`);
   const lembrar = (x) => { const c = convite(x.conviteId), passou = x.mes.slice(0, 7) < d.hoje.slice(0, 7); return paraWhatsApp(`Oi, ${c?.nome}! O presente “${x.presente}”, de ${reais(x.valor)}, ${passou ? `estava marcado para ${nomeDoMes(x.mes)}` : 'ficou marcado para este mês'}. ${e.pix && e.publicado ? `O Pix está aqui: ${link(c)}#meus-presentes ` : e.comoPresentear ? `Para mandar: ${e.comoPresentear}. ` : ''}Se não der agora, tudo bem também.`); };
-  const seguir = (faz) => (faz.editar ? fazer(`/presentes/${faz.editar}`, faz.campos) : abrir(faz.abrir));
+  const seguir = (faz) => (faz.editar ? fazer(`/presentes/${faz.editar}`, { ...faz.campos, versao: d.presentes.find((p) => p.id === faz.editar)?.versao }) : abrir(faz.abrir));
   return (
     <>
-      <header className="cabeca-da-tela"><h1>{t.recebido ? <>{reais(t.recebido)} de presente<Pt /></> : t.prometido ? <>{reais(t.prometido)} a caminho<Pt /></> : <>A lista de presentes<Pt /></>}</h1>
+      <header className="cabeca-da-tela" ref={topo}><h1>{t.recebido ? <>{reais(t.recebido)} de presente<Pt /></> : t.prometido ? <>{reais(t.prometido)} a caminho<Pt /></> : <>A lista de presentes<Pt /></>}</h1>
         <p>{t.prometido || t.recebido ? `${t.recebido && t.prometido ? `Mais ${reais(t.prometido)} estão a caminho. ` : ''}Só entra na conta de vocês quando marcarem que chegou.` : 'O convidado escolhe pela foto, compara com o preço da loja e paga por Pix, direto na conta de vocês.'}</p>
         {!semLista && <div className="botoes"><button className="botao" onClick={() => abrir({ tipo: 'presente' })}>Criar um presente</button><button className="quieto" onClick={() => abrir({ tipo: 'catalogo' })}>Ver ideias</button><a className="quieto" href={d.exemplo ? '/casamento#presentes' : `/casamento?como=${e.id}#presentes`} target="_blank" rel="noreferrer">Ver como o convidado vê</a></div>}</header>
 

@@ -172,10 +172,10 @@ test('só o que muda o pagamento conta como não salvo', () => {
 test('o aviso diz a maior falta, e se ela já existia', () => {
   const s = (pior) => ({ pior }), em = (mes, saldo) => ({ mes, saldo }), diz = (a, b) => avisoDaFalta(H, s(a), s(b))?.replaceAll('\u00a0', ' ');
   assert.equal(diz(null, null), undefined); assert.equal(diz(em(1, -5), null), undefined);
-  assert.equal(diz(null, em(2, -715000)), 'Em fevereiro vão faltar R$ 7.150 para as parcelas.');
-  assert.equal(diz(em(2, -715000), em(2, -715000)), 'Em fevereiro faltam R$ 7.150 para as parcelas. Já era assim antes.');
-  assert.equal(diz(em(1, -15000), em(2, -715000)), 'Em fevereiro vão faltar R$ 7.150 para as parcelas. Sem isto, já faltavam R$ 150.');
-  assert.equal(diz(em(2, -715000), em(1, -15000)), 'Em janeiro ainda faltam R$ 150 para as parcelas. Antes faltavam R$ 7.150.');
+  assert.equal(diz(null, em(2, -715000)), 'Em fevereiro de 2027 vão faltar R$ 7.150 para as parcelas.');
+  assert.equal(diz(em(2, -715000), em(2, -715000)), 'Em fevereiro de 2027 faltam R$ 7.150 para as parcelas. Já era assim antes.');
+  assert.equal(diz(em(1, -15000), em(2, -715000)), 'Em fevereiro de 2027 vão faltar R$ 7.150 para as parcelas. Sem isto, já faltavam R$ 150.');
+  assert.equal(diz(em(2, -715000), em(1, -15000)), 'Em janeiro de 2027 ainda faltam R$ 150 para as parcelas. Antes faltavam R$ 7.150.');
   // Duas parcelas que não cabem: a primeira falta é pequena, a segunda é a que importa.
   const d = painelDeExemplo(), duas = { ...d, evento: { ...d.evento, porMes: 0 }, aportes: d.aportes.map((a) => ({ ...a, data: '2020-01-01' })) }, depois = situacao(agir(duas, '/orcamento/foto/contrato', { lista: lista([[700000, somaMes(d.hoje, 1)], [700000, somaMes(d.hoje, 2)]]) }));
   assert.ok(depois.pior.saldo < depois.furo.saldo); assert.ok(avisoDaFalta(d.hoje, situacao(duas), depois).includes((-depois.pior.saldo / 100).toLocaleString('pt-BR')));

@@ -16,9 +16,9 @@ export const Quantas = ({ valor }) => <label>Para quantas pessoas é o contrato?
 
 /** As parcelas como fichas: tocar em uma diz que ela foi paga, tocar de novo desfaz. */
 export function Parcelas({ lista, hoje, marcar, nome }) {
-  return <ol className="parcelas">{lista.map((p, n) => { const paga = !!p.pagoEm, atrasada = !paga && p.vencimento < hoje;
-    return <li key={p.id ?? n}><button type="button" aria-pressed={paga} data-atrasada={atrasada ? '' : undefined} onClick={() => marcar(p, n, !paga)} aria-label={`${nome ? `${nome}, ` : ''}parcela ${n + 1} de ${lista.length}, ${reais(p.valor)}, ${paga ? 'paga' : quandoVence(hoje, p.vencimento)}. ${paga ? 'Desfazer' : 'Marcar como paga'}`}>
-      <span className="parcela-topo">{lista.length > 1 ? `${n + 1}ª` : 'Única'}<i aria-hidden="true">{paga && <Icone nome="certo" />}</i></span><b>{reais(p.valor)}</b><span>{paga ? 'Paga' : atrasada ? 'Venceu' : 'Vence'} {diaCurto(p.pagoEm ?? p.vencimento, hoje)}</span></button></li>; })}</ol>;
+  return <ol className="parcelas">{lista.map((p, n) => { const paga = !!p.pagoEm, atrasada = !paga && !!p.vencimento && p.vencimento < hoje, semDia = !(p.pagoEm ?? p.vencimento);
+    return <li key={p.id ?? n}><button type="button" aria-pressed={paga} data-atrasada={atrasada ? '' : undefined} onClick={() => marcar(p, n, !paga)} aria-label={`${nome ? `${nome}, ` : ''}parcela ${n + 1} de ${lista.length}, ${reais(p.valor)}, ${paga ? 'paga' : semDia ? 'falta a data' : quandoVence(hoje, p.vencimento)}. ${paga ? 'Desfazer' : 'Marcar como paga'}`}>
+      <span className="parcela-topo">{lista.length > 1 ? `${n + 1}ª` : 'Única'}<i aria-hidden="true">{paga && <Icone nome="certo" />}</i></span><b>{reais(p.valor)}</b><span>{semDia ? 'Falta a data' : `${paga ? 'Paga' : atrasada ? 'Venceu' : 'Vence'} ${diaCurto(p.pagoEm ?? p.vencimento, hoje)}`}</span></button></li>; })}</ol>;
 }
 
 function Plano({ d, s, item, nome, agir }) {

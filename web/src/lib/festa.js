@@ -13,6 +13,12 @@ export const semPrefixo = (nome) => nome.replace(/^casamento d[aeo]s? /i, '');
 const tratamento = /^(v[óô]|av[óô]|tia|tio|titia|titio|seu|dona|do[nm]|sr|sra|dr|dra|padre|pastor|pastora|prim[oa]|madrinha|padrinho|irmã|irmão)\.?$/i;
 export const primeiroNome = (nome) => { const p = nome.trim().split(/\s+/); return tratamento.test(p[0]) && p[1] ? `${p[0]} ${p[1]}` : p[0]; };
 
+/** Como o convite chama quem vai junto. Se não couber em 80 letras, só os primeiros nomes; se ainda não couber, "e mais 3". É a mesma regra do servidor. */
+export function nomeDoConvite(l) {
+  const curtos = l.map(primeiroNome), tenta = [l, ...l.map((_, k) => (k ? [...curtos.slice(0, -k), `mais ${k}`] : curtos))];
+  return tenta.map(juntar).find((x) => x.length <= 80) ?? l[0].slice(0, 80);
+}
+
 /** "Casamento da Marina e do Davi" vira ["Marina", "Davi"]. */
 export const doisNomes = (nome) => { const p = semPrefixo(nome).split(/\s+(?:e|&)\s+(?:d[aeo]s? )?/i); return p.length === 2 ? p : [semPrefixo(nome)]; };
 export const enderecoSugerido = (nome) => doisNomes(nome).join(' e ').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').slice(0, 40).replace(/^-|-$/g, '');
@@ -70,9 +76,11 @@ const nomesDe = (linha) => linha.split(/[,;]/).map((x) => x.trim().replace(/\s+/
 export const abrirGrupos = (texto) => texto.split('\n').map((l) => nomesDe(l).flatMap(abrirGrupo).join(', ')).join('\n');
 /** Um convite que já existe recebe uma pessoa por linha, com os grupos abertos. */
 export const umaPorLinha = (texto) => texto.split('\n').flatMap(nomesDe).flatMap(abrirGrupo).join('\n');
+/** "Rita e Paulo" pode ser um casal, e "Rita e filhos", mais gente. Não separa sozinho, porque "Ana e Silva" também é nome: só avisa. */
+const juntaGente = (x) => /(?:^|\s)e\s+(?:os\s+|as\s+|(?:seu|sua|meu|minha)s?\s+)?\p{L}+/iu.test(x);
 /** O que dizer enquanto o casal escreve. Vazio quando cada nome é uma pessoa. Também avisa do trecho que ficou inteiro e pode ser mais gente. */
 export function avisoDeGrupos(texto) {
-  const l = texto.split('\n').flatMap(nomesDe).map((x) => [x, abrirGrupo(x)]).filter(([x, g]) => g.length > 1 || g[0] !== x || naDuvida(x)), resto = l.length - 3;
+  const l = texto.split('\n').flatMap(nomesDe).map((x) => [x, abrirGrupo(x)]).filter(([x, g]) => g.length > 1 || g[0] !== x || naDuvida(x) || juntaGente(x)), resto = l.length - 3;
   const inteiro = ([x, g]) => g.length === 1 && g[0] === x;
   return [...l.slice(0, 3).map(([x, g]) => (g.length > 20 ? `“${x}” passa de 20 pessoas, o limite de um convite.` : `“${x}” entra como ${inteiro([x, g]) ? 'uma pessoa só' : g.length > 4 ? `${g.length} pessoas, de ${g[0]} a ${g.at(-1)}` : juntar(g)}.`)),
     ...(resto > 0 ? [`E mais ${resto} ${resto === 1 ? 'nome' : 'nomes'} assim: confiram o total.`] : []), ...(l.some(inteiro) ? ['Se for mais gente, separem cada nome com vírgula.'] : [])].join(' ');

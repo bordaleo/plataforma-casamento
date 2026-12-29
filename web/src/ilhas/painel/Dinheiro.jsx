@@ -1,4 +1,4 @@
-import { useDeferredValue, useMemo, useState } from 'react';
+import { useDeferredValue, useMemo, useRef, useState } from 'react';
 import { reais, situacao, taxaDoMes } from '../../lib/contas.js';
 import { dia, emReais, fraseDaFalta, mesDe } from '../../lib/frases.js';
 import { quemFaz } from '../../lib/fornecedores.js';
@@ -9,7 +9,7 @@ import Regua from '../Regua.jsx';
 import Curva from './Curva.jsx';
 import { porAlto, rendimento } from './Inicio.jsx';
 import { Parcelas } from './Pagamento.jsx';
-import { Folhinha, Icone, Trilha } from './pecas.jsx';
+import { Folhinha, Icone, Trilha, useFoco } from './pecas.jsx';
 
 const percento = (n) => `${n.toLocaleString('pt-BR')}%`;
 
@@ -32,7 +32,7 @@ function NesteMes({ d, s, abrir }) {
 /** "E se guardarmos mais?": a régua muda a curva na hora e só vale quando o casal combina. */
 function Simular({ d, s, porMes, mudar, fazer }) {
   const e = d.evento, sim = useDeferredValue(porMes), t = useMemo(() => situacao(d, sim), [d, sim]), mexeu = porMes !== (e.porMes || s.plano), teto = Math.max(500000, Math.ceil(s.plano * 2.5 / 100000) * 100000, s.paraAFesta);
-  const combinar = () => fazer('/guardar', { porMes: emReais(porMes), onde: e.ondeGuarda ?? '', rende: e.rende, porcento: emReais(Math.round(e.porcentoDoCdi * 100)) }, { recado: `Combinado: ${reais(porMes)} por mês.` });
+  const combinar = () => fazer('/guardar', { porMes: emReais(porMes) }, { recado: `Combinado: ${reais(porMes)} por mês.` });
   return <div className="simular"><Regua nome="Guardando por mês" valor={porMes / 100} min={0} max={teto / 100} passo={50} mostrar={(v) => reais(v * 100)} mudar={(v) => mudar(v * 100)} />
     <p role="status">{!sim ? 'Sem guardar mais nada, ' : ''}{sim ? 'No' : 'no'} dia vocês teriam uns <b>{porAlto(t.noDia)}</b>. {!s.orcado ? '' : t.pior ? `Mas ${fraseDaFalta(d.hoje, t)}.` : t.faltaNoDia ? `Faltariam uns ${reais(Math.ceil(t.faltaNoDia / 1000) * 1000)} para ${s.semPreco ? 'o que já tem preço' : 'a festa inteira'}.` : s.semPreco ? 'Dá para o que já tem preço.' : 'Dá para a festa inteira.'}</p>
     <div className="botoes">{mexeu && porMes > 0 && <button className="botao ouro" onClick={combinar}>Combinar este valor</button>}{mexeu ? <button className="quieto" onClick={() => mudar(e.porMes || s.plano)}>Voltar ao que era</button> : s.faltaNoDia > 0 && s.paraAFesta > 0 && <button className="quieto" onClick={() => mudar(s.paraAFesta)}>Ver quanto paga {s.semPreco ? 'o que já tem preço' : 'a festa inteira'}</button>}</div></div>;
@@ -73,6 +73,7 @@ function Compra({ d, i, abrir, marcar }) {
 
 /** O que já foi fechado, o que vence e se o dinheiro chega até lá. */
 export function Pagar({ d, s, pagar, ir, abrir }) {
+  const topo = useRef(null); useFoco(topo, 'h1');
   // Nada muda de lugar depois do toque: a parcela marcada continua onde estava, já como paga, e o segundo toque não acerta a seguinte.
   const [marcadas, setMarcadas] = useState([]), marcar = (id, sim) => { if (sim) setMarcadas((l) => [...l, id]); return pagar(id, sim); }, lista = proximasParaVer(d, marcadas);
   const inicio = new Date(d.hoje + 'T12:00:00'), { linhas, furo, pior } = s, passou = d.evento.data && d.evento.data < d.hoje, [todas, setTodas] = useState(false);
@@ -86,7 +87,7 @@ export function Pagar({ d, s, pagar, ir, abrir }) {
   if (!fechados.length) return <header className="cabeca-da-tela no-vinho"><h1>O que vocês já fecharam?</h1><p>Anotem cada contrato ou compra: quanto foi, se foi no Pix ou em parcelas, e quando vence. O dinheiro de vocês se ajusta sozinho.</p><div className="botoes">{registrar}<button className="quieto" onClick={() => ir('fechar')}>Testar uma proposta antes</button></div></header>;
   return (
     <>
-      <header className="cabeca-da-tela no-vinho"><h1>{!p ? livre.titulo : p.vencimento < d.hoje ? 'Tem parcela atrasada' : `A próxima parcela ${quandoVence(d.hoje, p.vencimento)}`}<Pt /></h1>
+      <header className="cabeca-da-tela no-vinho" ref={topo}><h1>{!p ? livre.titulo : p.vencimento < d.hoje ? 'Tem parcela atrasada' : `A próxima parcela ${quandoVence(d.hoje, p.vencimento)}`}<Pt /></h1>
         <p>{p ? `${p.item}: ${reais(p.valor)}${de.forma ? ` ${noQue(de.forma)}` : ''}, no dia ${dia(p.vencimento)}.` : livre.texto}</p>
         <div className="botoes">{registrar}{p && !marcadas.length && <button className="quieto" onClick={() => marcar(p.id, true)}>Já pagamos esta</button>}</div>
         <div className="respostas do-dinheiro">{partesDaFesta(s).map((x) => <Parte key={x.id} {...x} />)}</div></header>
