@@ -87,7 +87,7 @@ public static class RotasDoConvidado
             return Results.Json(new
             {
                 relogio.Hoje, Aberto = Aberto(e, relogio.Hoje),
-                Casamento = new { e.Nome, e.Data, Hora = e.Hora?.ToString("HH:mm"), e.Local, e.EnderecoDoLocal, e.Traje, e.Recado, e.ConfirmarAte, Visual = planos.Visual(e), Assinatura = planos.Assina(e), Foto = Foto(e), Album = album.Select(f => f.Foto), e.Publicado },
+                Casamento = new { e.Nome, e.Data, Hora = e.Hora?.ToString("HH:mm"), e.Local, e.EnderecoDoLocal, e.Traje, e.Recado, e.ConfirmarAte, Visual = planos.Visual(e), Assinatura = planos.Assina(e), Foto = Foto(e), Album = album.Select(f => new { f.Foto, f.Proporcao }), e.Publicado },
                 Presentes = presentes.Select(p => new { p.Id, p.Nome, p.Descricao, Valor = Painel.Centavos(p.Valor), p.Partes, p.ValorLivre, Foto = p.Foto?.StartsWith("/e/") == true ? $"/c/{e.Endereco}/presentes/{p.Id}/foto{p.Foto[p.Foto.IndexOf('?')..]}" : p.Foto, Loja = RotasDosPresentes.Loja(p), Livres = p.Partes - p.Promessas.Sum(x => x.Partes) }),
                 Convite = convite is null ? null : new
                 {

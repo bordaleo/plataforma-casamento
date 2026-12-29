@@ -32,6 +32,7 @@ namespace Plataforma.Web.Dados.Migracoes
                     Id = table.Column<Guid>(type: "uuid", nullable: false),
                     EventoId = table.Column<Guid>(type: "uuid", nullable: false),
                     Endereco = table.Column<string>(type: "character varying(300)", maxLength: 300, nullable: false),
+                    Proporcao = table.Column<int>(type: "integer", nullable: false),
                     Ordem = table.Column<int>(type: "integer", nullable: false)
                 },
                 constraints: table =>

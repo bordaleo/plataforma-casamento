@@ -509,6 +509,9 @@ namespace Plataforma.Web.Dados.Migracoes
                     b.Property<int>("Ordem")
                         .HasColumnType("integer");
 
+                    b.Property<int>("Proporcao")
+                        .HasColumnType("integer");
+
                     b.HasKey("Id");
 
                     b.HasIndex("EventoId");

@@ -19,11 +19,11 @@ public class ItensDosPlanos(SiteComPlanos site) : IClassFixture<SiteComPlanos>
 
     private static async Task<string> Mandar(Navegador n, string evento, byte[] foto, string? id = null)
     {
-        using var corpo = new MultipartFormDataContent { { new StringContent(await n.Token()), "__RequestVerificationToken" }, { new StringContent(id ?? Guid.NewGuid().ToString()), "id" }, { new ByteArrayContent(foto), "foto", "foto.png" } };
+        using var corpo = new MultipartFormDataContent { { new StringContent(await n.Token()), "__RequestVerificationToken" }, { new StringContent(id ?? Guid.NewGuid().ToString()), "id" }, { new StringContent("1500"), "proporcao" }, { new ByteArrayContent(foto), "foto", "foto.png" } };
         return (await n.Http.PostAsync(evento + "/album", corpo)).Headers.Location!.ToString().Split('?')[1];
     }
     private static async Task<string[]> Album(Navegador n, string e) => [.. (await Json(n, "/api" + e)).GetProperty("album").EnumerateArray().Select(f => S(f, "id"))];
-    private static async Task<string[]> NoConvite(Navegador n, string endereco) => [.. (await Json(n, "/api/c/" + endereco)).GetProperty("casamento").GetProperty("album").EnumerateArray().Select(f => f.GetString()!)];
+    private static async Task<string[]> NoConvite(Navegador n, string endereco) => [.. (await Json(n, "/api/c/" + endereco)).GetProperty("casamento").GetProperty("album").EnumerateArray().Select(f => { Assert.Equal(1500, f.GetProperty("proporcao").GetInt32()); return S(f, "foto"); })];
 
     [Fact]
     public async Task As_fotos_a_mais_sao_dos_planos_pagos_e_nao_se_perdem_sem_eles()

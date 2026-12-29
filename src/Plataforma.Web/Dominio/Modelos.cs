@@ -261,6 +261,8 @@ public class FotoDoAlbum : IDoEvento
     public Guid EventoId { get; set; }
     /// <summary>Endereço dado por IFotos.</summary>
     public required string Endereco { get; set; }
+    /// <summary>Mil vezes a largura dividida pela altura: o convite reserva o espaço certo antes de a foto chegar.</summary>
+    public int Proporcao { get; set; }
     public int Ordem { get; set; }
 }
 

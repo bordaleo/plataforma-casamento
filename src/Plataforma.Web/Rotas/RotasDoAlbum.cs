@@ -14,10 +14,10 @@ public static class RotasDoAlbum
 {
     public const int Maximo = 12;
 
-    internal record NaTela(Guid Id, string Foto);
+    internal record NaTela(Guid Id, string Foto, int Proporcao);
 
     internal static async Task<NaTela[]> Fotos(AppDb db, Func<FotoDoAlbum, string> endereco) =>
-        [.. (await db.Album.AsNoTracking().OrderBy(f => f.Ordem).ThenBy(f => f.Id).ToListAsync()).Select(f => new NaTela(f.Id, endereco(f)))];
+        [.. (await db.Album.AsNoTracking().OrderBy(f => f.Ordem).ThenBy(f => f.Id).ToListAsync()).Select(f => new NaTela(f.Id, endereco(f), f.Proporcao))];
 
     /// <summary>A foto guardada neste computador tem outro caminho para quem não é do casal.</summary>
     internal static string ParaOConvidado(FotoDoAlbum f, Evento e) => f.Endereco.StartsWith("/e/") ? $"/c/{e.Endereco}/album/{f.Id}/foto{f.Endereco[f.Endereco.IndexOf('?')..]}" : f.Endereco;
@@ -49,7 +49,7 @@ public static class RotasDoAlbum
                     sobra = !planos.TemAlbum(acesso.Evento!) ? "plano" : await db.Album.CountAsync() >= Maximo ? "muitasfotos" : "";
                     if (sobra == "")
                     {
-                        db.Add(new FotoDoAlbum { Id = id, Endereco = endereco, Ordem = (await db.Album.MaxAsync(f => (int?)f.Ordem) ?? 0) + 1 });
+                        db.Add(new FotoDoAlbum { Id = id, Endereco = endereco, Proporcao = int.TryParse(campos["proporcao"], out var p) ? Math.Clamp(p, 300, 3500) : 1000, Ordem = (await db.Album.MaxAsync(f => (int?)f.Ordem) ?? 0) + 1 });
                         try { await db.SaveChangesAsync(CancellationToken.None); await t.CommitAsync(CancellationToken.None); return Salvo(eventoId); }
                         catch (DbUpdateException) { sobra = "fotofora"; }
                     }
