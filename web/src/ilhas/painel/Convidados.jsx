@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { abrirGrupos, avisoDeGrupos, contagem, lerLista, listaVazia, lugares, paraWhatsApp, primeiroNome, semPrefixo } from '../../lib/festa.js';
 import { foraDoContrato, juntar } from '../../lib/frases.js';
 import { chaveDe } from '../../lib/salao.js';
-import { Pt, useVar } from '../Marca.jsx';
+import { Pt } from '../Marca.jsx';
 import { Formulario } from './Janela.jsx';
 import { Icone } from './pecas.jsx';
 
@@ -27,7 +27,7 @@ function comoEsta(pessoas) {
   return [vao.length && `${juntar(vao)} ${verbo(vao.length, 'vai', 'vão')}`, nao.length && `${juntar(nao)} não ${verbo(nao.length, 'vai', 'vão')}`, faltam.length && `${juntar(faltam)} não ${verbo(faltam.length, 'respondeu', 'responderam')}`].filter(Boolean).join('. ');
 }
 
-function Convite({ d, c, novo, abrir, fazer }) {
+function Convite({ d, c, novo, lembrar, abrir, fazer }) {
   const pendentes = c.pessoas.filter((p) => p.resposta === 'Pendente'), sentados = pendentes.filter((p) => p.mesaId), so = c.pessoas.length === 1;
   // Vai só a resposta, com a que estava na tela: se o convidado respondeu neste instante, a dele não some.
   const mudar = (l, era) => Object.fromEntries(l.flatMap(([p, r]) => [[`r_${p.id}`, r], [`de_r_${p.id}`, era]]));
@@ -39,20 +39,16 @@ function Convite({ d, c, novo, abrir, fazer }) {
   const responder = (r) => fazer(`/convites/${c.id}`, mudar(pendentes.map((p) => [p, r]), 'Pendente'), { recado: `${c.nome}: ${r === 'Vai' ? (so ? 'vai' : 'vão') : so ? 'não vai' : 'não vão'}.`, desfazer: () => voltar(r) });
   // "Vão" e "Não vão" somem depois do toque: quem usa o teclado continua neste convite.
   const linha = useRef(null), tocou = useRef(false);
-  useEffect(() => { if (tocou.current && !pendentes.length) { tocou.current = false; if (document.activeElement === document.body) linha.current.querySelector('.editar-convite').focus({ preventScroll: true }); } });
+  useEffect(() => { if (tocou.current && !pendentes.length) { tocou.current = false; if (document.activeElement === document.body) linha.current.querySelector('.convite-quem').focus({ preventScroll: true }); } });
   return <li ref={linha} id={`v-${c.id}`} data-novo={novo ? '' : undefined}>
-    <button type="button" className="pessoas" data-mais={c.pessoas.length > 2 ? `+${c.pessoas.length - 2}` : undefined} onClick={() => abrir({ tipo: 'convite', id: c.id })} aria-label={`Editar o convite de ${c.nome}`}>{c.pessoas.slice(0, 5).map((p) => <i key={p.id} data-resposta={p.resposta} title={p.nome}>{iniciais(p.nome)}</i>)}{c.pessoas.length > 5 && <i>+{c.pessoas.length - 5}</i>}</button>
-    <div className="convite-quem"><strong>{c.nome}</strong><p>{comoEsta(c.pessoas)}</p>{c.recado && <q>{c.recado}</q>}</div>
-    <div className="convite-acoes">{pendentes.length > 0 && <><button className="vai" onClick={() => { tocou.current = true; responder('Vai'); }}><Icone nome="certo" />{pendentes.length > 1 ? 'Vão' : 'Vai'}</button><button className="nao-vai" onClick={() => { tocou.current = true; responder('NaoVai'); }}><Icone nome="nao" />{pendentes.length > 1 ? 'Não vão' : 'Não vai'}</button>{d.evento.publicado && <a className="quieto" href={paraWhatsApp(recadoDoConvite(d.evento, c))} target="_blank" rel="noreferrer">WhatsApp</a>}</>}
-      <button className="quieto editar-convite" onClick={() => abrir({ tipo: 'convite', id: c.id })} aria-label={`Editar ${c.nome}`}><Icone nome="lapis" />Editar</button></div>
+    <span className="pessoas" aria-hidden="true" data-mais={c.pessoas.length > 2 ? `+${c.pessoas.length - 2}` : undefined}>{c.pessoas.slice(0, 5).map((p) => <i key={p.id} data-resposta={p.resposta} title={p.nome}>{iniciais(p.nome)}</i>)}{c.pessoas.length > 5 && <i>+{c.pessoas.length - 5}</i>}</span>
+    <button type="button" className="convite-quem" onClick={() => abrir({ tipo: 'convite', id: c.id })}><strong>{c.nome}</strong><span>{comoEsta(c.pessoas)}</span>{c.recado && <q>{c.recado}</q>}</button>
+    <div className="convite-acoes">{pendentes.length > 0 && <><button className="vai" onClick={() => { tocou.current = true; responder('Vai'); }}><Icone nome="certo" />{pendentes.length > 1 ? 'Vão' : 'Vai'}</button><button className="nao-vai" onClick={() => { tocou.current = true; responder('NaoVai'); }}><Icone nome="nao" />{pendentes.length > 1 ? 'Não vão' : 'Não vai'}</button>{lembrar && d.evento.publicado && <a className="quieto" href={paraWhatsApp(recadoDoConvite(d.evento, c))} target="_blank" rel="noreferrer">Lembrar</a>}</>}</div>
   </li>;
 }
 
-/** Uma fatia da barra de respostas: o tamanho é a parte dela, e tocar filtra a lista. */
-const Fatia = ({ id, quantos, nome, filtro, setFiltro }) => <button type="button" ref={useVar('--peso', quantos)} data-fatia={id} aria-pressed={filtro === id} onClick={() => setFiltro(filtro === id ? 'Todos' : id)}><b>{quantos}</b><span>{nome}</span></button>;
-
 export default function Convidados({ d, s, abrir, ir, fazer, agir }) {
-  const [filtro, setFiltro] = useState('Todos'), [busca, setBusca] = useState(''), [novo, setNovo] = useState(''), [junto, setJunto] = useState(''), nome = useRef(null), [copiou, setCopiou] = useState(false), [indo, setIndo] = useState(false), [chegou, setChegou] = useState(null), envio = useRef({});
+  const [filtro, setFiltro] = useState('Todos'), [busca, setBusca] = useState(''), [novo, setNovo] = useState(''), [junto, setJunto] = useState(''), nome = useRef(null), [copiou, setCopiou] = useState(false), [indo, setIndo] = useState(false), [chegou, setChegou] = useState(null), envio = useRef({}), [todos, setTodos] = useState(false), [pondo, setPondo] = useState(false);
   const simples = (t) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
   const n = contagem(d.convites), mesa = lugares(d.convites, s.festa), restricoes = d.convites.flatMap((c) => c.pessoas).filter((p) => p.resposta === 'Vai' && p.restricao);
   if (!d.convites.length) return <><header className="cabeca-da-tela"><h1>Quem não pode faltar?</h1><p>Comecem por essas pessoas. As outras vocês põem depois.</p></header><div className="primeiros"><div className="cartao folha-solta"><NovosConvites agir={agir} /></div><img src="/fotos/avo-riso-1280.webp" alt="" /></div></>;
@@ -69,32 +65,29 @@ export default function Convidados({ d, s, abrir, ir, fazer, agir }) {
     envio.current.indo = false; setIndo(false);
   };
   const recemChegado = chegou && d.convites.find((c) => !chegou.eram.includes(c.id));
-  const verNaLista = () => { setFiltro('Todos'); setBusca(''); setTimeout(() => document.getElementById(`v-${recemChegado.id}`)?.scrollIntoView({ block: 'center', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }), 60); };
-  const buffet = [`Confirmados até agora: ${n.vao} de ${n.total}.`, ...(restricoes.length ? ['', 'Não comem:', ...restricoes.map((p) => `${p.nome}: ${p.restricao}`)] : [])].join('\n'), fatias = [['Vai', n.vao, verbo(n.vao, 'vai', 'vão')], ['Pendente', n.faltam, verbo(n.faltam, 'não respondeu', 'não responderam')], ['NaoVai', n.nao, verbo(n.nao, 'não vai', 'não vão')]].filter((x) => x[1]);
+  const verNaLista = () => { setFiltro('Todos'); setTodos(true); setBusca(''); setTimeout(() => document.getElementById(`v-${recemChegado.id}`)?.scrollIntoView({ block: 'center', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }), 60); };
+  const buffet = [`Confirmados até agora: ${n.vao} de ${n.total}.`, ...(restricoes.length ? ['', 'Não comem:', ...restricoes.map((p) => `${p.nome}: ${p.restricao}`)] : [])].join('\n');
+  const mostra = todos || visiveis.length <= 12 ? visiveis : visiveis.slice(0, 10), rever = (f) => { setFiltro(f); setTodos(false); };
   return (
     <>
       <header className="cabeca-da-tela"><h1>{n.vao ? <>{n.vao} {verbo(n.vao, 'pessoa vai', 'pessoas vão')}<Pt /></> : <>{n.total} {verbo(n.total, 'pessoa', 'pessoas')} na lista<Pt /></>}</h1>
-        <p>{mesa ? mesa.item.aMais ? foraDoContrato(mesa.item) : mesa.item.contratado ? `O contrato de “${mesa.item.nome}” já está fechado: o valor não muda sozinho quando alguém avisa que não vai.` : `Quem avisa que não vai sai da conta de “${mesa.item.nome}” na hora.` : 'Liguem o jantar a esta lista para ver quem já tem lugar.'}</p>
-        <div className="respostas" role="group" aria-label="Mostrar só quem">{fatias.map(([id, quantos, nome]) => <Fatia key={id} id={id} quantos={quantos} nome={nome} filtro={filtro} setFiltro={setFiltro} />)}</div>
-        {!mesa && <button className="quieto" onClick={() => abrir({ tipo: 'jantar' })}>Ligar o jantar à lista</button>}</header>
-      {!d.evento.publicado && <p className="faixa">Os links dos convites só abrem depois que o site estiver no ar. <button className="elo" onClick={() => ir('site')}>Preparar o site</button></p>}
-      <div className="dupla-de-cartoes">
-        <section className="cartao por-gente"><h2><Icone nome="gente" />Pôr gente na lista</h2>
-          <form onSubmit={por}><label>Nome<input ref={nome} value={novo} maxLength="80" onChange={(e) => setNovo(e.target.value)} placeholder="Ex.: Tia Rita" required /></label>
-            <label>Quem vai junto? <small>Opcional, separado por vírgula</small><input value={junto} maxLength="500" onChange={(e) => setJunto(e.target.value)} placeholder="Ex.: Paulo, Bia" /></label>
-            {grupos && <p className="miudo" role="status">{grupos} Se souberem os nomes, escrevam no lugar.</p>}
-            <div className="botoes"><button className="botao" disabled={!novo.trim() || indo}><Icone nome="mais" />{indo ? 'Pondo' : 'Pôr na lista'}</button><button type="button" className="quieto" onClick={() => abrir({ tipo: 'convites' })}>Colar uma lista pronta</button></div></form>
-          {recemChegado && <p className="chegou" role="status"><span><b>{recemChegado.nome}</b> está na lista.</span><button className="elo" onClick={verNaLista}>Ver</button></p>}</section>
-        <section className="cartao para-o-buffet"><h2><Icone nome="prato" />Para avisar o buffet</h2>
-          <p className="quantos-vao"><b>{n.vao}</b> {verbo(n.vao, 'pessoa confirmada', 'pessoas confirmadas')}{n.faltam > 0 && `, ${n.faltam} sem resposta`}</p>
-          {restricoes.length ? <ul>{restricoes.map((p) => <li key={p.id}><strong>{p.nome}</strong><span>{p.restricao}</span></li>)}</ul> : <p>Ninguém avisou que não come alguma coisa.</p>}
-          <button type="button" className="quieto" onClick={() => navigator.clipboard?.writeText(buffet).then(() => setCopiou(true), () => {})}><Icone nome={copiou ? 'certo' : 'copiar'} />{copiou ? 'Copiado' : 'Copiar para mandar'}</button></section>
-      </div>
-      <section className="a-lista"><header><h2 className="subtitulo">A lista</h2><label className="procurar-nome"><Icone nome="procurar" /><span className="so-leitor">Procurar por nome</span><input type="search" placeholder="Procurar por nome" value={busca} onChange={(e) => setBusca(e.target.value)} /></label></header>
-        <div className="filtros" role="group" aria-label="Mostrar">{[['Todos', d.convites.length && n.total, 'Todos'], ['Vai', n.vao, 'Vão'], ['Pendente', n.faltam, 'Sem resposta'], ['NaoVai', n.nao, 'Não vão']].filter((x) => x[1]).map(([id, quantos, texto]) => <button key={id} type="button" aria-pressed={filtro === id} onClick={() => setFiltro(id)}>{texto} <b>{quantos}</b></button>)}</div>
+        <p>{n.faltam > 0 && `${n.faltam} ainda não ${verbo(n.faltam, 'respondeu', 'responderam')}. `}{mesa ? mesa.item.aMais ? foraDoContrato(mesa.item) : mesa.item.contratado ? `O contrato de “${mesa.item.nome}” já está fechado: o valor não muda sozinho quando alguém avisa que não vai.` : `Quem avisa que não vai sai da conta de “${mesa.item.nome}” na hora.` : 'Liguem o jantar a esta lista para ver quem já tem lugar.'}</p>
+        <div className="botoes"><button className="botao" aria-expanded={pondo} onClick={() => { setPondo(!pondo); if (!pondo) setTimeout(() => nome.current?.focus(), 30); }}><Icone nome={pondo ? 'nao' : 'mais'} />{pondo ? 'Fechar' : 'Pôr gente na lista'}</button>{n.faltam > 0 && d.evento.publicado && <button className="quieto" onClick={() => { rever('Pendente'); setBusca(''); document.querySelector('.a-lista').scrollIntoView({ block: 'start' }); }}>Chamar quem não respondeu</button>}{!mesa && <button className="quieto" onClick={() => abrir({ tipo: 'jantar' })}>Ligar o jantar à lista</button>}</div></header>
+      {pondo && <section className="cartao por-gente"><form onSubmit={por}><label>Nome<input ref={nome} value={novo} maxLength="80" onChange={(e) => setNovo(e.target.value)} placeholder="Ex.: Tia Rita" required /></label>
+          <label>Quem vai junto? <small>Opcional, separado por vírgula</small><input value={junto} maxLength="500" onChange={(e) => setJunto(e.target.value)} placeholder="Ex.: Paulo, Bia" /></label>
+          {grupos && <p className="miudo" role="status">{grupos} Se souberem os nomes, escrevam no lugar.</p>}
+          <div className="botoes"><button className="botao" disabled={!novo.trim() || indo}>{indo ? 'Pondo' : 'Pôr na lista'}</button><button type="button" className="quieto" onClick={() => abrir({ tipo: 'convites' })}>Colar uma lista pronta</button></div></form>
+        {recemChegado && <p className="chegou" role="status"><span><b>{recemChegado.nome}</b> está na lista.</span><button className="elo" onClick={verNaLista}>Ver</button></p>}</section>}
+      {!d.evento.publicado && <p className="faixa">Os links dos convites só abrem depois que o convite estiver no ar. <button className="elo" onClick={() => ir('site')}>Preparar o convite</button></p>}
+      <section className="a-lista"><header><div className="filtros" role="group" aria-label="Mostrar">{[['Todos', d.convites.length && n.total, 'Todos'], ['Vai', n.vao, 'Vão'], ['Pendente', n.faltam, 'Sem resposta'], ['NaoVai', n.nao, 'Não vão']].filter((x) => x[1]).map(([id, quantos, texto]) => <button key={id} type="button" aria-pressed={filtro === id} onClick={() => rever(id)}>{texto} <b>{quantos}</b></button>)}</div>
+        <label className="procurar-nome"><Icone nome="procurar" /><span className="so-leitor">Procurar por nome</span><input type="search" placeholder="Procurar por nome" value={busca} onChange={(e) => setBusca(e.target.value)} /></label></header>
         {!inteira && <p className="so-leitor" role="status">{visiveis.length} {verbo(visiveis.length, 'convite', 'convites')}.</p>}
-        <ol className="convites">{visiveis.map((c) => <Convite key={c.id} d={d} c={c} novo={recemChegado === c} abrir={abrir} fazer={fazer} />)}</ol>
-        {!visiveis.length && <p className="vazio">{listaVazia(busca, filtro)} <button className="elo" onClick={() => { setFiltro('Todos'); setBusca(''); }}>Ver a lista inteira</button></p>}</section>
+        <ol className="convites">{mostra.map((c) => <Convite key={c.id} d={d} c={c} lembrar={filtro === 'Pendente'} novo={recemChegado === c} abrir={abrir} fazer={fazer} />)}</ol>
+        {mostra.length < visiveis.length && <button className="quieto ver-todos" onClick={() => setTodos(true)}>Ver os {visiveis.length} convites</button>}
+        {!visiveis.length && <p className="vazio">{listaVazia(busca, filtro)} <button className="elo" onClick={() => { rever('Todos'); setBusca(''); }}>Ver a lista inteira</button></p>}</section>
+      <details className="recolhido para-o-buffet"><summary>Para avisar o buffet: {n.vao} {verbo(n.vao, 'confirmada', 'confirmadas')}{restricoes.length > 0 && `, ${restricoes.length} com restrição`}</summary>
+        {restricoes.length ? <ul>{restricoes.map((p) => <li key={p.id}><strong>{p.nome}</strong><span>{p.restricao}</span></li>)}</ul> : <p>Ninguém avisou que não come alguma coisa.</p>}
+        <button type="button" className="quieto" onClick={() => navigator.clipboard?.writeText(buffet).then(() => setCopiou(true), () => {})}><Icone nome={copiou ? 'certo' : 'copiar'} />{copiou ? 'Copiado' : 'Copiar para mandar'}</button></details>
     </>
   );
 }

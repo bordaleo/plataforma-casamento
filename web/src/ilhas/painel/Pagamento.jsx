@@ -1,7 +1,7 @@
 import { useDeferredValue, useId, useMemo, useState } from 'react';
 import { reais, situacao } from '../../lib/contas.js';
 import { diaCurto, emReais } from '../../lib/frases.js';
-import { abrirPlano, aceitarQueda, ajustarParcela, avisoDaFalta, calcularPlano, corrigirFeita, dizerSePagou, erroDoPlano, escreverTotal, formas, maisUma, marcarParcela, noQue, paraEnviar, parcelasIguais, quandoVence, rascunhoDe, retratoDe, tirarParcela, trocarModo, umaAUma } from '../../lib/pagamento.js';
+import { abrirPlano, aceitarQueda, comPlano, ajustarParcela, avisoDaFalta, calcularPlano, corrigirFeita, dizerSePagou, erroDoPlano, escreverTotal, formas, maisUma, marcarParcela, noQue, paraEnviar, parcelasIguais, quandoVence, rascunhoDe, retratoDe, tirarParcela, trocarModo, umaAUma } from '../../lib/pagamento.js';
 import { Formulario, podeSair } from './Janela.jsx';
 import { Icone } from './pecas.jsx';
 
@@ -21,10 +21,10 @@ export function Parcelas({ lista, hoje, marcar, nome }) {
       <span className="parcela-topo">{lista.length > 1 ? `${n + 1}ª` : 'Única'}<i aria-hidden="true">{paga && <Icone nome="certo" />}</i></span><b>{reais(p.valor)}</b><span>{semDia ? 'Falta a data' : `${paga ? 'Paga' : atrasada ? 'Venceu' : 'Vence'} ${diaCurto(p.pagoEm ?? p.vencimento, hoje)}`}</span></button></li>; })}</ol>;
 }
 
-function Plano({ d, s, item, nome, agir }) {
+function Plano({ d, s, item, nome, plano, agir }) {
   // O pagamento como estava quando a janela abriu: se a outra pessoa mexer nele, o servidor recusa em vez de apagar o que ela fez.
-  const novo = !item, porPessoa = item?.porPessoa > 0, [p, setP] = useState(() => abrirPlano(item, d.hoje)), c = calcularPlano(p, d.hoje), por = (x) => setP((a) => ({ ...a, ...x }));
-  const [comoAbriu] = useState(() => rascunhoDe(p, d.hoje)), temFeitas = c.feitas.length > 0, marcou = c.faltam.some((x) => x.pagoEm);
+  const novo = !item, porPessoa = item?.porPessoa > 0, [p, setP] = useState(() => comPlano(abrirPlano(item, d.hoje), d.hoje, plano)), c = calcularPlano(p, d.hoje), por = (x) => setP((a) => ({ ...a, ...x }));
+  const [comoAbriu] = useState(() => rascunhoDe(abrirPlano(item, d.hoje), d.hoje)), temFeitas = c.feitas.length > 0, marcou = c.faltam.some((x) => x.pagoEm);
 
   // A conta inteira com este pagamento dentro, antes de salvar.
   const teste = useDeferredValue(JSON.stringify(c.lista));
@@ -53,7 +53,6 @@ function Plano({ d, s, item, nome, agir }) {
     <Fichas titulo={temFeitas ? 'E o que falta, como vão pagar?' : 'Como vocês pagam?'} nome="modo" valor={p.modo} mudar={(v) => setP((a) => trocarModo(a, d.hoje, v))} opcoes={[...(temFeitas ? [['nada', 'Não falta nada']] : []), ['vez', 'De uma vez'], ['parcelas', 'Parcelado']]} />
     {p.modo === 'nada' && p.pendentes.length > 0 && <><Fichas titulo={`Aqui ainda ${p.pendentes.length === 1 ? 'há uma parcela' : `há ${p.pendentes.length} parcelas`} em aberto. O que aconteceu?`} nome="resto" valor={p.resto} mudar={(v) => por({ resto: v })} opcoes={[['pagas', 'Já pagamos tudo'], ['menos', 'O preço diminuiu']]} />
       {p.resto === 'pagas' && <label>Quando pagaram o resto<input type="date" value={p.restoEm} max={d.hoje} onChange={(e) => por({ restoEm: e.target.value })} required /></label>}</>}
-    <Fichas titulo="Por onde?" nome="forma" valor={p.forma} mudar={(v) => por({ forma: v })} opcoes={Object.entries(formas).map(([k, f]) => [k, f.nome])} />
     {p.modo === 'vez' && <><Valor titulo={temFeitas ? 'Quanto falta' : 'Quanto'} value={p.fonte.texto} onChange={(e) => { const t = e.target.value; setP((a) => escreverTotal(a, t)); }} placeholder="1.500" required />
       <Fichas titulo="Já pagaram?" nome="jafoi" valor={p.jaFoi ? 'sim' : 'nao'} mudar={(v) => setP((a) => dizerSePagou(a, d.hoje, v === 'sim'))} opcoes={[['sim', 'Já pagamos'], ['nao', 'Ainda vamos pagar']]} />
       <label>{p.jaFoi ? 'Quando pagaram' : 'Quando vence'}<input type="date" value={p.dia} max={p.jaFoi ? d.hoje : undefined} onChange={(e) => por({ dia: e.target.value })} required /></label></>}
@@ -63,6 +62,7 @@ function Plano({ d, s, item, nome, agir }) {
       <div className="lado-a-lado"><label>{temFeitas ? 'Vencimento da próxima' : 'Vencimento da primeira'}<input type="date" value={p.primeira} onChange={(e) => por({ primeira: e.target.value })} required /><small>As outras vencem no mesmo dia dos meses seguintes.</small></label>
         {(!temFeitas || c.entrada > 0) && <Valor titulo="Entrada" dica="Deixem em branco se não houve." value={p.entrada} onChange={(e) => por({ entrada: e.target.value })} placeholder="0" />}</div>
       {c.entrada > 0 && <label>Dia da entrada<input type="date" value={p.entradaEm} onChange={(e) => por({ entradaEm: e.target.value })} required /></label>}</>}
+    <Fichas titulo="Por onde?" nome="forma" valor={p.forma} mudar={(v) => por({ forma: v })} opcoes={Object.entries(formas).map(([k, f]) => [k, f.nome])} />
     {c.comJuros && <><Fichas titulo="Tem juros?" nome="juros" valor={p.juros} mudar={(v) => por({ juros: v })} opcoes={[['nao', 'Sem juros'], ['sim', 'Com juros']]} />
       {p.juros === 'sim' && <><Valor titulo="Quanto custaria tudo à vista?" dica="Com ele, a gente calcula os juros." value={p.aVista} onChange={(e) => por({ aVista: e.target.value })} placeholder="1.350" />{c.jurosSemPreco && <p className="miudo" role="status">Sem esse preço, os juros não ficam anotados. O resto do pagamento é salvo do mesmo jeito.</p>}{c.juros?.aMais > 0 && <p className="aviso" role="status">Parcelado, vocês pagam <strong>{reais(c.juros.aMais)} a mais</strong>: {c.juros.porcento.toLocaleString('pt-BR')}% no total{c.juros.aoMes != null && <>, ou cerca de <strong>{c.juros.aoMes.toLocaleString('pt-BR', { maximumFractionDigits: 1 })}% ao mês</strong></>}.{c.juros.aoMes != null && <small>Contando a entrada no dia da compra ou, sem entrada, a primeira parcela um mês depois.</small>}</p>}</>}</>}
     {p.modo === 'parcelas' && c.faltam.length > 0 && <fieldset className="escolhas"><legend>{temFeitas ? 'Pagaram mais alguma?' : 'Quais já foram pagas?'}</legend><p className="miudo">{!p.marcas && marcou ? 'As que já venceram vieram marcadas. Toquem para mudar.' : 'Toquem em cada parcela que vocês já pagaram.'}</p>
@@ -78,13 +78,13 @@ function Plano({ d, s, item, nome, agir }) {
 }
 
 /** A janela de registrar: escolher a parte da festa e contar como ela é paga. Quem veio marcar uma parcela já encontra as próximas ali. */
-export function RegistrarPagamento({ d, s, item, nome, agir, pagar }) {
+export function RegistrarPagamento({ d, s, item, nome, plano, agir, pagar }) {
   const [alvo, setAlvo] = useState(item?.id ?? (nome ? 'novo' : null)), abertos = d.itens.filter((i) => i.contratado == null);
   const escolhido = d.itens.find((i) => i.id === alvo);
-  if (item) return <Plano key={item.id} d={d} s={s} item={item} agir={agir} />;
+  if (item) return <Plano key={item.id} d={d} s={s} item={item} plano={plano} agir={agir} />;
   return <>
     {!alvo && s.abertas.length > 0 && <section className="contrato-do-item primeira-parte"><h3>É uma destas parcelas?</h3><ul className="contas">{s.abertas.slice(0, 3).map((p) => <li key={p.id}><div><strong>{p.item}</strong><span>{reais(p.valor)}, {quandoVence(d.hoje, p.vencimento)}</span></div><button type="button" className="botao" onClick={() => pagar(p.id, true)} aria-label={`Marcar como paga: ${p.item}, ${reais(p.valor)}`}>Já pagamos</button></li>)}</ul></section>}
     <div className="formulario"><fieldset className="escolhas"><legend>{!alvo && s.abertas.length ? 'Ou é algo novo:' : 'O que vocês fecharam?'}</legend><div className="fichas grandes">{abertos.map((i) => <label key={i.id}><input type="radio" name="alvo" checked={alvo === i.id} onChange={() => podeSair() && setAlvo(i.id)} /><span>{i.nome}</span></label>)}<label><input type="radio" name="alvo" checked={alvo === 'novo'} onChange={() => podeSair() && setAlvo('novo')} /><span>Outra coisa</span></label></div></fieldset></div>
-    {alvo && <Plano key={alvo} d={d} s={s} item={escolhido} nome={nome} agir={agir} />}
+    {alvo && <Plano key={alvo} d={d} s={s} item={escolhido} nome={nome} plano={plano} agir={agir} />}
   </>;
 }

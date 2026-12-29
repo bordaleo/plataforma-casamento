@@ -131,6 +131,13 @@ export function abrirPlano(item, hoje) {
   };
 }
 
+/** O que o casal testou em "Podemos fechar?" já chega escrito, com as datas que a simulação usou. Só vale para o que ainda não foi fechado. */
+export function comPlano(p, hoje, plano) {
+  if (!plano || p.antigas.length || p.pendentes.length) return p;
+  const aVista = plano.entrada >= plano.total, x = { ...escreverTotal(p, emReais(plano.total)), jaFoi: false, dia: somarMeses(hoje, 1) };
+  return aVista ? x : { ...x, modo: 'parcelas', vezes: plano.vezes, entrada: plano.entrada ? emReais(plano.entrada) : '', entradaEm: somarMeses(hoje, 1), primeira: somarMeses(hoje, plano.entrada ? 2 : 1), marcas: [] };
+}
+
 /** O que a janela mostra e o que ela vai gravar. */
 export function calcularPlano(p, hoje) {
   // O que não foi pago volta a ser a parcela de antes, sem a correção escrita no valor.

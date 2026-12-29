@@ -3,7 +3,7 @@ import { Pt } from '../Marca.jsx';
 import { reais } from '../../lib/contas.js';
 import { mesComAno, nomeDoMes, paraWhatsApp, somaDosPresentes } from '../../lib/festa.js';
 import { dadas, dicas, fotoDe, motivoDaParada, parada } from '../../lib/presentes.js';
-import { Trilha, useFoco } from './pecas.jsx';
+import { Mais, Trilha, useFoco } from './pecas.jsx';
 
 export default function Presentes({ d, abrir, ir, fazer }) {
   const topo = useRef(null); useFoco(topo, 'h1');
@@ -20,10 +20,11 @@ export default function Presentes({ d, abrir, ir, fazer }) {
     <>
       <header className="cabeca-da-tela" ref={topo}><h1>{t.recebido ? <>{reais(t.recebido)} de presente<Pt /></> : t.prometido ? <>{reais(t.prometido)} a caminho<Pt /></> : <>A lista de presentes<Pt /></>}</h1>
         <p>{t.prometido || t.recebido ? `${t.recebido && t.prometido ? `Mais ${reais(t.prometido)} estão a caminho. ` : ''}Só entra na conta de vocês quando marcarem que chegou.` : 'O convidado escolhe pela foto, compara com o preço da loja e paga por Pix, direto na conta de vocês.'}</p>
-        {!semLista && <div className="botoes"><button className="botao" onClick={() => abrir({ tipo: 'presente' })}>Criar um presente</button><button className="quieto" onClick={() => abrir({ tipo: 'catalogo' })}>Ver ideias</button><a className="quieto" href={d.exemplo ? '/casamento#presentes' : `/casamento?como=${e.id}#presentes`} target="_blank" rel="noreferrer">Ver como o convidado vê</a></div>}</header>
+        {!semLista && <div className="botoes"><button className="botao" onClick={() => abrir({ tipo: 'presente' })}>Criar um presente</button><button className="quieto" onClick={() => abrir({ tipo: 'catalogo' })}>Ver ideias</button><Mais><a href={d.exemplo ? '/casamento#presentes' : `/casamento?como=${e.id}#presentes`} target="_blank" rel="noreferrer">Ver como o convidado vê</a>{e.pix && <button type="button" onClick={() => abrir({ tipo: 'pix' })}>{e.pixNovo ? 'Ver a troca do Pix' : 'Trocar a chave Pix'}</button>}</Mais></div>}
+        {e.pix && <p className="miudo">Caem no Pix {e.pix.chave}, de {e.pix.nome}.{e.pixNovo && ' Há uma troca esperando.'}</p>}</header>
 
-      {avisadas.length > 0 && <section className="conferir"><h2>Confiram no banco</h2><p>Quem deu disse que já mandou. Olhem o extrato antes de confirmar.</p>
-        <ul>{avisadas.map((x) => <li key={x.id}>{x.foto && <img src={x.foto} alt="" />}<button className="abrir" onClick={() => abrir({ tipo: 'promessa', id: x.id })}><strong>{convite(x.conviteId)?.nome}: {reais(x.valor)}</strong><span>{x.presente}. Código {x.codigo}</span></button><div><button className="botao ouro" onClick={() => chegou(x)}>Chegou</button><button className="quieto" onClick={() => abrir({ tipo: 'promessa', id: x.id })}>Não achei</button></div></li>)}</ul></section>}
+      {avisadas.length > 0 && <section className="conferir"><h2>Chegou no banco?</h2><p>Olhem o extrato antes de confirmar.</p>
+        <ul>{avisadas.map((x) => <li key={x.id}>{x.foto && <img src={x.foto} alt="" />}<button className="abrir" onClick={() => abrir({ tipo: 'promessa', id: x.id })}><strong>{convite(x.conviteId)?.nome} {/ e /.test(convite(x.conviteId)?.nome ?? '') ? 'mandaram' : 'mandou'} {reais(x.valor)}</strong><span>{x.presente}. Código {x.codigo}</span></button><div><button className="botao ouro" onClick={() => chegou(x)}>Chegou</button><button className="quieto" onClick={() => abrir({ tipo: 'promessa', id: x.id })}>Não achei</button></div></li>)}</ul></section>}
 
       {semLista ? <section className="comecar-lista"><div><h2>A gente monta a primeira lista com vocês</h2><p>Digam o que combina com o casal. Sai uma lista pronta, com foto e valores para todo bolso. Nos produtos, vem também a faixa de preço que vimos nas lojas.</p><div className="botoes"><button className="botao ouro" onClick={() => abrir({ tipo: 'catalogo' })}>Montar a nossa lista</button><button className="quieto" onClick={() => abrir({ tipo: 'presente' })}>Criar um do zero</button></div></div>
         <div className="amostra" aria-hidden="true">{['panelas', 'viagem-praia', 'festa-mesa', 'airfryer'].map((f) => <img key={f} src={fotoDe(f)} alt="" />)}</div></section>
@@ -34,17 +35,16 @@ export default function Presentes({ d, abrir, ir, fazer }) {
 
       {dica && <section className="dica"><div><h2>{dica.titulo}</h2><p>{dica.texto}</p></div><div className="botoes"><button className="botao" onClick={() => seguir(dica.faz)}>{dica.botao}</button><button className="quieto" onClick={() => dispensar(dica.id)}>Agora não</button></div></section>}
 
-      {!semLista && <section className="vitrine"><header className="titulo"><h2>A lista</h2></header><ul>{d.presentes.map((p) => { const n = dadas(p); return <li key={p.id}><button onClick={() => abrir({ tipo: 'presente', id: p.id })} aria-label={`Mudar ${p.nome}`}>{p.foto ? <img src={p.foto} alt="" loading="lazy" /> : <i aria-hidden="true"></i>}<strong>{p.nome}</strong><span>{p.valorLivre ? `A partir de ${reais(p.valor)}` : reais(p.valor)}{!p.valorLivre && p.partes > 1 && ' cada parte'}</span></button>
-        {p.valorLivre ? <span className="quantas-foram">{n ? `${n} ${n === 1 ? 'pessoa escolheu' : 'pessoas escolheram'}` : 'Cada um escolhe quanto'}</span> : p.partes > 1 ? <><Trilha parte={n / p.partes} /><span className="quantas-foram">{n} de {p.partes} partes</span></> : <span className="quantas-foram">{n ? 'Já escolhido' : 'Livre'}</span>}</li>; })}</ul></section>}
+      {!semLista && <section className="vitrine"><header className="titulo"><h2>A lista</h2></header><ul>{d.presentes.map((p) => { const n = dadas(p); return <li key={p.id}><button onClick={() => abrir({ tipo: 'presente', id: p.id })} aria-label={`Mudar ${p.nome}`}>{p.foto ? <img src={p.foto} alt="" loading="lazy" /> : <i aria-hidden="true"></i>}<strong>{p.nome}</strong><span>{p.valorLivre ? `A partir de ${reais(p.valor)}` : reais(p.valor)}{!p.valorLivre && p.partes > 1 && ' por parte'}</span></button>
+        {p.valorLivre ? <span className="quantas-foram">{n ? `${n} ${n === 1 ? 'pessoa escolheu' : 'pessoas escolheram'}` : 'Cada um escolhe quanto'}</span> : p.partes > 1 ? <>{n > 0 && <Trilha parte={n / p.partes} />}<span className="quantas-foram">{n >= p.partes ? 'Completo' : !n ? `${reais(p.partes * p.valor)} no total` : `${reais(n * p.valor)} de ${reais(p.partes * p.valor)}`}</span></> : <span className="quantas-foram">{n ? 'Já escolhido' : 'Livre'}</span>}</li>; })}</ul></section>}
 
       {meses.length > 0 && <section className="promessas"><h2>O que vem pela frente</h2><ol>{meses.map((m) => <li key={m} data-agora={m.slice(0, 7) <= d.hoje.slice(0, 7) ? '' : undefined}><h3>{nomeDoMes(m)} {m.slice(0, 4)}</h3>
         <ul className="contas">{futuras.filter((x) => x.mes === m).map((x) => <li key={x.id}><button className="abrir" onClick={() => abrir({ tipo: 'promessa', id: x.id })}><strong>{convite(x.conviteId)?.nome}</strong><span>{x.presente}{x.recado && `. “${x.recado}”`}</span></button><b>{reais(x.valor)}</b>
           {m.slice(0, 7) <= d.hoje.slice(0, 7) && <a className="quieto" target="_blank" rel="noreferrer" href={lembrar(x)}>Lembrar</a>}
           <button className="quieto" onClick={() => chegou(x)}>Chegou</button></li>)}</ul></li>)}</ol></section>}
 
-      {!semLista && !e.publicado && <p className="faixa">Os convidados veem os presentes quando o site estiver no ar. <button className="elo" onClick={() => ir('site')}>Preparar o site</button></p>}
-      {t.recebidas.length > 0 && <section className="para-o-buffet"><h2>Já chegaram</h2><ul className="contas">{t.recebidas.map((x) => <li key={x.id}><button className="abrir" onClick={() => abrir({ tipo: 'promessa', id: x.id })}><strong>{convite(x.conviteId)?.nome}</strong><span>{x.presente}, {mesComAno(x.recebidaEm)}</span></button><b>{reais(x.valor)}</b><a className="quieto" target="_blank" rel="noreferrer" href={paraWhatsApp(`${convite(x.conviteId)?.nome}, o seu presente chegou! Ele vai para “${x.presente}” no nosso casamento. A gente agradece muito.`)}>Agradecer</a></li>)}</ul></section>}
-      {e.pix && <p className="faixa">Os presentes vão para {e.pix.chave}, no nome de {e.pix.nome}.{e.pixNovo && ' Há uma troca esperando.'} <button className="elo" onClick={() => abrir({ tipo: 'pix' })}>{e.pixNovo ? 'Ver a troca' : 'Trocar'}</button></p>}
+      {!semLista && !e.publicado && <p className="faixa">Os convidados veem os presentes quando o convite estiver no ar. <button className="elo" onClick={() => ir('site')}>Preparar o convite</button></p>}
+      {t.recebidas.length > 0 && <details className="recolhido"><summary>Já chegaram: {t.recebidas.length}</summary><ul className="contas">{t.recebidas.map((x) => <li key={x.id}><button className="abrir" onClick={() => abrir({ tipo: 'promessa', id: x.id })}><strong>{convite(x.conviteId)?.nome}</strong><span>{x.presente}, {mesComAno(x.recebidaEm)}</span></button><b>{reais(x.valor)}</b><a className="quieto" target="_blank" rel="noreferrer" href={paraWhatsApp(`${convite(x.conviteId)?.nome}, o seu presente chegou! Ele vai para “${x.presente}” no nosso casamento. A gente agradece muito.`)}>Agradecer</a></li>)}</ul></details>}
     </>
   );
 }

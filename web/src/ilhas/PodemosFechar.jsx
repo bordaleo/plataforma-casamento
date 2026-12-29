@@ -32,8 +32,11 @@ export function Barras({ linhas, inicio, furo, festa = null }) {
   );
 }
 
+/** Na resposta, os centavos só atrapalham: o que falta sobe e o que sobra desce para o real inteiro. */
+const inteiro = (v, para = Math.floor) => reais(v < 100 ? v : para(v / 100) * 100);
+
 /** No site usa um exemplo; no painel recebe os números do casal e os contratos que já existem. */
-export default function PodemosFechar({ base, outras = parcelasDoCartorio, noPainel = false, combinado = true, semData = false }) {
+export default function PodemosFechar({ base, outras = parcelasDoCartorio, noPainel = false, combinado = true, semData = false, nome, fechou }) {
   // Só fica guardado aqui o que a pessoa mexeu; o resto acompanha a conta, que a outra pessoa pode mudar.
   const [mexido, setMexido] = useState({}), site = useCasalDoSite(), d = { ...inicial, ...(noPainel ? base : site.valores), ...mexido };
   d.entrada = Math.min(d.entrada, d.total);
@@ -54,7 +57,7 @@ export default function PodemosFechar({ base, outras = parcelasDoCartorio, noPai
     <section className="fechar" id="podemos-fechar" data-no-painel={noPainel ? '' : undefined}>
       {!noPainel && <header><h2>Podemos fechar?</h2><p className="chamada">O dinheiro pode dar até a festa e faltar no mês em que o buffet cobra. Ponham aqui o que pediram, antes de assinar.</p></header>}
       <div className="fechar-conta">
-        <div className="proposta-pedida"><Titulo>{noPainel ? 'O que pediram' : 'O que o buffet pediu'}</Titulo>
+        <div className="proposta-pedida"><Titulo>{!noPainel ? 'O que o buffet pediu' : nome ?? 'O que pediram'}</Titulo>
           <Degrau nome="Preço" dinheiro valor={d.total} min={10000} max={100000000} passo={50000} mudar={mudar('total')} />
           <Degrau nome="Entrada" dinheiro valor={d.entrada} max={d.total} passo={50000} mudar={mudar('entrada')}>
             <div className="atalhos" role="group" aria-label="Entradas mais comuns">{atalhos.map(([nome, v]) => <button key={nome} type="button" aria-pressed={d.entrada === v} onClick={() => mudar('entrada')(v)}>{nome}</button>)}</div></Degrau>
@@ -66,18 +69,19 @@ export default function PodemosFechar({ base, outras = parcelasDoCartorio, noPai
         <div className="resposta-da-conta" data-como={como}>
           <div aria-live="polite">
             <p className="sinal"><svg viewBox="0 0 20 20" aria-hidden="true"><path d={como === 'nao' ? 'm5.500 5.500 9 9M14.500 5.500l-9 9' : como === 'sim' ? 'm4.500 10.500 3.700 3.700L15.500 6' : 'M10 4.500v7M10 15.200v.1'} /></svg>{como === 'nao' ? 'Desse jeito, não' : como === 'quase' ? 'Cabe, mas apertado' : 'Podem fechar'}</p>
-            <p className="porque">{r.furo ? <>{em(r.pior)}, faltariam <b>{reais(-r.menor)}</b>.</> : r.apertado ? <>No mês mais difícil, {r.menor ? <>sobram só <b>{reais(r.menor)}</b></> : 'não sobra nada'}. Um imprevisto já faz falta.</> : <>{d.meses > 0 && d.porMes > 0 ? `Guardando ${reais(d.porMes)} por mês, ainda sobram ` : 'Só com o que já está guardado, ainda sobram '}<b>{reais(r.menor)}</b> no mês mais difícil.</>}{semData && ' Contamos 12 meses, porque ainda não há data.'}{depois && ` ${depois}`}</p>
+            <p className="porque">{r.furo ? <>{em(r.pior)}, faltariam <b>{inteiro(-r.menor, Math.ceil)}</b>.</> : r.apertado ? <>No mês mais difícil, {r.menor ? <>sobram só <b>{inteiro(r.menor)}</b></> : 'não sobra nada'}. Um imprevisto já faz falta.</> : <>{d.meses > 0 && d.porMes > 0 ? `Guardando ${reais(d.porMes)} por mês, ainda sobram ` : 'Só com o que já está guardado, ainda sobram '}<b>{inteiro(r.menor)}</b> no mês mais difícil.</>}{semData && ' Contamos 12 meses, porque ainda não há data.'}{depois && ` ${depois}`}</p>
           </div>
           {r.furo ? <div className="saidas">
             {saidas.length > 0 && <><h4>O que resolve</h4>{saidas.map((s) => { const x = dizerSaida(s, d); return <button type="button" key={s.tipo} onClick={() => mudar(s.tipo)(s.valor)}><strong>{x.faz}</strong><span>{x.muda}</span></button>; })}</>}
             {jeito && <><h4>O que resolve</h4><button type="button" onClick={() => { mudar('entrada')(jeito.entrada); mudar('vezes')(jeito.vezes); }}><strong>{jeito.entrada ? `Dar ${reais(jeito.entrada)} e dividir em ${jeito.vezes} vezes` : `Dividir tudo em ${jeito.vezes} vezes`}</strong><span>{dizerSaida({ tipo: 'vezes', valor: jeito.vezes }, { ...d, ...jeito }).muda}</span></button></>}
             {cabe && (cabe.total > 0 ? <><h4>O que resolve</h4><button type="button" onClick={() => { mudar('total')(cabe.total); mudar('entrada')(cabe.entrada); }}><strong>Um contrato de {reais(cabe.total)}</strong><span>É o maior que cabe pagando deste jeito</span></button></> : <p>Pagando deste jeito, nem um contrato menor cabe por enquanto.</p>)}
           </div> : <div className="combinado"><h4>O que mandar ao fornecedor</h4><p>“{frase}”</p><button type="button" className="quieto" onClick={() => navigator.clipboard?.writeText(frase).then(() => setCopiou(true), () => {})}>{copiou ? 'Copiado' : 'Copiar'}</button></div>}
+          {fechou && <button type="button" className={r.furo ? 'quieto' : 'botao'} onClick={() => fechou({ total: d.total, entrada: d.entrada, vezes: d.vezes })}>{r.furo ? 'Já fechamos assim mesmo' : 'Fechamos assim'}</button>}
           <details className="mes-a-mes"><summary>Ver mês a mês</summary><p>Quanto sobra no banco em cada mês, se fecharem assim.</p>
             <Barras linhas={r.linhas} inicio={inicio} furo={r.furo && r.pior} festa={semData ? null : d.festa ?? d.meses} /></details>
         </div>
       </div>
-      <p className="miudo">{noPainel ? `É uma simulação. ${outras.length ? 'As parcelas que vocês já têm estão na conta.' : 'Vocês ainda não têm outros contratos na conta.'}$` : `${site.deles ? 'Com os números que vocês puseram' : 'Exemplo de Marina e Davi'}, já contando as duas parcelas do cartório. É uma simulação.`}</p>
+      <p className="miudo">{noPainel ? `É uma simulação. ${outras.length ? 'As parcelas que vocês já têm estão na conta.' : 'Vocês ainda não têm outros contratos na conta.'}` : `${site.deles ? 'Com os números que vocês puseram' : 'Exemplo de Marina e Davi'}, já contando as duas parcelas do cartório. É uma simulação.`}</p>
     </section>
   );
 }

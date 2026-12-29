@@ -20,9 +20,9 @@ export function mexer(rascunho, evento, campo, valor) {
   return (siteDe(evento)[campo] ?? '') === valor ? resto : { ...resto, [campo]: valor };
 }
 
-/** O que vai para o servidor: só o que foi mexido, e o endereço enquanto ainda não houver um salvo. `sugerido` avisa que ninguém o digitou: ele não troca o que a outra pessoa acabou de salvar. */
+/** O que vai para o servidor: só o que foi mexido. Ao pôr no ar sem endereço salvo, vai o sugerido: antes disso ele não faz falta, e se outro casal já o usa não pode impedir de salvar o visual. `sugerido` avisa que ninguém o digitou: ele não troca o que a outra pessoa acabou de salvar. */
 export function camposDoSite(rascunho, evento) {
-  const campos = { ...(!evento.endereco && { endereco: siteDe(evento).endereco, ...(!('endereco' in rascunho) && { sugerido: 'sim' }) }), ...rascunho };
+  const campos = { ...(!evento.endereco && rascunho.publicado && { endereco: siteDe(evento).endereco, ...(!('endereco' in rascunho) && { sugerido: 'sim' }) }), ...rascunho };
   return 'publicado' in campos ? { ...campos, publicado: campos.publicado ? 'sim' : 'nao' } : campos;
 }
 

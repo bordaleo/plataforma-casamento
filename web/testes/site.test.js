@@ -24,9 +24,10 @@ test('convite: publicado vai como sim ou não, e só quando tocado', () => {
   assert.equal(camposDoSite(mexer({}, { ...evento, publicado: false }, 'publicado', true), evento).publicado, 'sim');
   assert.equal('publicado' in camposDoSite({}, evento), false);
 });
-test('convite: o endereço sugerido vai no primeiro envio, e depois não vai mais', () => {
+test('convite: o endereço sugerido só vai ao pôr no ar, e o digitado vai sempre', () => {
   const novo = { ...evento, endereco: null };
-  assert.deepEqual(camposDoSite({}, novo), { endereco: 'marina-e-davi', sugerido: 'sim' });
+  assert.deepEqual(camposDoSite({ visual: 'visual=jornal' }, novo), { visual: 'visual=jornal' });
+  assert.deepEqual(camposDoSite({ publicado: true }, novo), { endereco: 'marina-e-davi', sugerido: 'sim', publicado: 'sim' });
   assert.deepEqual(camposDoSite({ endereco: 'nossa-festa' }, novo), { endereco: 'nossa-festa' });
   assert.deepEqual(camposDoSite({}, evento), {});
 });
@@ -93,7 +94,7 @@ test('os formatos de chave são os mesmos do servidor', () => {
 });
 test('exemplo: o endereço sugerido não troca o que já foi salvo, e o digitado troca', () => {
   const d = painelDeExemplo(), com = (endereco) => ({ ...d, evento: { ...d.evento, endereco } }), fica = (x, c) => agir(x, '/site', c).evento.endereco;
-  const enviado = camposDoSite({ local: 'Sítio' }, { ...evento, endereco: null });
+  const enviado = camposDoSite({ local: 'Sítio', publicado: true }, { ...evento, endereco: null });
   assert.equal(fica(com('nossa-festa'), enviado), 'nossa-festa'); assert.equal(agir(com('nossa-festa'), '/site', enviado).evento.local, 'Sítio');
   assert.equal(fica(com(null), enviado), 'marina-e-davi'); assert.equal(fica(com('nossa-festa'), camposDoSite({ endereco: 'outro' }, { ...evento, endereco: null })), 'outro');
 });

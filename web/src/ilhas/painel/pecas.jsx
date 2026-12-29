@@ -15,8 +15,19 @@ const DESENHOS = {
   lapis: 'M4 16l.8-3.400L13 4.400a1.700 1.700 0 0 1 2.500 2.500L7.300 15.200z', seta: 'M4 10h12M11 5l5 5-5 5', subir: 'M10 16V4M4.5 9.5 10 4l5.5 5.5', certo: 'm4.500 10.500 3.700 3.700L15.500 6', nao: 'm5.500 5.500 9 9M14.500 5.500l-9 9', mais: 'M10 4v12M4 10h12', papel: 'M5 3h7l3 3v11H5zM8 9h4M8 12.500h4', foto: 'M3 6h3l1.500-2h5L14 6h3v10H3zM10 8.500a2.500 2.500 0 1 0 0 5 2.500 2.500 0 0 0 0-5',
 };
 export const Icone = ({ nome }) => <svg className="icone" viewBox="0 0 20 20" aria-hidden="true"><path d={DESENHOS[nome]} /></svg>;
+/** O que se usa menos fica aqui dentro. Fecha ao escolher, ao tocar fora ou com Esc. */
+export function Mais({ nome, rotulo = 'Mais', children }) {
+  const ref = useRef(null);
+  useEffect(() => {
+    const f = (e) => { const m = ref.current; if (!m.open || (e.type === 'keydown' ? e.key !== 'Escape' : m.contains(e.target))) return; m.open = false; if (e.type === 'keydown') m.firstElementChild.focus(); };
+    document.addEventListener('pointerdown', f); document.addEventListener('keydown', f);
+    return () => { document.removeEventListener('pointerdown', f); document.removeEventListener('keydown', f); };
+  }, []);
+  // A janela que o botão abre devolve o foco a quem o tinha: por isso ele vai para "Mais" antes de o menu fechar.
+  const escolheu = (e) => { if (!e.target.closest('button, a')) return; ref.current.firstElementChild.focus(); ref.current.open = false; };
+  return <details className="mais" ref={ref} onClick={escolheu}><summary aria-label={nome && `${rotulo}: ${nome}`}>{rotulo}</summary><div>{children}</div></details>;
+}
 export const Trilha = ({ parte }) => <div className="trilha"><b ref={useVar('--parte', parte)}></b></div>;
-export const Subir = ({ nome, primeiro, subir }) => <button type="button" className="subir" aria-disabled={primeiro} onClick={() => primeiro || subir()} aria-label={`Subir ${nome} na ordem`} title="Subir na ordem"><Icone nome="subir" /></button>;
 /** O dia como numa folhinha. */
 export const Folhinha = ({ data }) => { const x = new Date(data + 'T12:00:00'); return <time className="folhinha" dateTime={data}><b>{x.getDate()}</b><span>{x.toLocaleDateString('pt-BR', { month: 'short' }).replace('.', '')}</span></time>; };
 
