@@ -83,13 +83,13 @@ public static partial class RotasDaFesta
             var c = await db.Convites.Include(x => x.Convidados).FirstOrDefaultAsync(x => x.Id == id);
             if (c is null) return Results.NotFound();
             var f = new Formulario(campos);
-            var (outroMudou, minha) = (false, Visto.EhMeu(campos, c, doConvidado: false));
+            var (outroMudou, meu) = (false, Visto.EhMeu(campos, c, doConvidado: false));
             void Chave(string? antes, string novo) { if (novo != antes && Pix.EstaNoTexto(novo)) f.Falhou("nomecomchave"); }
             if (campos.ContainsKey("nome"))
             {
                 var nome = f.Texto("nome", 80);
                 Chave(c.Nome, nome);
-                outroMudou |= Visto.Mudou(campos, "nome", c.Nome, nome);
+                outroMudou |= !meu(null) && Visto.Mudou(campos, "nome", c.Nome, nome);
                 c.Nome = nome;
             }
             foreach (var p in c.Convidados.ToList())
@@ -97,7 +97,7 @@ public static partial class RotasDaFesta
                 if (campos.ContainsKey($"p_{p.Id}"))
                 {
                     var nome = f.TextoOpcional($"p_{p.Id}", 80);
-                    outroMudou |= Visto.Mudou(campos, $"p_{p.Id}", p.Nome, nome);
+                    outroMudou |= !meu(p) && Visto.Mudou(campos, $"p_{p.Id}", p.Nome, nome);
                     if (nome is null) { c.Convidados.Remove(p); db.Remove(p); continue; }
                     Chave(p.Nome, nome);
                     p.Nome = nome;
@@ -105,13 +105,13 @@ public static partial class RotasDaFesta
                 if (campos.ContainsKey($"r_{p.Id}"))
                 {
                     var resposta = f.Opcao<Resposta>($"r_{p.Id}");
-                    outroMudou |= Visto.Mudou(campos, $"r_{p.Id}", p.Resposta.ToString(), resposta.ToString());
+                    outroMudou |= !meu(p) && Visto.Mudou(campos, $"r_{p.Id}", p.Resposta.ToString(), resposta.ToString());
                     p.Responder(resposta);
                 }
                 if (campos.ContainsKey($"c_{p.Id}"))
                 {
                     var restricao = f.TextoOpcional($"c_{p.Id}", 120);
-                    outroMudou |= Visto.Mudou(campos, $"c_{p.Id}", p.Restricao, restricao);
+                    outroMudou |= !meu(p) && Visto.Mudou(campos, $"c_{p.Id}", p.Restricao, restricao);
                     p.Restricao = restricao;
                 }
             }
@@ -127,7 +127,7 @@ public static partial class RotasDaFesta
             if (novas.Any(Pix.EstaNoTexto)) f.Falhou("nomecomchave");
             foreach (var n in novas) { var nova = new Convidado { Id = idDaNova, EventoId = eventoId, Nome = Cortar(n, 80), Ordem = ++ordem, ConviteId = id }; db.Add(nova); idDaNova = Guid.CreateVersion7(); }
             if (!f.Ok) return Erro(eventoId, f.Erro!);
-            if (outroMudou && !minha) return Erro(eventoId, "mudouconvite");
+            if (outroMudou) return Erro(eventoId, "mudouconvite");
             if (c.Convidados.Count is 0 or > 20) return Erro(eventoId, "pessoas");
             if (novas.Length > 0 && await db.Convidados.CountAsync() + novas.Length > MaximoDeConvidados) return Erro(eventoId, "muitos");
             try { await db.SaveChangesAsync(); }

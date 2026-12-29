@@ -295,6 +295,64 @@ public class DuasPessoas(Site site)
         }
     }
 
+    /// <summary>A resposta de uma pessoa se perdeu depois de gravar, o casal pôs mais alguém no convite e outra pessoa respondeu por ele, com a alergia.</summary>
+    [Theory]
+    [InlineData(false, "NaoVai", "")]
+    [InlineData(false, "Vai", "leite")]
+    [InlineData(true, "NaoVai", "")]
+    [InlineData(true, "Vai", "leite")]
+    public async Task Quem_entrou_depois_da_queda_continua_protegido(bool doCasal, string resposta, string restricao)
+    {
+        var (n, e, endereco) = await NoAr();
+        var c = await Primeiro(n, e, "convites");
+        var (publica, doPainel) = ($"/c/{endereco}/{S(c, "codigo")}/presenca", $"{e}/convites/{S(c, "id")}");
+        var (quem, rota, conflito) = doCasal ? (n, doPainel, "erro=mudouconvite") : (site.Abrir(), publica, "erro=jarespondido");
+        async Task<JsonElement[]> Pessoas() => [.. (await Primeiro(n, e, "convites")).GetProperty("pessoas").EnumerateArray()];
+        // O que a tela mostra de cada um, no formato do formulário.
+        static Dictionary<string, string> Base(IEnumerable<JsonElement> pessoas, string nome) => Com(pessoas.Aggregate(new Dictionary<string, string>(), (x, p) =>
+            Com(x, ($"de_r_{S(p, "id")}", S(p, "resposta")), ($"de_c_{S(p, "id")}", S(p, "restricao") ?? ""), ($"de_p_{S(p, "id")}", S(p, "nome")))), ("de_nome", nome), ("de_recado", ""));
+        var antes = await Pessoas();
+        var (dita, osmar) = (S(antes[0], "id"), S(antes[1], "id"));
+        var perdido = Com(Base(antes, S(c, "nome")!), ($"r_{dita}", "Vai"), ($"r_{osmar}", "Vai"));
+
+        Assert.DoesNotContain("erro", await Manda(quem, rota, perdido));   // gravou, e a resposta se perdeu
+        Assert.Contains(Salvo, await Manda(n, doPainel, new() { ["novas"] = "Teo" }));
+        var teo = S((await Pessoas())[2], "id");
+        Assert.DoesNotContain("erro", await Manda(site.Abrir(), publica, new() { [$"r_{dita}"] = "Vai", [$"r_{osmar}"] = "Vai", [$"r_{teo}"] = "Vai", [$"c_{teo}"] = "camarão, alergia grave" }));
+
+        // Esta tela viu o Teo ainda sem resposta.
+        var agora = Com(perdido, ($"de_r_{teo}", "Pendente"), ($"de_c_{teo}", ""), ($"de_p_{teo}", "Teo"), ($"r_{teo}", resposta), ($"c_{teo}", restricao));
+        async Task<(string?, string?)> Teo() { var p = (await Pessoas())[2]; return (S(p, "resposta"), S(p, "restricao")); }
+        Assert.Contains(conflito, await Manda(quem, rota, agora));
+        Assert.Contains(conflito, await Manda(quem, rota, Depois(agora, perdido)));
+        Assert.Contains(conflito, await Manda(quem, rota, Depois(agora, perdido, Com(agora, ($"c_{teo}", "ovo")))));   // e outro envio com ele, que nunca chegou
+        foreach (var lixo in new[] { "[{}]", "[{\"recado\":\"\"}]", $"[{{\"nome\":\"{S(c, "nome")}\"}}]" }) Assert.Contains(conflito, await Manda(quem, rota, Com(agora, ("semResposta", lixo))));
+        Assert.Equal(("Vai", "camarão, alergia grave"), await Teo());
+
+        // Quem estava no envio continua sendo da mesma pessoa, que pode mudar de ideia sem acusar ninguém.
+        var soOsmar = Com(perdido, ($"r_{osmar}", "NaoVai"), ($"r_{teo}", "Vai"), ($"de_r_{teo}", "Pendente"), ($"de_c_{teo}", ""), ($"de_p_{teo}", "Teo"));
+        Assert.Contains(conflito, await Manda(quem, rota, soOsmar));
+        Assert.DoesNotContain("erro", await Manda(quem, rota, Depois(soOsmar, perdido)));
+        Assert.Equal(("NaoVai", ("Vai", "camarão, alergia grave")), (S((await Pessoas())[1], "resposta"), await Teo()));
+        // E se foi ela mesma quem respondeu pelo Teo em um envio que gravou, também.
+        var comTeo = Com(soOsmar, ($"c_{teo}", "camarão, alergia grave"));
+        Assert.DoesNotContain("erro", await Manda(quem, rota, Depois(Com(soOsmar, ($"r_{teo}", resposta), ($"c_{teo}", restricao)), perdido, comTeo)));
+        Assert.Equal((resposta, restricao), (((await Teo()).Item1), (await Teo()).Item2 ?? ""));
+    }
+
+    [Fact]
+    public async Task Um_envio_sem_ninguem_nao_prova_nada()
+    {
+        var (n, e, endereco) = await NoAr();
+        var c = await Primeiro(n, e, "convites");
+        var respostas = c.GetProperty("pessoas").EnumerateArray().ToDictionary(p => $"r_{S(p, "id")}", _ => "Vai");
+        // A tela mostrava outro recado e outro nome, que alguém já trocou.
+        var recado = Com(respostas, ("recado", "Oi, gente"), ("de_recado", "Oi"));
+        foreach (var vazio in new[] { "[{}]", "[{\"recado\":\"\"}]" }) Assert.Contains("erro=jarespondido", await Manda(site.Abrir(), $"/c/{endereco}/{S(c, "codigo")}/presenca", Com(recado, ("semResposta", vazio))));
+        Dictionary<string, string> nome = new() { ["nome"] = "Avós", ["de_nome"] = "Vó e Vô" };
+        Assert.Contains("erro=mudouconvite", await Manda(n, $"{e}/convites/{S(c, "id")}", Depois(nome, new Dictionary<string, string> { ["nome"] = S(c, "nome")! })));
+    }
+
     [Fact]
     public async Task Preco_igual_e_por_fora_diferente_e_de_outra_pessoa()
     {
