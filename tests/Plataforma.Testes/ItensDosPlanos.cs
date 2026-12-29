@@ -128,7 +128,7 @@ public class ItensDosPlanos(SiteComPlanos site) : IClassFixture<SiteComPlanos>
         Assert.Equal("aviso=salvo", await Pede(n, rota + "/usar", new() { ["numero"] = "2" }));
         Assert.Equal(["Tenda:4", "", ""], await Sentados(n, e));
         d = await Json(n, "/api" + e);
-        Assert.Equal(("Se chover", "O de antes", 3), (S(d.GetProperty("evento"), "nomeDoSalao"), S(Versao(d), "nome"), Versao(d).GetProperty("pecas").GetArrayLength()));
+        Assert.Equal(("Se chover", "Salão de antes", 3), (S(d.GetProperty("evento"), "nomeDoSalao"), S(Versao(d), "nome"), Versao(d).GetProperty("pecas").GetArrayLength()));
         Assert.Equal("erro=versao", await Pede(n, rota + "/usar", new() { ["numero"] = "2" }));   // o mesmo toque, repetido, não desfaz a troca
 
         Assert.Equal("aviso=salvo", await Pede(n, rota + "/usar", new() { ["numero"] = "3" }));

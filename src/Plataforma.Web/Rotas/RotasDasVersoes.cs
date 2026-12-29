@@ -136,7 +136,7 @@ public static class RotasDasVersoes
             await db.SaveChangesAsync();
             foreach (var p in await db.Convidados.Where(p => p.Resposta != Resposta.NaoVai).ToListAsync())
                 if (Lugar(novo.Lugares!.GetValueOrDefault(p.Id)) is { } l) p.Sentar(ids[l.Peca], l.Cadeira);
-            (v.Desenho, v.Numero, v.Nome, e.NomeDoSalao) = (Escrever(valia), v.Numero + 1, e.NomeDoSalao ?? "O de antes", v.Nome);
+            (v.Desenho, v.Numero, v.Nome, e.NomeDoSalao) = (Escrever(valia), v.Numero + 1, e.NomeDoSalao ?? "Salão de antes", v.Nome);
             // Sem nenhuma peça não há o que guardar: a versão não pode ficar vazia.
             if (valia.Pecas!.Count == 0) db.Remove(v);
             await db.SaveChangesAsync();

@@ -21,7 +21,7 @@ function Pessoa({ p, sozinha }) {
         <label><input type="radio" name={`r_${p.id}`} value="Vai" checked={vai === 'Vai'} onChange={() => setVai('Vai')} required /><span>{sozinha ? 'Vou' : 'Vai'}</span></label>
         <label><input type="radio" name={`r_${p.id}`} value="NaoVai" checked={vai === 'NaoVai'} onChange={() => setVai('NaoVai')} /><span>{sozinha ? 'Não vou' : 'Não vai'}</span></label>
       </div>
-      {vai === 'Vai' && <label>Não come alguma coisa?<input name={`c_${p.id}`} maxLength="120" defaultValue={p.restricao ?? ''} placeholder="Opcional. Ex.: camarão, carne, glúten" /></label>}
+      {vai === 'Vai' && <label>Não come alguma coisa?<input name={`c_${p.id}`} maxLength="120" defaultValue={p.restricao ?? ''} placeholder="Opcional. Ex.: camarão, carne, glúten" /><small>O casal pode passar isto ao buffet.</small></label>}
     </fieldset>
   );
 }

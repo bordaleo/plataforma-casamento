@@ -14,6 +14,7 @@ import Convidados from './Convidados.jsx';
 import { Guardado, Pagar } from './Dinheiro.jsx';
 import { Fechar, Festa } from './Festa.jsx';
 import Fornecedores from './Fornecedores.jsx';
+import Imprimir from './Imprimir.jsx';
 import Inicio from './Inicio.jsx';
 import { Formulario } from './Janela.jsx';
 import Janelas from './Janelas.jsx';
@@ -34,6 +35,8 @@ const menu = [
 // Fora do menu: chega-se por Ajustes e pelo Início.
 const doAjuste = { nome: 'Ajustes', telas: [['aparencia', 'A cara do painel', Aparencia], ['planos', 'Os planos', Planos]] };
 export const telas = Object.fromEntries([...menu, doAjuste].flatMap((m) => m.telas.map(([id, , Tela]) => [id, { Tela, grupo: m }])));
+// Abre pelos botões de Mesas, e a aba Mesas fica marcada: é por ela que se volta.
+telas.imprimir = { Tela: Imprimir, grupo: telas.mesas.grupo, dentroDe: 'mesas' };
 /** O desenho de cada aba e o que está acontecendo nela agora: a aba diz por que vale a pena abrir. */
 const abas = {
   dinheiro: ['cofre', (d, s) => reais(s.guardado)], pagar: ['papel', (d, s) => (s.abertas[0] ? `${s.abertas[0].vencimento < d.hoje ? 'Parcela' : 'A próxima'} ${quandoVence(d.hoje, s.abertas[0].vencimento)}` : s.aMais ? `Faltam ${reais(s.aMais)} de quem entrou depois` : 'Nada a vencer')],
@@ -134,7 +137,7 @@ export default function Painel() {
   if (falhou) return <main className="primeiro"><h1>Não deu para abrir.</h1><p>Pode ser a conexão. O que vocês guardaram continua salvo.</p><button className="botao" onClick={() => carregar()}>Tentar de novo</button></main>;
   if (!d) return eu && !eu.eventos.length ? <Primeiro nome={eu.nome} pronto={async (r) => { await carregar(); setDoSite(contaDoSite()); setRecado({ texto: r }); }} /> : <p className="abrindo">Abrindo a conta de vocês</p>;
 
-  const s = situacao(d), { Tela, grupo } = telas[tela];
+  const s = situacao(d), { Tela, grupo, dentroDe } = telas[tela];
   /** Devolve os dados de depois da mudança, ou nada se não vieram ou se o casal já foi para outro casamento.
    * `opcoes`: true ou { manter } deixa a janela aberta; { recado, desfazer } troca o aviso, e recado vazio não avisa nada. */
   const agir = async (caminho, campos, opcoes = {}) => {
@@ -184,7 +187,7 @@ export default function Painel() {
         {exemplo && <p className="faixa do-exemplo">Um casal inventado. Podem mexer em tudo: nada é gravado. <a className="elo" href="/criar-conta">Criar a nossa conta</a></p>}
         {prova && tela !== 'aparencia' && <p className="faixa de-prova">{enviandoCara ? 'Salvando.' : <>Assim fica o painel. Ainda não foi salvo. <span><a className="elo" href="#aparencia">Continuar e salvar</a> <button type="button" className="elo" onClick={() => provar('')}>Desistir</button></span></>}</p>}
         {!exemplo && doSite?.levada?.evento === d.evento.id && <FaltaTrazer trazer={trazer} deixar={() => { guardarConta(null); setDoSite(null); }} />}
-        {grupo !== doAjuste && grupo.telas.length > 1 && <nav className="abas" aria-label={grupo.nome}>{grupo.telas.map(([id, nome]) => <a key={id} href={`#${id}`} aria-current={tela === id ? 'page' : undefined}><Icone nome={abas[id][0]} /><span><b>{nome}</b> <small>{abas[id][1](d, s)}</small></span></a>)}</nav>}
+        {grupo !== doAjuste && grupo.telas.length > 1 && <nav className="abas" aria-label={grupo.nome}>{grupo.telas.map(([id, nome]) => <a key={id} href={`#${id}`} aria-current={tela === id ? 'page' : dentroDe === id ? 'true' : undefined}><Icone nome={abas[id][0]} /><span><b>{nome}</b> <small>{abas[id][1](d, s)}</small></span></a>)}</nav>}
         <Amparo key={`${d.evento.id} ${tela}`}><Tela d={d} s={s} cara={cara} prova={prova} provar={provar} enviando={enviandoCara} setEnviando={setEnviandoCara} abrir={setJanela} ir={(t) => { location.hash = t; }} agir={agir} fazer={(caminho, campos, opcoes) => agir(caminho, campos, opcoes).then(() => true, (x) => { setRecado({ texto: x.message }); return false; })} subir={(id) => { const n = d.itens.findIndex((i) => i.id === id); semJanela(agir(`/orcamento/${id}/mover`, { para: 'cima' }, { recado: `“${d.itens[n].nome}” agora é o ${n}º.` })); }} pagar={pagar} avisar={(texto) => setRecado({ texto })} /></Amparo>
       </main>
       <p className="recado" role="status" data-visivel={recado ? '' : undefined}>{recado?.texto}{recado?.desfazer && <> <button type="button" className="elo" onClick={() => Promise.resolve(recado.desfazer()).catch((x) => setRecado({ texto: x.message }))}>Desfazer</button></>}</p>

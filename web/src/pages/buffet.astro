@@ -1,0 +1,10 @@
+---
+import '../estilos/sistema.css';
+import '../estilos/buffet.css';
+import Base from '../layouts/Base.astro';
+import Buffet from '../ilhas/Buffet.jsx';
+---
+<Base titulo="As mesas e a comida" descricao="As mesas do casamento e o que cada convidado não come.">
+  <Fragment slot="cabeca"><meta name="referrer" content="no-referrer" /></Fragment>
+  <Buffet client:only="react" />
+</Base>

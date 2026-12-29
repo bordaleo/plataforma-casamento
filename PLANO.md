@@ -801,6 +801,10 @@ Três planos: Grátis, Cerimônia e Festa Completa. O preço fica na configuraç
 | Nossa assinatura no fim do convite | Aparece | Não | Não |
 | Cara do painel | Não | Não | Sim |
 | Convidado acha a mesa e escolhe a cadeira | Não | Não | Sim |
+| Até 12 fotos no convite, além da capa | Não | Sim | Sim |
+| Mais de uma versão do salão (a que vale e mais 3) | Não | Não | Sim |
+| Link do buffet | Não | Não | Sim |
+| Plaquinhas, cartões de lugar e lista da entrada | Só a amostra na tela | Só a amostra na tela | Sim |
 
 **Como funciona**
 - **Experimentar é livre:** o casal prova qualquer visual e as cores do painel. Só ao salvar o sistema diz de qual plano é. O resto do que foi escrito é salvo do mesmo jeito.
@@ -813,11 +817,17 @@ Três planos: Grátis, Cerimônia e Festa Completa. O preço fica na configuraç
 **Ordem de construção**
 - [x] 1. Guardar o plano de cada casal e bloquear no servidor
 - [x] 2. Tela de planos, avisos ao experimentar e site público
-- [ ] 3. Mais fotos no convite (Cerimônia e Festa Completa)
-- [ ] 4. Mais de uma versão do salão (Festa Completa)
-- [ ] 5. Link do buffet que se atualiza sozinho (Festa Completa)
-- [ ] 6. Plaquinhas e cartões para imprimir (Festa Completa)
+- [x] 3. Mais fotos no convite (Cerimônia e Festa Completa)
+- [x] 4. Mais de uma versão do salão (Festa Completa)
+- [x] 5. Link do buffet que se atualiza sozinho (Festa Completa)
+- [x] 6. Plaquinhas e cartões para imprimir (Festa Completa)
 - [ ] 7. Cobrança de verdade pelo Mercado Pago, com devolução em 7 dias e subida pagando a diferença. Depende da empresa, dos termos de uso e do ok do dono
 - [ ] 8. Fim do plano 90 dias depois da festa
 
-A tela só anuncia o que já funciona: os itens 3 a 6 entram nela quando ficarem prontos.
+A tela só anuncia o que já funciona: os itens 3 a 6 entram nela quando ficarem prontos. (Entraram em 28/12/2026.)
+
+**Como ficaram os itens 3 a 6**
+- **Versões do salão:** a versão começa como cópia da que vale, com todo mundo no lugar. Mexer nela não muda nada para o convidado nem para o buffet. Antes de trocar, a tela diz quem já confirmou e fica sem mesa ou muda de mesa. A que valia não se perde: troca de lugar com a nova.
+- **Link do buffet:** só leitura, sem senha, com mesas, nomes e o que cada um não come. Não mostra valores, presentes nem recados. Dá para trocar e desligar, e para sozinho 7 dias depois da festa.
+- **Plaquinhas:** são montadas no navegador, com a letra e as cores do convite. Como não passam pelo servidor, o bloqueio do plano aqui é só da tela.
+- **A lista simples das mesas para imprimir continua em todos os planos.**

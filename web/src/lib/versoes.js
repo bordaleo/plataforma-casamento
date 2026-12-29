@@ -1,0 +1,25 @@
+// Outras versões do salão. O que está em `salao` e `convites` é a que vale; as outras vêm em `versoes`. Sem React, para ter teste.
+import { ocupacao } from './salao.js';
+
+/** Além da que vale. O servidor tem o mesmo limite em RotasDasVersoes.Maximo. */
+export const maximoDeVersoes = 3;
+export const nomeDoSalao = (evento) => evento.nomeDoSalao ?? 'Salão de agora';
+
+/** O salão desta tela no formato que o servidor guarda: as peças e onde cada pessoa está. */
+export const desenhoDe = (d) => ({
+  pecas: d.salao.map(({ id, tipo, nome, lugares, x, y, giro }) => ({ id, tipo, nome, lugares: lugares ?? 0, x, y, giro: giro ?? 0 })),
+  lugares: Object.fromEntries([...ocupacao(d.convites, d.salao)].map(([lugar, o]) => [o.pessoa.id, lugar])),
+});
+
+/** O painel como se esta versão valesse. Quem avisou que não vai continua sem lugar. */
+export function comVersao(d, v) {
+  const senta = (p) => { const [mesaId, cadeira] = (p.resposta !== 'NaoVai' && v.lugares[p.id]?.split(':')) || []; return { ...p, mesaId: mesaId ?? null, cadeira: mesaId ? Number(cadeira) : null }; };
+  return { ...d, salao: v.pecas, convites: d.convites.map((c) => ({ ...c, pessoas: c.pessoas.map(senta) })) };
+}
+
+/** O que muda para quem já confirmou, se esta versão passar a valer: quem perde o lugar e quem troca de mesa. */
+export function aoTrocar(d, v) {
+  const mesas = (x) => { const nomes = new Map(x.salao.map((p) => [p.id, p.nome])); return new Map([...ocupacao(x.convites, x.salao).values()].map((o) => [o.pessoa.id, nomes.get(o.pessoa.mesaId)])); };
+  const antes = mesas(d), depois = mesas(comVersao(d, v)), vao = d.convites.flatMap((c) => c.pessoas).filter((p) => p.resposta === 'Vai' && antes.has(p.id));
+  return { semLugar: vao.filter((p) => !depois.has(p.id)).map((p) => p.nome), mudam: vao.filter((p) => depois.has(p.id) && depois.get(p.id) !== antes.get(p.id)).map((p) => p.nome) };
+}

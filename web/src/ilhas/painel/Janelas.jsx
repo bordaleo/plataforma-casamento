@@ -12,6 +12,7 @@ import { rendimento } from './Inicio.jsx';
 import { linkDoConvite, NovosConvites, recadoDoConvite } from './Convidados.jsx';
 import { Apagar, Formulario, Janela, podeSair } from './Janela.jsx';
 import { Parcelas, Quantas, RegistrarPagamento } from './Pagamento.jsx';
+import { LinkDoBuffet, NomeDaVersao, NovaVersao, UsarVersao } from './JanelasDoSalao.jsx';
 import { Catalogo, Pix, Presente, Promessa } from './JanelasDePresente.jsx';
 
 const Dinheiro = ({ nome, titulo, valor, ...r }) => <label>{titulo}<span className="com-cifra">R$<input name={nome} inputMode="decimal" defaultValue={valor ? emReais(valor) : ''} {...r} /></span></label>;
@@ -135,6 +136,9 @@ const porque = {
   fotos: (plano) => ['Mais fotos no convite', `Com o plano ${plano}, o convite ganha até 12 fotos de vocês além da capa, arrumadas sem cortar ninguém. A capa é de todos os planos.`, 'Ficar só com a capa'],
   visual: (plano) => [`Este convite é do plano ${plano}`, 'O visual continua aí na prévia, sem perder nada. Para o convidado ver assim, vocês sobem de plano.', 'Ficar com o visual de antes'],
   cara: (plano) => [`As cores do painel são do plano ${plano}`, 'O que vocês montaram continua aí. Para ficar assim de verdade, vocês sobem de plano.', 'Voltar às cores de antes'],
+  versoes: (plano) => ['Mais de uma versão do salão', `No plano ${plano}, vocês montam uma versão para o caso de chover, outra com mais gente, e comparam. O convidado só vê a que vocês escolherem. O salão que já está aqui continua funcionando igual.`, 'Ficar com um salão só'],
+  buffet: (plano) => ['Um link para o buffet', `No plano ${plano}, o buffet abre uma página com as mesas, os nomes e o que cada pessoa não come. Ela muda junto quando vocês mudam algo. Em qualquer plano, dá para imprimir a lista das mesas.`, 'Continuar com a lista impressa'],
+  plaquinhas: (plano) => ['As plaquinhas da festa', `No plano ${plano}, as placas das mesas, os cartões de lugar e a lista da entrada saem prontos para imprimir, com a cara do convite de vocês. Em qualquer plano, dá para imprimir a lista simples das mesas.`, 'Só olhar por enquanto'],
   lugares: (plano) => [`Quem escolhe o lugar`, `No plano ${plano}, cada convidado abre o convite, acha a mesa dele no mapa e pode escolher a cadeira. Em qualquer plano, vocês montam o salão e marcam os lugares por aqui.`, 'Continuar marcando por aqui'],
 };
 /** O casal experimentou algo de outro plano. Diz o que é, e deixa seguir sem ele. */
@@ -198,10 +202,17 @@ export default function Janelas({ qual, abrir: abrirOutra, d, s, eu, ir: irPara,
       <label>Quando<input name="data" type="date" max={d.hoje} defaultValue={d.hoje} required /></label><label>De onde veio<input name="nota" maxLength="200" placeholder="Opcional" /></label>
       <label className="marcar"><input type="checkbox" name="tipo" value="Inicial" defaultChecked={qual.antes || vazia} /> Já tínhamos este valor antes</label><p className="miudo">O dinheiro continua no banco de vocês. Aqui fica só a anotação.</p></Formulario></Janela>);
   if (qual.tipo === 'sem-cadeira') return <Janela titulo="Não há cadeira livre" fechar={fechar}><p>Ponham mais uma mesa em “Arrumar o salão” e tentem de novo.</p></Janela>;
-  if (qual.tipo === 'subir' || (qual.tipo === 'regras' && !temPlano(d, 'FestaCompleta'))) return <Subir key="subir" {...(qual.tipo === 'regras' ? { motivo: 'lugares', plano: 'FestaCompleta' } : qual)} ir={ir} fechar={fechar} />;
+  const pede = { regras: 'lugares', buffet: 'buffet' }[qual.tipo];
+  if (qual.tipo === 'subir' || (pede && !temPlano(d, 'FestaCompleta'))) return <Subir key="subir" {...(pede ? { motivo: pede, plano: 'FestaCompleta' } : qual)} ir={ir} fechar={fechar} />;
   if (qual.tipo === 'regras') return <Janela titulo="Quem escolhe o lugar" fechar={fechar}><Formulario botao="Salvar" enviar={(c) => agir('/salao/regras', { escolher: c.escolher ?? 'nao', nomes: c.nomes ?? 'nao' })}>
     <label className="marcar"><input type="checkbox" name="escolher" value="sim" defaultChecked={d.evento.escolherLugar} /> Deixar cada convidado escolher a cadeira</label><p className="miudo">Só depois de confirmar, e só entre as cadeiras livres.</p>
     <label className="marcar"><input type="checkbox" name="nomes" value="sim" defaultChecked={d.evento.mostrarNomes} /> Mostrar aos convidados quem já sentou</label><p className="miudo">Aparece só o primeiro nome, e só de quem confirmou.</p></Formulario></Janela>;
+  if (qual.tipo === 'buffet') return <Janela titulo="O link do buffet" fechar={fechar}><LinkDoBuffet d={d} agir={agir} /></Janela>;
+  const versao = qual.tipo.startsWith('versao') && d.versoes.find((v) => v.id === qual.id);
+  if (qual.tipo === 'versao-nova') return <Janela titulo="Outra versão do salão" fechar={fechar}><NovaVersao d={d} agir={agir} abriu={qual.abriu} /></Janela>;
+  if (qual.id && qual.tipo.startsWith('versao') && !versao) return <Janela titulo="Esta versão saiu daqui" fechar={fechar}><p>Quem cuida da conta com vocês apagou agora há pouco.</p></Janela>;
+  if (qual.tipo === 'versao-usar') return <Janela titulo={`Usar “${versao.nome}”?`} fechar={fechar}><UsarVersao d={d} v={versao} agir={agir} fechar={fechar} usou={qual.usou} /></Janela>;
+  if (qual.tipo === 'versao-nome') return <Janela titulo={versao ? versao.nome : 'O salão que vale'} fechar={fechar}><NomeDaVersao d={d} v={versao || undefined} agir={agir} apagou={qual.apagou} /></Janela>;
   if (qual.tipo === 'saldo') return <Janela titulo="Conferir o saldo" fechar={fechar}><Saldo d={d} s={s} agir={agir} /></Janela>;
   if (qual.tipo === 'plano') return <Janela titulo="O combinado de vocês" fechar={fechar}><Plano d={d} s={s} agir={agir} /></Janela>;
   if (qual.tipo === 'ver-aporte' && aporte) return <Janela titulo={reais(aporte.valor)} fechar={fechar}><p>{{ Rendimento: 'Rendeu', Retirada: 'Saiu da conta', Inicial: 'Vocês já tinham' }[aporte.tipo] ?? `${aporte.quem} ${/ e |^Os dois$/.test(aporte.quem) ? 'guardaram' : 'guardou'}`} em {dia(aporte.data)}.{aporte.nota && ` ${aporte.nota}.`}</p>{aporte.presente ? <p>Veio da lista de presentes. Para corrigir, vão em Presentes.</p> : aporte.tipo !== 'Retirada' && <Formulario botao="Corrigir" enviar={(c) => agir('/aportes', { ...c, id: aporte.id, tipo: aporte.tipo ?? 'Guardado' }, { recado: 'Corrigido.' })}><Dinheiro nome="valor" titulo="Quanto" valor={aporte.valor} required /><label>Quem guardou<input name="quem" maxLength="80" defaultValue={aporte.quem} required /></label><label>Quando<input name="data" type="date" max={d.hoje} defaultValue={aporte.data} required /></label><label>De onde veio<input name="nota" maxLength="200" defaultValue={aporte.nota ?? ''} placeholder="Opcional" /></label></Formulario>}<Apagar pergunta="O valor sai da conta. Não dá para desfazer." agir={() => agir(`/aportes/${aporte.id}/excluir`)}>Apagar este valor</Apagar></Janela>;

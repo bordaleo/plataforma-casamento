@@ -34,6 +34,7 @@ export function mesasNoExemplo(d, caminho, c) {
   if (caminho === '/salao') return { ...d, salao: [...d.salao, ...JSON.parse(c.pecas).map((p, i) => ({ ...p, id: `n${Date.now()}-${i}` }))] };
   if (caminho === '/salao/regras') return { ...d, evento: { ...d.evento, escolherLugar: c.escolher === 'sim', mostrarNomes: c.nomes === 'sim' } };
   if (caminho === '/lugares') return { ...d, convites: sentarNoExemplo(d.convites, d.salao, ...['l_', 'de_'].map((x) => Object.fromEntries(Object.entries(c).filter(([k]) => k.startsWith(x)).map(([k, v]) => [k.slice(x.length), v])))) };
+  if (caminho === '/salao/nome') return { ...d, evento: { ...d.evento, nomeDoSalao: c.nome.trim() } };
   const [, id, tirar] = /^\/salao\/([^/]+)(\/excluir)?$/.exec(caminho) ?? [];
   if (!id) return null;
   const salao = tirar ? d.salao.filter((p) => p.id !== id) : d.salao.map((p) => (p.id === id ? { ...p, ...c, lugares: Number(c.lugares ?? p.lugares), giro: Number(c.giro ?? p.giro ?? 0), x: Number(c.x ?? p.x), y: Number(c.y ?? p.y) } : p)), lugares = new Map(salao.map((p) => [p.id, p.lugares]));

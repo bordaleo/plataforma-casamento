@@ -2,13 +2,18 @@ import '../../estilos/salao.css';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { contagem, mesasAcesas } from '../../lib/festa.js';
 import { juntar } from '../../lib/frases.js';
+import { erros } from '../../lib/erros.js';
 import { cabimento, criarFila, emPartes, escolhidos, girar, lerSalao, maisLugares, mesmos, mudarPeca, ondeSentar, sentarNaMesa as cadeirasPara, sentarQuemFalta, voltarPeca } from '../../lib/mesas.js';
+import { mesasNoExemplo } from '../../lib/painel-exemplo.js';
+import { temPlano } from '../../lib/planos.js';
+import { comVersao, desenhoDe } from '../../lib/versoes.js';
 import { cabe, chaveDe, encaixar, montar, temLugares } from '../../lib/salao.js';
 import { Pt } from '../Marca.jsx';
 import Mapa from '../salao/Mapa.jsx';
 import { useArrastar } from './arrastar.js';
 import { Apagar, Formulario } from './Janela.jsx';
 import { Icone, useFoco } from './pecas.jsx';
+import { Versoes } from './Versoes.jsx';
 
 const novas = { Redonda: ['Mesa redonda', 8], Retangular: ['Mesa comprida', 10], Bar: ['Bar', 0], Bolo: ['Bolo', 0], Palco: ['Palco', 0], Pista: ['Pista', 0] };
 
@@ -37,7 +42,31 @@ function Arrumar({ m, gente, mudar, por, pondo, fechar, agir }) {
     <Apagar key={`a${m.id}`} pergunta={gente ? `${gente === 1 ? 'Quem está nela volta' : `As ${gente} pessoas dela voltam`} para a lista de quem falta sentar.` : 'Sai do salão.'} confirma="Tirar" agir={async () => { await agir(`/salao/${m.id}/excluir`); fechar(); }}>Tirar do salão</Apagar></div>;
 }
 
-export default function Mesas({ d, s, agir, fazer, abrir, ir, avisar }) {
+// A versão que cada casamento tem aberta: ir a outra tela e voltar não perde.
+const naTela = {};
+
+/** O salão que vale, ou uma versão guardada à parte. A tela é a mesma: na versão, cada mudança vai para o desenho dela, e o convidado não vê. */
+export default function Mesas(p) {
+  const { d, agir, avisar } = p, id = d.evento.id, [, refazer] = useState(0), trocar = (x) => { naTela[id] = x; refazer((n) => n + 1); };
+  const v = d.versoes.find((x) => x.id === naTela[id]), mostra = useMemo(() => (v ? comVersao(d, v) : d), [d, v]);
+  // Cada envio parte do desenho mais novo, mesmo quando a tela ainda não acompanhou o anterior.
+  const ultimo = useRef(d), visto = useRef(d); if (visto.current !== d) visto.current = ultimo.current = d;
+  const agirNela = async (caminho, campos, opcoes) => {
+    if (!temPlano(d, 'FestaCompleta')) throw Object.assign(new Error(erros.plano), { codigo: 'plano' });
+    const antes = ultimo.current, tem = antes.versoes.find((x) => x.id === v.id); if (!tem) throw new Error(erros.sumiu);
+    const novo = desenhoDe(mesasNoExemplo(comVersao(antes, tem), caminho, campos ?? {}));
+    if (!novo.pecas.length) throw new Error('Uma versão precisa de pelo menos uma peça. Para desistir dela, apaguem a versão.');
+    const depois = await agir(`/versoes/${v.id}`, { numero: tem.numero, desenho: JSON.stringify(novo) }, opcoes);
+    ultimo.current = depois ?? { ...antes, versoes: antes.versoes.map((x) => (x.id === v.id ? { ...x, ...novo, numero: x.numero + 1 } : x)) };
+    return depois;
+  };
+  // Ao trocar de versão a tela é refeita: o foco volta ao botão da que abriu.
+  const aberta = useRef(v?.id); useEffect(() => { if (aberta.current === v?.id) return; aberta.current = v?.id; document.querySelector('.versoes-fila [aria-pressed=true]')?.focus({ preventScroll: true }); }, [v?.id]);
+  const nela = v && { agir: agirNela, fazer: (...a) => agirNela(...a).then(() => true, (x) => { avisar(x.message); return false; }) };
+  return <Salao key={v?.id ?? 'vale'} {...p} {...nela} d={mostra} versao={v} seletor={<Versoes d={d} aberta={v?.id ?? null} trocar={trocar} abrir={p.abrir} />} />;
+}
+
+function Salao({ d, s, agir, fazer, abrir, ir, avisar, versao, seletor }) {
   const [foco, setFoco] = useState(null), [marcados, setQuem] = useState(null), [arrumar, setArrumar] = useState(false), [pondo, setPondo] = useState([]), [busca, setBusca] = useState(''), [todosNomes, setTodosNomes] = useState(false), mapa = useRef(null), maquete = useRef(null), envio = useRef({}), lado = useRef(null), barra = useRef(null), [fila] = useState(criarFila), quemAgora = useRef(null), indo = useRef(new Set()), ficaramFora = useRef([]);
   useFoco(lado);
   // A fila guarda o estado mais novo; cada envio é calculado com ele na hora em que sai.
@@ -71,9 +100,9 @@ export default function Mesas({ d, s, agir, fazer, abrir, ir, avisar }) {
   // Os gestos usam o que esta tela calcula logo abaixo; o gancho fica antes da saída, para valer também no salão vazio.
   const gestos = useRef({}), { levando, fantasma, pegar, foiToque } = useArrastar({ alvoEm: (...a) => gestos.current.alvoEm?.(...a), soltar: (...a) => fila.naVez(() => gestos.current.soltar?.(...a)), mudou: (a) => maquete.current?.realcar(a?.mesaId ?? null) });
 
-  if (!cadeiras) return <header className="cabeca-da-tela"><h1>Quem senta com quem?</h1>
+  if (!cadeiras) return <>{d.versoes.length > 0 && seletor}<header className="cabeca-da-tela"><h1>Quem senta com quem?</h1>
     <p>{vem ? `A lista tem ${vem} ${vem === 1 ? 'pessoa' : 'pessoas'}. A gente põe as mesas em volta da pista, e vocês mudam o que quiserem.` : 'Montem o salão agora ou comecem pela lista de convidados.'}</p>
-    <div className="botoes"><button className="botao" aria-disabled={pondo.length > 0} onClick={() => porPecas((s) => ({ novas: montar(vem || 80).filter((p) => temLugares(p) || !s.pecas.some((q) => q.tipo === p.tipo)) }), 'salao', true)}>{pondo.length ? 'Montando o salão' : 'Montar o salão'}</button>{!vem && <button className="quieto" onClick={() => ir('convidados')}>Ir para a lista</button>}</div></header>;
+    <div className="botoes"><button className="botao" aria-disabled={pondo.length > 0} onClick={() => porPecas((s) => ({ novas: montar(vem || 80).filter((p) => temLugares(p) || !s.pecas.some((q) => q.tipo === p.tipo)) }), 'salao', true)}>{pondo.length ? 'Montando o salão' : 'Montar o salão'}</button>{!vem && <button className="quieto" onClick={() => ir('convidados')}>Ir para a lista</button>}</div></header></>;
 
   /** Vai junto de onde esta tela acha que cada pessoa sai: se alguém já mexeu, o servidor recusa em vez de bagunçar. Sem `de`, todos estão em pé. */
   const mudarLugares = async (lugares, de, opcoes, parou) => {
@@ -174,6 +203,7 @@ export default function Mesas({ d, s, agir, fazer, abrir, ir, avisar }) {
       <header className="cabeca-da-tela"><h1>{faltam ? `Falta sentar ${faltam}` : 'Todo mundo tem lugar'}<Pt /></h1>
         <p>{faltam ? 'Toquem em um nome e depois na mesa. Ou arrastem o nome até ela.' : 'Para trocar alguém de lugar, toquem no nome e depois na outra mesa. No computador, dá para arrastar.'}</p>
         <div className="botoes">{faltam > 0 && <button className="botao" onClick={sentarTodosJa}>Sentar todo mundo por nós</button>}</div></header>
+      {seletor}
       {cadeiras < vem && <p className="faixa">Há {cadeiras} cadeiras para {vem} pessoas. Ponham mais uma mesa em “Arrumar o salão”.</p>}
       <div className="modos" role="group" aria-label="O que fazer no salão"><button type="button" aria-pressed={!arrumar} onClick={() => modo(false)}><Icone nome="gente" />Sentar as pessoas</button><button type="button" aria-pressed={arrumar} onClick={() => modo(true)}><Icone nome="mesa" />Arrumar o salão</button></div>
       <div className="salao-do-casal" ref={mapa} data-arrumar={arrumar ? '' : undefined}>
@@ -195,8 +225,8 @@ export default function Mesas({ d, s, agir, fazer, abrir, ir, avisar }) {
           {quem ? c?.cabem === 'parte' ? <p>{c.texto}.</p> : c?.cabem === 'todos' && <button type="button" className="botao" onClick={() => sentarNaMesa(quem, m.id)}>Sentar aqui</button> : <button type="button" className="elo" onClick={() => { setFoco(m.id); mapa.current.scrollIntoView({ block: 'start' }); }}>Ver no salão</button>}
           {um && <details className="qual-cadeira"><summary>{livres ? 'Escolher a cadeira' : 'Trocar com alguém daqui'}</summary><ol>{Array.from({ length: m.lugares }, (_, k) => { const p = ocupadas.get(chaveDe(m.id, k))?.pessoa; return <li key={k}><button type="button" disabled={p?.id === um} onClick={() => sentar(um, m.id, k)}>{k + 1}<span>{p?.nome ?? 'livre'}</span></button></li>; })}</ol></details>}</li>; })}</ul></section>}
       {levando && <p className="levando" ref={fantasma} aria-hidden="true"><b>{levando.coisa.nome}</b>{levando.alvo && <span>{rotulo(levando)}</span>}</p>}
-      <div className="depois-do-mapa"><button className="quieto" onClick={() => abrir({ tipo: 'regras' })}>Quem escolhe o lugar</button><button className="quieto" onClick={() => print()}>Imprimir a lista das mesas</button></div>
-      <section className="para-imprimir"><h2>Mesas</h2>{pecas.filter(temLugares).map((m) => <div key={m.id}><h3>{m.nome}</h3><ul>{s0.gente(m.id).map((o) => o.pessoa).map((p) => <li key={p.id}>{p.nome}{p.restricao && `: ${p.restricao}`}</li>)}</ul></div>)}</section>
+      <div className="depois-do-mapa">{!versao && <><button className="quieto" onClick={() => abrir({ tipo: 'regras' })}>Quem escolhe o lugar</button><button className="quieto" onClick={() => abrir({ tipo: 'buffet' })}>{d.buffet ? 'O link do buffet' : 'Mandar as mesas ao buffet'}</button><button className="quieto" onClick={() => ir('imprimir')}>Plaquinhas e cartões</button></>}<button className="quieto" onClick={() => print()}>Imprimir a lista das mesas</button></div>
+      <section className="para-imprimir"><h2>{versao ? `Mesas: ${versao.nome}` : 'Mesas'}</h2>{pecas.filter(temLugares).map((m) => <div key={m.id}><h3>{m.nome}</h3><ul>{s0.gente(m.id).map((o) => o.pessoa).map((p) => <li key={p.id}>{p.nome}{p.restricao && `: ${p.restricao}`}</li>)}</ul></div>)}</section>
     </>
   );
 }
