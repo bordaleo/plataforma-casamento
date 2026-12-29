@@ -3,6 +3,7 @@ import { doisNomes } from '../../lib/festa.js';
 import { entreNomes, lerVisual, marcasDe, pintar } from '../../lib/visuais.js';
 import { Logo } from '../Marca.jsx';
 import { fazerCaber } from './caber.js';
+import { Fotos } from './Fotos.jsx';
 import { ListaDePresentes } from './Presentear.jsx';
 
 const deIso = (iso) => new Date(iso + 'T12:00:00');
@@ -53,6 +54,7 @@ export default function Site({ dados, presenca, dar, lugares, meus, passou, visu
           {faltam > 0 && <div><dt>Faltam</dt><dd>{faltam === 1 ? '1 dia' : `${faltam} dias`}</dd></div>}
         </dl>
       </section>
+      {c.album?.length > 0 && <Fotos fotos={c.album} />}
       {presenca ?? <section className="sem-convite"><h2>Você <em>vai?</em></h2><p>Para responder, abra o link que o casal mandou para você. Ele é só seu. Não achou? Peça a eles.</p></section>}
       {lugares}
       {meus}

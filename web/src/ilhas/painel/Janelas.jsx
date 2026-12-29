@@ -132,6 +132,7 @@ function Ajustes({ d, agir, sair, ir }) {
 }
 
 const porque = {
+  fotos: (plano) => ['Mais fotos no convite', `Com o plano ${plano}, o convite ganha até 12 fotos de vocês além da capa, arrumadas sem cortar ninguém. A capa é de todos os planos.`, 'Ficar só com a capa'],
   visual: (plano) => [`Este convite é do plano ${plano}`, 'O visual continua aí na prévia, sem perder nada. Para o convidado ver assim, vocês sobem de plano.', 'Ficar com o visual de antes'],
   cara: (plano) => [`As cores do painel são do plano ${plano}`, 'O que vocês montaram continua aí. Para ficar assim de verdade, vocês sobem de plano.', 'Voltar às cores de antes'],
   lugares: (plano) => [`Quem escolhe o lugar`, `No plano ${plano}, cada convidado abre o convite, acha a mesa dele no mapa e pode escolher a cadeira. Em qualquer plano, vocês montam o salão e marcam os lugares por aqui.`, 'Continuar marcando por aqui'],

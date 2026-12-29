@@ -1,3 +1,4 @@
+import { albumDoConvite } from './album.js';
 import { temPlano } from './planos.js';
 import { casal, itens, parcelasDoCartorio } from './exemplo.js';
 import { erros } from './erros.js';
@@ -55,6 +56,9 @@ export function painelDeExemplo() {
   const h = new Date();
   return comLista({
     exemplo: true,
+    album: ['ladeira', 'maos-dadas', 'porta-perto', 'porta'].map((nome) => ({ id: nome, foto: `/fotos/${nome}-1280.webp`, proporcao: 667 })),
+    versoes: [],
+    buffet: null,
     convites: sentados,
     salao,
     taxas: { cdi: 13.65, poupanca: 0.6694, em: maisMeses(0, 1) },
@@ -88,13 +92,13 @@ export function painelDeExemplo() {
 /** O convite que o site mostra sem cadastro. */
 export function conviteDeExemplo() {
   const d = painelDeExemplo();
-  return { ...comoConvidado(d), casamento: d.evento };
+  return comoConvidado(d);
 }
 
 /** O convite como um convidado abriria, montado com o que está no painel. Nada do que for tocado nele é gravado. */
 export function comoConvidado(d) {
   const e = d.evento, c = d.convites[0] ?? { id: 'teste', nome: 'Convidado de teste', pessoas: [{ id: 'teste', nome: 'Convidado de teste', restricao: null }] };
   const ocupadas = [...ocupacao(d.convites.slice(1), d.salao).values()].map(({ pessoa: p, estado }) => ({ mesaId: p.mesaId, cadeira: p.cadeira, nome: e.mostrarNomes && estado === 'confirmada' ? primeiroNome(p.nome) : null, confirmada: estado === 'confirmada' }));
-  return { hoje: d.hoje, aberto: !!e.data && d.hoje <= (e.confirmarAte && e.confirmarAte < e.data ? e.confirmarAte : e.data), salao: temPlano(d, 'FestaCompleta') && d.salao.some((p) => p.lugares > 0) ? { pecas: d.salao, escolher: e.escolherLugar, ocupadas } : null, casamento: e, convite: { ...c, respondido: false, recado: null, comoPresentear: e.pix ? null : e.comoPresentear, pix: e.pix && { nome: d.exemplo ? 'Marina Alves, pessoa inventada' : e.pix.nome }, pessoas: c.pessoas.map((p) => ({ ...p, resposta: 'Pendente', mesaId: null, cadeira: null })), promessas: [] },
+  return { hoje: d.hoje, aberto: !!e.data && d.hoje <= (e.confirmarAte && e.confirmarAte < e.data ? e.confirmarAte : e.data), salao: temPlano(d, 'FestaCompleta') && d.salao.some((p) => p.lugares > 0) ? { pecas: d.salao, escolher: e.escolherLugar, ocupadas } : null, casamento: { ...e, album: albumDoConvite(d) }, convite: { ...c, respondido: false, recado: null, comoPresentear: e.pix ? null : e.comoPresentear, pix: e.pix && { nome: d.exemplo ? 'Marina Alves, pessoa inventada' : e.pix.nome }, pessoas: c.pessoas.map((p) => ({ ...p, resposta: 'Pendente', mesaId: null, cadeira: null })), promessas: [] },
     presentes: d.presentes.map((p) => ({ ...p, livres: p.partes - p.promessas.reduce((s, x) => s + x.partes, 0) })) };
 }

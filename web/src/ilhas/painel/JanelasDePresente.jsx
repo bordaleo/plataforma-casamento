@@ -1,21 +1,13 @@
 import { useMemo, useRef, useState } from 'react';
 import { catalogo, outrasFotos } from '../../lib/catalogo.js';
 import { enviar } from '../../lib/api.js';
+import { reduzir } from '../../lib/foto.js';
 import { lerReais, reais } from '../../lib/contas.js';
 import { mesComAno } from '../../lib/festa.js';
 import { dia, juntar } from '../../lib/frases.js';
 import { LIVRE, campos, comoPresente, comparar, daFesta, dadas, divisaoBoa, doCatalogo, fotoDe, gostos, mesmoProduto, montarLista, paraALista, paraEnviar, parecidoCom, parteDe } from '../../lib/presentes.js';
 import { paraWhatsApp } from '../../lib/festa.js';
 import { Apagar, Formulario } from './Janela.jsx';
-
-/** Diminui a foto antes de enviar: a do celular tem vários megas, e a tela usa 1000 pontos. */
-async function reduzir(arquivo) {
-  const im = await createImageBitmap(arquivo), escala = Math.min(1, 1000 / Math.max(im.width, im.height)), tela = document.createElement('canvas');
-  [tela.width, tela.height] = [Math.round(im.width * escala), Math.round(im.height * escala)];
-  const pincel = tela.getContext('2d'); pincel.fillStyle = '#fff'; pincel.fillRect(0, 0, tela.width, tela.height); pincel.drawImage(im, 0, 0, tela.width, tela.height);
-  const blob = await new Promise((ok) => tela.toBlob(ok, 'image/jpeg', .85));
-  return { arquivo: new File([blob], 'presente.jpg', { type: 'image/jpeg' }), previa: tela.toDataURL('image/jpeg', .85) };
-}
 
 function Fotos({ foto, escolher, fechar }) {
   const [erro, setErro] = useState('');

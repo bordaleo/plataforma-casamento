@@ -1,4 +1,5 @@
 // O painel de exemplo funciona de verdade, só que em memória: nada é enviado nem gravado. As recusas são as mesmas do servidor.
+import { maximoDeFotos } from './album.js';
 import { juntarVisual } from './visuais.js';
 import { lerReais, situacao } from './contas.js';
 import { erros } from './erros.js';
@@ -131,6 +132,9 @@ const rotas = [
   }) })],
   [/^\/convites\/([^/]+)\/mover$/, (d, c, id) => ({ ...d, convites: mover(d.convites, id, c.para) })],
   [/^\/convites\/([^/]+)\/excluir$/, (d, c, id) => (d.presentes.some((p) => p.promessas.some((x) => x.conviteId === id)) ? falha('promessa') : { ...d, convites: sem(d.convites, id) })],
+  [/^\/album$/, (d, c) => (d.album.length >= maximoDeFotos ? falha('muitasfotos') : { ...d, album: [...sem(d.album, c.id), { id: c.id ?? novoId(), foto: c.previa, proporcao: Number(c.proporcao) || 1000 }] })],
+  [/^\/album\/([^/]+)\/mover$/, (d, c, id) => ({ ...d, album: mover(d.album, id, c.para) })],
+  [/^\/album\/([^/]+)\/excluir$/, (d, c, id) => ({ ...d, album: sem(d.album, id) })],
   [/^\/presentes$/, (d, c) => ({ ...d, presentes: [...d.presentes, { id: c.id ?? novoId(), foto: null, promessas: [], ...semChave(lerPresente(c, d.hoje)) }] })],
   [/^\/presentes\/varios$/, (d, c) => ({ ...d, presentes: [...d.presentes, ...JSON.parse(c.lista).map((x) => ({ id: x.id, promessas: [], ...semChave(lerPresente(x, d.hoje)) }))] })],
   [/^\/presentes\/([^/]+)\/foto$/, (d, c, id) => ({ ...d, presentes: trocar(d.presentes, id, (p) => ({ ...p, foto: c.previa })) })],

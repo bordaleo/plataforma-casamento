@@ -3,7 +3,9 @@ import { useEffect, useRef, useState } from 'react';
 import { camposDoSite, mexer, oQueFalta, rascunhoDe, siteDe } from '../../lib/site.js';
 import { juntarVisual, lerVisual, mudarVisual } from '../../lib/visuais.js';
 import { faltaParaOVisual } from '../../lib/planos.js';
+import { albumDoConvite } from '../../lib/album.js';
 import { marca } from '../../lib/marca.js';
+import Album from './Album.jsx';
 import EscolherVisual from './EscolherVisual.jsx';
 import Site from '../casamento/Site.jsx';
 import { Formulario } from './Janela.jsx';
@@ -17,7 +19,7 @@ const noAr = {}, naTela = new Set();
 /** O casamento que esta tela mostra agora, ou null se ela não está aberta. */
 let mostrando = null;
 
-export default function NossoSite({ d, abrir, agir }) {
+export default function NossoSite({ d, abrir, agir, avisar }) {
   const e = d.evento, [, refazer] = useState(0);
   const rascunho = rascunhoDe(porSalvar[e.id], e), falta = Object.keys(rascunho).length > 0, v = { ...siteDe(e), ...rascunho, visual: juntarVisual(e.visual, rascunho.visual) };
   const anotar = (r) => { porSalvar[e.id] = r; for (const f of naTela) f(); };
@@ -52,7 +54,7 @@ export default function NossoSite({ d, abrir, agir }) {
   useEffect(() => { if (!falta) return; const f = (x) => x.preventDefault(); addEventListener('beforeunload', f); return () => removeEventListener('beforeunload', f); }, [falta]);
   const [copiou, setCopiou] = useState(false);
   const exemplo = '/casamento' + (e.visual ? '?' + e.visual : ''), link = d.exemplo ? location.origin + exemplo : `${location.origin}/c/${e.endereco}`;
-  const mostra = { hoje: d.hoje, convite: null, casamento: v, presentes: d.presentes.map((p) => ({ ...p, livres: p.partes - p.promessas.reduce((s, x) => s + x.partes, 0) })) };
+  const mostra = { hoje: d.hoje, convite: null, casamento: { ...v, album: albumDoConvite(d) }, presentes: d.presentes.map((p) => ({ ...p, livres: p.partes - p.promessas.reduce((s, x) => s + x.partes, 0) })) };
   return (
     <>
       <header className="cabeca-da-tela"><h1>{e.publicado ? <>O site está no ar<Pt /></> : <>O convite é um site só de vocês<Pt /></>}</h1>
@@ -76,7 +78,7 @@ export default function NossoSite({ d, abrir, agir }) {
             {!e.data && <p className="miudo">Para pôr no ar, falta a data. <button type="button" className="elo" onClick={() => abrir({ tipo: 'ajustes' })}>Escolher a data</button></p>}
           </Formulario>
           {d.planos?.ligados && e.assinatura && <p className="miudo">No fim do convite aparece “Feito com {marca.nome}”. Nos planos pagos, não. <a className="elo" href="#planos">Ver os planos</a></p>}
-          <button className="quieto" onClick={() => abrir({ tipo: 'ajustes' })}>{e.foto ? 'Trocar a foto' : 'Pôr a foto de vocês'}</button>
+          <Album key={e.id} d={d} abrir={abrir} agir={agir} avisar={avisar} />
         </div>
         <figure className="aparelho" id="previa-do-convite"><div tabIndex="0" role="region" aria-label="Prévia do site"><div inert><Site dados={mostra} /></div></div><figcaption>{falta ? 'Prévia. Ainda não salvo.' : 'Como fica no celular'}</figcaption>
           <p className="botoes da-previa"><button type="button" className="quieto" onClick={() => { const s = document.getElementById('cara-do-convite'); s.scrollIntoView({ block: 'start' }); s.querySelector('h2').focus({ preventScroll: true }); }}>Voltar aos ajustes</button>{falta && <button className="botao" form="nosso-site" onClick={(x) => { daPrevia.current = x.currentTarget.form.checkValidity(); }}>Salvar</button>}</p></figure>
