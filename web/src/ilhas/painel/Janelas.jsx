@@ -128,6 +128,7 @@ function Ajustes({ d, agir, sair, ir }) {
         {d.evento.pessoas.length < 2 && !link && <><p>Para chamar a outra pessoa do casal, criem um link. Os links antigos não valem mais.</p><button type="button" className="botao" onClick={novoLink}>Criar o link</button></>}
         {erroDoLink && <p className="erro" role="alert">{erroDoLink}</p>}
         <button className="quieto" onClick={sair}>Sair da conta</button></section>
+      {!d.exemplo && <section className="contrato-do-item"><h3>Apagar a minha conta</h3><p>{d.evento.pessoas.length > 1 ? 'Vale só para você. O casamento continua com quem fica.' : 'Apaga também este casamento inteiro.'} Antes, a página mostra o que some.</p><a className="quieto" href="/apagar-conta">Ver o que some</a></section>}
     </>
   );
 }

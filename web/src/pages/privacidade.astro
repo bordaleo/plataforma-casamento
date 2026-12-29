@@ -14,6 +14,9 @@ const partes = [
   ['A consulta de CNPJ', 'Quando vocês pedem, o nosso servidor pergunta à BrasilAPI, um serviço gratuito, o que o cadastro público diz daquela empresa. Só o CNPJ sai daqui. A resposta aparece na tela e não fica guardada. O CNPJ que vocês escreverem continua junto do fornecedor.'],
   ['As empresas que usamos', 'O site fica nos servidores da Render, e o que vocês escrevem fica no banco de dados da Neon, os dois nos Estados Unidos. As fotos que vocês enviam ficam na Cloudinary. A Brevo entrega os nossos e-mails e, para isso, recebe o endereço e o texto de cada um. As taxas do CDI e da poupança vêm do Banco Central, e nada de vocês vai nessa consulta. Os botões de mapa, WhatsApp e busca abrem outros sites, e só quando alguém toca neles.'],
   ['O lembrete na agenda', 'Quando o convidado pede, o celular dele recebe um arquivo com o valor, o mês e o link do convite. Se a agenda dele sincroniza com outro serviço, o lembrete vai junto.'],
+  ['Quando alguém apaga a conta', 'Cada pessoa apaga a própria, em Ajustes. Na hora somem o nome, o e-mail e a senha dela. O casamento que só tinha essa pessoa some inteiro, com a lista de convidados e as respostas, e as fotos saem logo depois. O casamento que tem mais alguém continua com quem fica, com o que já estava anotado. Por algum tempo, as empresas que usamos ainda podem ter cópias de segurança e registros de e-mails enviados.'],
+  ['Se você é convidado', 'Quem escreveu o seu nome aqui foi o casal. Você pode pedir a ele, ou à gente pela página de contato, para ver, corrigir ou tirar o que é seu.'],
+  ['A página de contato', 'A mensagem e o e-mail que você escreve vão para o e-mail de quem cuida do site. Aqui não fica cópia.'],
   ['No navegador', 'Um cookie mantém vocês dentro da conta por até 14 dias sem uso. O aparelho também lembra os números que puseram no site até eles chegarem à conta, qual casamento estava aberto, as dicas que dispensaram e o convite de quem parou para trocar a senha. A resposta de uma reunião que ainda não foi salva espera no aparelho, mesmo depois de sair da conta. Não há anúncio nem rastreador.'],
 ];
 ---
@@ -22,6 +25,7 @@ const partes = [
   <main class="lisa">
     <h1>O que é de vocês continua de vocês<i class="pt">.</i></h1>
     <dl>{partes.map(([t, x]) => <div><dt>{t}</dt><dd>{x}</dd></div>)}</dl>
+    <p class="miudo"><a class="elo" href="/contato">Falar com a gente</a> ou <a class="elo" href="/apagar-conta">apagar a conta</a>.</p>
   </main>
   <Fim />
 </Base>

@@ -39,7 +39,7 @@ export default function Entrada({ criar = false }) {
         {criar && <small>Pelo menos 10 letras ou números.</small>}</label>
       <p className="erro" role="alert">{erro}</p>
       <button className="botao" disabled={indo}>{indo ? 'Um instante' : criar ? 'Criar nossa conta' : 'Entrar'}</button>
-      {criar && <p className="miudo">É grátis e não pede cartão. O dinheiro continua no banco de vocês; aqui vocês só anotam. <a className="elo" href="/privacidade">O que a gente guarda</a></p>}
+      {criar && <p className="miudo">É grátis e não pede cartão. O dinheiro continua no banco de vocês; aqui vocês só anotam. Ao criar a conta, você concorda com os <a className="elo" href="/termos" target="_blank">termos de uso</a> e a <a className="elo" href="/privacidade" target="_blank">privacidade</a>.</p>}
     </form>
   );
 }

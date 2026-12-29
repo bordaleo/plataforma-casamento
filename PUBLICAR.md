@@ -21,6 +21,7 @@ No ar para teste desde 28/12/2026, em https://daqui-ao-altar.onrender.com, no ca
 | `EnderecoPublico` | `https://endereco-do-site`, sem barra no fim | O site não sobe |
 | `Email__Remetente` | um e-mail já confirmado no Brevo | Nenhum e-mail sai: **ninguém consegue abrir conta nova** nem criar outra senha |
 | `Brevo__ApiKey` | chave de API do Brevo, só deste projeto | Igual |
+| `Contato__Email` | o e-mail que recebe as mensagens da página de contato; não aparece no site | Igual |
 | `Cloudinary__Nuvem` | nome da nuvem | A foto não é guardada, e o casal é avisado |
 | `Cloudinary__Chave` | só números | Igual |
 | `Cloudinary__Segredo` | letras e números | Igual |
@@ -59,7 +60,7 @@ Conferidos nas páginas do Render e do Neon em 27/12/2026.
 
 ## O que segura a publicação
 
-- **Antes de abrir para qualquer pessoa:** faltam termos de uso, um contato e o botão de apagar a conta, e o dono precisa aprovar o texto de `/privacidade`. Até lá, o endereço é só para teste, com poucos convidados avisados.
+- **Antes de abrir para qualquer pessoa:** o dono precisa aprovar os textos de `/termos` e `/privacidade` e dizer quem responde pelo site (nome ou empresa), e `Contato__Email` precisa estar preenchido. Até lá, o endereço é só para teste, com poucos convidados avisados.
 - **Chaves:** as do Brevo e do Cloudinary, criadas pelo dono. Sem a do Brevo, ninguém consegue abrir conta nova.
 
 ## O que ainda não foi testado

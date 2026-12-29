@@ -32,7 +32,7 @@ export function Janela({ titulo, larga, fechar, children }) {
 }
 
 /** `enviar` recebe os campos; se lançar erro, a mensagem aparece e nada se perde. O id evita gravar duas vezes o mesmo envio. `escolha` é o que a pessoa escolheu fora do formulário: quando muda, o erro antigo sai. `mudou` avisa de mudança feita por botão, que não é campo do formulário. */
-export function Formulario({ enviar, botao, rodape, mudou, escolha, nome, children }) {
+export function Formulario({ enviar, botao, fazendo = 'Salvando', rodape, mudou, escolha, nome, children }) {
   const [erro, setErro] = useState('');
   const [indo, setIndo] = useState(false);
   const id = useRef(null);
@@ -51,7 +51,7 @@ export function Formulario({ enviar, botao, rodape, mudou, escolha, nome, childr
     try { await enviar({ ...Object.fromEntries(new FormData(form)), id: id.current }); form.removeAttribute('data-mexeu'); id.current = null; } catch (x) { setErro(x.message); }
     setIndo(false);
   }
-  return <form className="formulario" id={nome} method="post" data-mudou={mudou ? '' : undefined} onSubmit={mandar} onInput={limpar} onClick={(e) => { if (e.target.closest('button')?.type === 'button') limpar(); }}>{children}{rodape !== undefined ? <div className="pe-da-janela">{rodape}<p className="erro" role="alert">{erro}</p><button className="botao" disabled={indo}>{indo ? 'Salvando' : botao}</button></div> : <><p className="erro" role="alert">{erro}</p><button className="botao" disabled={indo}>{indo ? 'Salvando' : botao}</button></>}</form>;
+  return <form className="formulario" id={nome} method="post" data-mudou={mudou ? '' : undefined} onSubmit={mandar} onInput={limpar} onClick={(e) => { if (e.target.closest('button')?.type === 'button') limpar(); }}>{children}{rodape !== undefined ? <div className="pe-da-janela">{rodape}<p className="erro" role="alert">{erro}</p><button className="botao" disabled={indo}>{indo ? fazendo : botao}</button></div> : <><p className="erro" role="alert">{erro}</p><button className="botao" disabled={indo}>{indo ? fazendo : botao}</button></>}</form>;
 }
 
 /** Botão que pede um segundo toque antes de apagar. */

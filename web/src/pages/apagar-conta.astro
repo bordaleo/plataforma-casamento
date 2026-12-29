@@ -1,0 +1,10 @@
+---
+import '../estilos/site.css';
+import Base from '../layouts/Base.astro';
+import Logo from '../partes/Logo.astro';
+import ApagarConta from '../ilhas/ApagarConta.jsx';
+---
+<Base titulo="Apagar a conta">
+  <header class="topo"><Logo /></header>
+  <main class="lisa curta"><ApagarConta client:load /></main>
+</Base>

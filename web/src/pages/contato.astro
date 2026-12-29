@@ -1,0 +1,17 @@
+---
+import '../estilos/site.css';
+import Base from '../layouts/Base.astro';
+import Logo from '../partes/Logo.astro';
+import Fim from '../partes/Fim.astro';
+import Contato from '../ilhas/Contato.jsx';
+---
+<Base titulo="Contato" descricao="Dúvidas, problemas e pedidos sobre os dados de vocês.">
+  <header class="topo"><Logo /><div class="topo-fim"><a href="/entrar">Entrar</a></div></header>
+  <main class="lisa curta">
+    <h1>Falem com a gente<i class="pt">.</i></h1>
+    <p>Dúvida, problema ou pedido sobre os seus dados, inclusive se você é convidado de alguém.</p>
+    <Contato client:load />
+    <p class="miudo">Para mudar a resposta de um convite, abra o link dele ou fale com o casal. Para apagar a conta, não precisa pedir: <a class="elo" href="/apagar-conta">apague por aqui</a>.</p>
+  </main>
+  <Fim />
+</Base>

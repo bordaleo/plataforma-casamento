@@ -78,7 +78,7 @@ function Primeiro({ nome, pronto }) {
   return <main className="primeiro"><h1>{nome ? `Oi, ${nome}.` : 'Oi.'} Quem vai casar?</h1><p>Quem casa com você já começou a conta? Abra o link que recebeu, em vez de começar outra.</p><Formulario botao="Começar" enviar={async (c) => pronto(await comecar(c, conta, nome))}>
     {conta && <label className="marcar"><input type="checkbox" name="levar" defaultChecked /> Levar a conta que montei no site: {reais(conta.guardado)} e {conta.itens.length} itens</label>}
     <label>Nomes do casal<input name="nome" maxLength="120" placeholder="Marina e Davi" required /></label><label>Data<input name="data" type="date" defaultValue={dia} /><small>{dia ? 'Um palpite, pelos meses que vocês puseram no site. Troquem ou deixem em branco.' : 'Se ainda não sabem, deixem em branco.'}</small></label>
-    <label>Quanto querem juntar<span className="com-cifra">R$<input name="meta" inputMode="decimal" placeholder="38.000" /></span><small>Um chute serve. Dá para mudar quando quiserem.</small></label></Formulario></main>;
+    <label>Quanto querem juntar<span className="com-cifra">R$<input name="meta" inputMode="decimal" placeholder="38.000" /></span><small>Um chute serve. Dá para mudar quando quiserem.</small></label></Formulario><p className="miudo"><a className="elo" href="/apagar-conta">Apagar a minha conta</a></p></main>;
 }
 
 export default function Painel() {

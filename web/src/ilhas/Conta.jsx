@@ -49,7 +49,7 @@ export function ConfirmarEmail() {
     try { await enviar('/conta/email', c); } catch (x) { if (x.codigo !== 'mesmoemail' || eu.email.toLowerCase() === c.email.trim().toLowerCase()) throw x; }
     if (await abrir()) { setTrocando(false); setMandou(true); setErro(''); socorro(); setRecado('E-mail corrigido.'); }
   };
-  const outraConta = () => <p><a className="elo" href={'/entrar?' + new URLSearchParams({ voltar: voltar() })}>Entrar com outra conta</a></p>;
+  const outraConta = () => <p><a className="elo" href={'/entrar?' + new URLSearchParams({ voltar: voltar() })}>Entrar com outra conta</a> ou <a className="elo" href="/apagar-conta">apagar esta</a></p>;
   if (falhou) return <><p>Não deu para abrir. Pode ser a conexão.</p><button type="button" className="botao" onClick={abrir}>Tentar de novo</button></>;
   if (!eu) return <p role="status">Abrindo</p>;
   if (trocando) return <><Formulario key="email" botao="Usar este e-mail" enviar={trocar}><label>E-mail certo<input name="email" type="email" maxLength="254" autoComplete="email" defaultValue={eu.email} required autoFocus /></label></Formulario><button type="button" className="quieto" onClick={() => setTrocando(false)}>Voltar</button>{outraConta()}</>;
