@@ -40,7 +40,13 @@ public static class RotasDoAlbum
             if (await db.Album.AnyAsync(f => f.Id == id, ct)) return Salvo(eventoId);   // o mesmo envio, repetido
             if (await db.Album.CountAsync(ct) >= Maximo) return Erro(eventoId, "muitasfotos");
             // A foto sobe antes de travar o casamento: o serviço de fora pode demorar, e os outros pedidos não esperam por ele.
-            if (await fotos.Tentar(eventoId, bytes, id, registro, ct, IFotos.Album) is not { } endereco) return Erro(eventoId, "fotofora");
+            // Daqui em diante não depende mais do navegador: se a pessoa fechar a página, a foto termina de entrar e aparece no painel.
+            if (await fotos.Tentar(eventoId, bytes, id, registro, CancellationToken.None, IFotos.Album) is not { } endereco)
+            {
+                // Sem resposta, a foto pode ter chegado lá mesmo assim.
+                if (!await db.Album.AnyAsync(f => f.Id == id)) await fotos.TentarApagar(eventoId, id, IFotos.Album, registro);
+                return Erro(eventoId, "fotofora");
+            }
             var sobra = "sumiu";
             await using (var t = await db.Database.BeginTransactionAsync(CancellationToken.None))
                 if (await acesso.EsperarAVez())
@@ -49,7 +55,7 @@ public static class RotasDoAlbum
                     sobra = !planos.TemAlbum(acesso.Evento!) ? "plano" : await db.Album.CountAsync() >= Maximo ? "muitasfotos" : "";
                     if (sobra == "")
                     {
-                        db.Add(new FotoDoAlbum { Id = id, Endereco = endereco, Proporcao = int.TryParse(campos["proporcao"], out var p) ? Math.Clamp(p, 300, 3500) : 1000, Ordem = (await db.Album.MaxAsync(f => (int?)f.Ordem) ?? 0) + 1 });
+                        db.Add(new FotoDoAlbum { Id = id, Endereco = endereco, Proporcao = int.TryParse(campos["proporcao"], out var p) ? Math.Clamp(p, 100, 10_000) : 1000, Ordem = (await db.Album.MaxAsync(f => (int?)f.Ordem) ?? 0) + 1 });
                         try { await db.SaveChangesAsync(CancellationToken.None); await t.CommitAsync(CancellationToken.None); return Salvo(eventoId); }
                         catch (DbUpdateException) { sobra = "fotofora"; }
                     }

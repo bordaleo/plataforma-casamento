@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 
 const PERGUNTA = 'Sair sem salvar o que vocês mudaram?';
 // `data-mexeu` vem do que foi digitado ou escolhido; `data-mudou`, de botões que mudam a conta sem passar por um campo.
@@ -56,11 +56,15 @@ export function Formulario({ enviar, botao, rodape, mudou, escolha, nome, childr
 
 /** Botão que pede um segundo toque antes de apagar. */
 export function Apagar({ children, pergunta, confirma = 'Apagar', agir }) {
-  const [certeza, setCerteza] = useState(false);
+  const [certeza, setCerteza] = useState(false), [indo, setIndo] = useState(false);
   const [erro, setErro] = useState('');
+  const id = useId(), ref = useRef(null), abriu = useRef(false);
+  // O botão tocado dá lugar à pergunta, e a pergunta a ele: quem usa o teclado não perde o lugar.
+  useEffect(() => { if (certeza) { abriu.current = true; ref.current.querySelector('.quieto').focus(); } else if (abriu.current && document.activeElement === document.body) ref.current.querySelector('.quieto').focus(); }, [certeza]);
+  const apagar = async () => { setErro(''); setIndo(true); try { await agir(); } catch (x) { setErro(x.message); } setIndo(false); setCerteza(false); };
   return (
-    <div className="apagar">
-      {certeza ? <><p>{pergunta}</p><button type="button" className="perigo" onClick={() => agir().catch((x) => { setErro(x.message); setCerteza(false); })}>{confirma}</button><button type="button" className="quieto" onClick={() => setCerteza(false)}>Deixar como está</button></>
+    <div className="apagar" ref={ref}>
+      {certeza ? <><p id={id}>{pergunta}</p><button type="button" className="perigo" aria-describedby={id} aria-disabled={indo} onClick={() => !indo && apagar()}>{confirma}</button><button type="button" className="quieto" aria-describedby={id} onClick={() => setCerteza(false)}>Deixar como está</button></>
         : <button type="button" className="quieto" onClick={() => setCerteza(true)}>{children}</button>}
       {erro && <p className="erro" role="alert">{erro}</p>}
     </div>

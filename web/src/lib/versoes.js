@@ -17,9 +17,13 @@ export function comVersao(d, v) {
   return { ...d, salao: v.pecas, convites: d.convites.map((c) => ({ ...c, pessoas: c.pessoas.map(senta) })) };
 }
 
-/** O que muda para quem já confirmou, se esta versão passar a valer: quem perde o lugar e quem troca de mesa. */
+/** Quem confirmou e onde está, no mesmo texto que o servidor monta: se não bater, alguém confirmou depois que a tela leu. */
+export const confirmados = (d) => d.convites.flatMap((c) => c.pessoas).filter((p) => p.resposta === 'Vai' && p.mesaId).map((p) => `${p.id}=${p.mesaId}:${p.cadeira}`).sort().join(';');
+
+/** O que muda para quem já confirmou, se esta versão passar a valer: quem perde o lugar, quem troca de mesa e quem só troca de cadeira. */
 export function aoTrocar(d, v) {
-  const mesas = (x) => { const nomes = new Map(x.salao.map((p) => [p.id, p.nome])); return new Map([...ocupacao(x.convites, x.salao).values()].map((o) => [o.pessoa.id, nomes.get(o.pessoa.mesaId)])); };
+  const mesas = (x) => { const nomes = new Map(x.salao.map((p) => [p.id, p.nome])); return new Map([...ocupacao(x.convites, x.salao).values()].map((o) => [o.pessoa.id, { mesa: nomes.get(o.pessoa.mesaId), cadeira: o.pessoa.cadeira }])); };
   const antes = mesas(d), depois = mesas(comVersao(d, v)), vao = d.convites.flatMap((c) => c.pessoas).filter((p) => p.resposta === 'Vai' && antes.has(p.id));
-  return { semLugar: vao.filter((p) => !depois.has(p.id)).map((p) => p.nome), mudam: vao.filter((p) => depois.has(p.id) && depois.get(p.id) !== antes.get(p.id)).map((p) => p.nome) };
+  const nomes = (serve) => vao.filter((p) => serve(antes.get(p.id), depois.get(p.id))).map((p) => p.nome);
+  return { semLugar: nomes((a, b) => !b), mudam: nomes((a, b) => b && b.mesa !== a.mesa), mudamDeCadeira: nomes((a, b) => b && b.mesa === a.mesa && b.cadeira !== a.cadeira) };
 }

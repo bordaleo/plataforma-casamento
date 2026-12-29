@@ -40,6 +40,10 @@ public class PessoasDaConta(Site site)
         Para(await Mandar(dona, e + "/pix", Chave("dona@exemplo.test")));
         Para(await Mandar(par, e + "/pix", Chave("golpe@exemplo.test")));
         Para(await Mandar(par, e + "/convite/novo", []));
+        Para(await Mandar(par, e + "/buffet", new() { ["link"] = "sim" }));
+        async Task<HttpStatusCode> Buffet(string codigo) => (await site.Abrir().Http.GetAsync("/api/buffet/" + codigo)).StatusCode;
+        var buffet = await site.NoBanco(db => db.Eventos.IgnoreQueryFilters().Where(x => x.Id == id).Select(x => x.CodigoDoBuffet!).SingleAsync());
+        Assert.Equal(HttpStatusCode.OK, await Buffet(buffet));
         var link = S(await Evento(par, e), "convite");
         Assert.Contains("erro=senha", await Tirar(dona, e, dele, "senha errada"));
         Assert.Equal(2, (await Evento(par, e)).GetProperty("membros").GetArrayLength());
@@ -48,6 +52,7 @@ public class PessoasDaConta(Site site)
         Assert.Equal(HttpStatusCode.NotFound, (await par.Http.GetAsync("/api" + e)).StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, (await Mandar(par, e + "/pix", Chave("golpe@exemplo.test"))).StatusCode);
         Assert.Contains("erro=link", Para(await Mandar(par, "/convite/" + link, [])));
+        Assert.Equal(HttpStatusCode.NotFound, await Buffet(buffet));   // o link do buffet também podia estar guardado
         var v = await Evento(dona, e);
         Assert.Equal((1, JsonValueKind.Null, JsonValueKind.Null), (v.GetProperty("membros").GetArrayLength(), v.GetProperty("convite").ValueKind, v.GetProperty("pixNovo").ValueKind));
         Assert.Equal("do…@exemplo.test", S(v.GetProperty("pix"), "chave"));

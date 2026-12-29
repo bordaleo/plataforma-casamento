@@ -91,10 +91,10 @@ function Convite({ d, c, agir }) {
 }
 
 /** Quem entra nesta conta. O servidor diz quem esta pessoa pode tirar: só quem entrou depois dela, com a senha e um segundo toque. */
-function Pessoas({ membros, agir }) {
+function Pessoas({ membros, agir, buffet }) {
   const [saindo, setSaindo] = useState(null), dona = membros.find((m) => m.criou), tira = membros.some((m) => m.podeTirar);
   return <><ul className="contas">{membros.map((m) => <li key={m.id}><div><strong>{m.nome}{m.eu && ', você'}</strong>{m.criou && <span>Criou a conta</span>}</div>{m.podeTirar && saindo !== m.id && <button type="button" className="quieto" onClick={() => setSaindo(m.id)} aria-label={`Tirar ${m.nome} da conta`}>Tirar da conta</button>}
-      {saindo === m.id && <div className="tirar-pessoa"><p>{m.nome} perde o acesso na hora. Os avisos passam a ir só para quem fica. O que {m.nome} anotou continua aqui.</p>
+      {saindo === m.id && <div className="tirar-pessoa"><p>{m.nome} perde o acesso na hora. Os avisos passam a ir só para quem fica. O que {m.nome} anotou continua aqui.{buffet && ' O link do buffet é desligado, porque essa pessoa pode ter guardado. Depois, criem outro em Mesas.'}</p>
         <Formulario botao={`Tirar ${m.nome} agora`} enviar={(c) => agir(`/pessoas/${m.id}/tirar`, { senha: c.senha }, { manter: true, recado: `${m.nome} saiu da conta.` })}><label>A sua senha<input name="senha" type="password" autoComplete="current-password" required autoFocus /></label></Formulario>
         <button type="button" className="quieto" onClick={() => setSaindo(null)}>Deixar como está</button></div>}</li>)}</ul>
     {!dona?.eu && <p className="miudo">{dona ? `Só ${dona.nome}, que criou a conta, pode tirar alguém daqui.` : 'Quem está na conta há mais tempo pode tirar quem entrou depois. Entre quem está desde o começo, um não tira o outro.'}</p>}
@@ -121,7 +121,7 @@ function Ajustes({ d, agir, sair, ir }) {
         <label className="quieto escolher">{d.evento.foto ? 'Trocar a foto' : 'Escolher uma foto'}<input type="file" accept="image/jpeg,image/png,image/webp"
           onChange={(e) => { const foto = e.target.files[0]; e.target.value = ''; setErro(''); if (foto) agir('/foto', { foto }, { manter: true, recado: 'Foto trocada.' }).catch((x) => setErro(x.message)); }} /></label>
         {erro && <p className="erro" role="alert">{erro}</p>}</section>
-      <section className="contrato-do-item"><h3>Quem cuida desta conta</h3>{d.evento.membros?.length > 1 ? <Pessoas membros={d.evento.membros} agir={agir} /> : <p>{d.evento.pessoas.join(' e ')}</p>}
+      <section className="contrato-do-item"><h3>Quem cuida desta conta</h3>{d.evento.membros?.length > 1 ? <Pessoas membros={d.evento.membros} agir={agir} buffet={!!d.buffet} /> : <p>{d.evento.pessoas.join(' e ')}</p>}
         {d.evento.pessoas.length < 2 && link && <><p>Mandem este link só para a outra pessoa do casal. Ele funciona uma vez.</p><input className="link" readOnly value={link} aria-label="Link do convite" onFocus={(e) => e.target.select()} />
           <div className="apagar"><button className="botao" onClick={() => navigator.clipboard?.writeText(link).then(() => setCopiou(true), () => {})}>{copiou ? 'Link copiado' : 'Copiar o link'}</button>
             <button type="button" className="quieto" onClick={novoLink}>Trocar o link</button></div></>}
@@ -209,10 +209,10 @@ export default function Janelas({ qual, abrir: abrirOutra, d, s, eu, ir: irPara,
     <label className="marcar"><input type="checkbox" name="nomes" value="sim" defaultChecked={d.evento.mostrarNomes} /> Mostrar aos convidados quem já sentou</label><p className="miudo">Aparece só o primeiro nome, e só de quem confirmou.</p></Formulario></Janela>;
   if (qual.tipo === 'buffet') return <Janela titulo="O link do buffet" fechar={fechar}><LinkDoBuffet d={d} agir={agir} /></Janela>;
   const versao = qual.tipo.startsWith('versao') && d.versoes.find((v) => v.id === qual.id);
-  if (qual.tipo === 'versao-nova') return <Janela titulo="Outra versão do salão" fechar={fechar}><NovaVersao d={d} agir={agir} abriu={qual.abriu} /></Janela>;
+  if (qual.tipo === 'versao-nova') return <Janela titulo="Outra versão do salão" fechar={fechar}><NovaVersao d={d} agir={agir} abriu={qual.abriu} fechar={fechar} avisar={avisar} /></Janela>;
   if (qual.id && qual.tipo.startsWith('versao') && !versao) return <Janela titulo="Esta versão saiu daqui" fechar={fechar}><p>Quem cuida da conta com vocês apagou agora há pouco.</p></Janela>;
-  if (qual.tipo === 'versao-usar') return <Janela titulo={`Usar “${versao.nome}”?`} fechar={fechar}><UsarVersao d={d} v={versao} agir={agir} fechar={fechar} usou={qual.usou} /></Janela>;
-  if (qual.tipo === 'versao-nome') return <Janela titulo={versao ? versao.nome : 'O salão que vale'} fechar={fechar}><NomeDaVersao d={d} v={versao || undefined} agir={agir} apagou={qual.apagou} /></Janela>;
+  if (qual.tipo === 'versao-usar') return <Janela titulo={`Usar “${versao.nome}”?`} fechar={fechar}><UsarVersao d={d} v={versao} agir={agir} fechar={fechar} avisar={avisar} usou={qual.usou} vai={qual.vai} /></Janela>;
+  if (qual.tipo === 'versao-nome') return <Janela titulo={versao ? versao.nome : 'O salão que vale'} fechar={fechar}><NomeDaVersao key={versao ? versao.numero : 0} d={d} v={versao || undefined} agir={agir} apagou={qual.apagou} vai={qual.vai} /></Janela>;
   if (qual.tipo === 'saldo') return <Janela titulo="Conferir o saldo" fechar={fechar}><Saldo d={d} s={s} agir={agir} /></Janela>;
   if (qual.tipo === 'plano') return <Janela titulo="O combinado de vocês" fechar={fechar}><Plano d={d} s={s} agir={agir} /></Janela>;
   if (qual.tipo === 'ver-aporte' && aporte) return <Janela titulo={reais(aporte.valor)} fechar={fechar}><p>{{ Rendimento: 'Rendeu', Retirada: 'Saiu da conta', Inicial: 'Vocês já tinham' }[aporte.tipo] ?? `${aporte.quem} ${/ e |^Os dois$/.test(aporte.quem) ? 'guardaram' : 'guardou'}`} em {dia(aporte.data)}.{aporte.nota && ` ${aporte.nota}.`}</p>{aporte.presente ? <p>Veio da lista de presentes. Para corrigir, vão em Presentes.</p> : aporte.tipo !== 'Retirada' && <Formulario botao="Corrigir" enviar={(c) => agir('/aportes', { ...c, id: aporte.id, tipo: aporte.tipo ?? 'Guardado' }, { recado: 'Corrigido.' })}><Dinheiro nome="valor" titulo="Quanto" valor={aporte.valor} required /><label>Quem guardou<input name="quem" maxLength="80" defaultValue={aporte.quem} required /></label><label>Quando<input name="data" type="date" max={d.hoje} defaultValue={aporte.data} required /></label><label>De onde veio<input name="nota" maxLength="200" defaultValue={aporte.nota ?? ''} placeholder="Opcional" /></label></Formulario>}<Apagar pergunta="O valor sai da conta. Não dá para desfazer." agir={() => agir(`/aportes/${aporte.id}/excluir`)}>Apagar este valor</Apagar></Janela>;

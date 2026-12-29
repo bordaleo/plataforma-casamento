@@ -125,15 +125,22 @@ public class ItensDosPlanos(SiteComPlanos site) : IClassFixture<SiteComPlanos>
         var convite = (await Json(n, "/api" + e)).GetProperty("convites")[0];
         await n.Enviar($"{e}/convites/{S(convite, "id")}", new() { ["nome"] = "Família", ["p_" + pessoas[1]] = "Osmar", ["r_" + pessoas[1]] = "NaoVai" });
         Assert.Equal("erro=versao", await Pede(n, rota + "/usar", new() { ["numero"] = "1" }));
-        Assert.Equal("aviso=salvo", await Pede(n, rota + "/usar", new() { ["numero"] = "2" }));
+        // A Tia Nice confirma: a tela que ainda não sabe disso confere de novo antes de trocar.
+        await n.Enviar($"{e}/convites/{S(convite, "id")}", new() { ["nome"] = "Família", ["p_" + pessoas[0]] = "Tia Nice", ["r_" + pessoas[0]] = "Vai" });
+        Assert.Equal("erro=lugaresmudaram", await Pede(n, rota + "/usar", new() { ["numero"] = "2", ["confirmados"] = "" }));
+        Assert.Equal("aviso=salvo", await Pede(n, rota + "/usar", new() { ["numero"] = "2", ["confirmados"] = $"{pessoas[0]}={mesas[0]}:0" }));
         Assert.Equal(["Tenda:4", "", ""], await Sentados(n, e));
         d = await Json(n, "/api" + e);
         Assert.Equal(("Se chover", "Salão de antes", 3), (S(d.GetProperty("evento"), "nomeDoSalao"), S(Versao(d), "nome"), Versao(d).GetProperty("pecas").GetArrayLength()));
         Assert.Equal("erro=versao", await Pede(n, rota + "/usar", new() { ["numero"] = "2" }));   // o mesmo toque, repetido, não desfaz a troca
+        // Uma tela parada ainda mostra "Se chover" neste id, que agora guarda o salão de antes: ela não apaga nem muda o nome dele.
+        Assert.Equal("erro=versao", await Pede(n, rota + "/excluir", new() { ["numero"] = "2" }));
+        Assert.Equal("erro=versao", await Pede(n, rota, new() { ["numero"] = "2", ["nome"] = "Outro" }));
+        Assert.Equal("Salão de antes", S(Versao(await Json(n, "/api" + e)), "nome"));
 
         Assert.Equal("aviso=salvo", await Pede(n, rota + "/usar", new() { ["numero"] = "3" }));
         Assert.Equal(["Mesa 1:0", "", "Mesa 2:3"], await Sentados(n, e));
-        Assert.Equal("aviso=salvo", await Pede(n, rota + "/excluir", new()));
+        Assert.Equal("aviso=salvo", await Pede(n, rota + "/excluir", new() { ["numero"] = "4" }));
         Assert.Equal(0, (await Json(n, "/api" + e)).GetProperty("versoes").GetArrayLength());
         Assert.Equal(["Mesa 1:0", "", "Mesa 2:3"], await Sentados(n, e));
     }
@@ -161,8 +168,8 @@ public class ItensDosPlanos(SiteComPlanos site) : IClassFixture<SiteComPlanos>
         await Recusa("lugar", Desenho(new[] { Mesa() }, new() { [pessoas[0]] = "a:0", [pessoas[1]] = "a:0" }));
         Assert.Equal(1, Versao(await Json(n, "/api" + e)).GetProperty("numero").GetInt32());
 
-        Assert.Equal("erro=texto", await Pede(n, $"{e}/versoes/{id}", new() { ["nome"] = " " }));
-        Assert.Equal("aviso=salvo", await Pede(n, $"{e}/versoes/{id}", new() { ["nome"] = "Com tenda" }));
+        Assert.Equal("erro=texto", await Pede(n, $"{e}/versoes/{id}", new() { ["numero"] = "1", ["nome"] = " " }));
+        Assert.Equal("aviso=salvo", await Pede(n, $"{e}/versoes/{id}", new() { ["numero"] = "1", ["nome"] = "Com tenda" }));
         Assert.Equal("aviso=salvo", await Pede(n, e + "/salao/nome", new() { ["nome"] = "No jardim" }));
         for (var i = 2; i <= RotasDasVersoes.Maximo; i++) Assert.Equal("aviso=salvo", await Pede(n, e + "/versoes", new() { ["nome"] = "V" + i }));
         Assert.Equal("erro=muitasversoes", await Pede(n, e + "/versoes", new() { ["nome"] = "Mais uma" }));
@@ -226,6 +233,8 @@ public class ItensDosPlanos(SiteComPlanos site) : IClassFixture<SiteComPlanos>
         // Uma semana depois da festa, o link acaba sozinho.
         var (id, ultimo, hoje) = (Guid.Parse(e[3..]), (await Codigo())!, DateOnly.FromDateTime(DateTime.UtcNow.AddHours(-3)));
         Task FestaHa(int dias) => site.NoBanco(db => db.Eventos.Where(x => x.Id == id).ExecuteUpdateAsync(s => s.SetProperty(x => x.Data, hoje.AddDays(-dias))));
+        await site.NoBanco(db => db.Eventos.Where(x => x.Id == id).ExecuteUpdateAsync(s => s.SetProperty(x => x.Data, (DateOnly?)null)));
+        Assert.Equal((HttpStatusCode.NotFound, "erro=buffetsemdata"), (await Abre(ultimo), await Pede(n, e + "/buffet", new() { ["link"] = "sim" })));   // sem data, o prazo não teria fim
         await FestaHa(RotasDoBuffet.DiasDepoisDaFesta);
         Assert.Equal(HttpStatusCode.OK, await Abre(ultimo));
         await FestaHa(RotasDoBuffet.DiasDepoisDaFesta + 1);

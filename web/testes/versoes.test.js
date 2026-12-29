@@ -4,9 +4,9 @@ import { readFileSync } from 'node:fs';
 import { agirNoExemplo } from '../src/lib/agir-no-exemplo.js';
 import { comoBuffet, resumoDoBuffet } from '../src/lib/buffet.js';
 import { mesasNoExemplo, painelDeExemplo } from '../src/lib/painel-exemplo.js';
-import { folhasDe, porFolha, tamanhoDe } from '../src/lib/plaquinhas.js';
+import { folhasDe, linhasDe, porFolha, tamanhoDe } from '../src/lib/plaquinhas.js';
 import { planos } from '../src/lib/planos.js';
-import { aoTrocar, comVersao, desenhoDe, maximoDeVersoes, nomeDoSalao } from '../src/lib/versoes.js';
+import { aoTrocar, comVersao, confirmados, desenhoDe, maximoDeVersoes, nomeDoSalao } from '../src/lib/versoes.js';
 
 const pessoas = (d) => d.convites.flatMap((c) => c.pessoas), sentadas = (d) => pessoas(d).filter((p) => p.mesaId);
 const comUma = () => agirNoExemplo(painelDeExemplo(), '/versoes', { id: 'v', nome: 'Se chover' });
@@ -30,13 +30,24 @@ test('usar troca as duas de lugar, e usar de novo volta ao que era', () => {
 });
 test('antes de trocar, a tela conta quem já confirmou e perde o lugar ou muda de mesa', () => {
   const d = comUma(), [a, b] = sentadas(d).filter((p) => p.resposta === 'Vai'), livre = sentadas(d).find((p) => p.resposta === 'Pendente');
-  assert.deepEqual(aoTrocar(d, d.versoes[0]), { semLugar: [], mudam: [] });
+  assert.deepEqual(aoTrocar(d, d.versoes[0]), { semLugar: [], mudam: [], mudamDeCadeira: [] });
   const outra = { id: 'z', tipo: 'Redonda', nome: 'Mesa nova', lugares: 4, x: 0, y: 0, giro: 0 }, v = { ...d.versoes[0], pecas: [...d.versoes[0].pecas, outra], lugares: { ...d.versoes[0].lugares, [b.id]: 'z:0', [livre?.id]: undefined } }; delete v.lugares[a.id];
-  assert.deepEqual(aoTrocar(d, v), { semLugar: [a.nome], mudam: [b.nome] });
+  assert.deepEqual(aoTrocar(d, v), { semLugar: [a.nome], mudam: [b.nome], mudamDeCadeira: [] });
+  const [mesa] = d.versoes[0].lugares[b.id].split(':'), livres = [...Array(d.salao.find((p) => p.id === mesa).lugares).keys()].map((k) => `${mesa}:${k}`), outro = Object.fromEntries(Object.entries(d.versoes[0].lugares).filter(([, l]) => !livres.includes(l) || l === d.versoes[0].lugares[b.id]));
+  outro[b.id] = livres.find((l) => l !== d.versoes[0].lugares[b.id]); assert.deepEqual(aoTrocar(d, { ...d.versoes[0], lugares: outro }).mudamDeCadeira, [b.nome]);
 });
 test('quem avisou que não vai não volta para a cadeira na outra versão', () => {
   const d = comUma(), alguem = sentadas(d)[0], x = { ...d, convites: d.convites.map((c) => ({ ...c, pessoas: c.pessoas.map((p) => (p.id === alguem.id ? { ...p, resposta: 'NaoVai', mesaId: null, cadeira: null } : p)) })) };
   assert.equal(pessoas(comVersao(x, x.versoes[0])).find((p) => p.id === alguem.id).mesaId, null);
+});
+test('uma tela parada não apaga nem renomeia o salão que a troca guardou no mesmo lugar', () => {
+  const y = agirNoExemplo(comUma(), '/versoes/v/usar', { numero: 1 });
+  for (const [caminho, c] of [['/versoes/v/excluir', {}], ['/versoes/v', { nome: 'X' }]]) assert.throws(() => agirNoExemplo(y, caminho, { ...c, numero: 1 }), { codigo: 'versao' });
+  assert.equal(agirNoExemplo(y, '/versoes/v/excluir', { numero: 2 }).versoes.length, 0);
+});
+test('o retrato de quem confirmou só leva quem vai e tem cadeira', () => {
+  const p = (id, resposta, mesaId, cadeira) => ({ id, resposta, mesaId, cadeira });
+  assert.equal(confirmados({ convites: [{ pessoas: [p('b', 'Vai', 'm', 2), p('a', 'Vai', 'm', 0), p('c', 'Pendente', 'm', 1), p('d', 'Vai', null, null)] }] }), 'a=m:0;b=m:2');
 });
 test('o limite de versões é o mesmo do servidor', () => {
   const cs = readFileSync(new URL('../../src/Plataforma.Web/Rotas/RotasDasVersoes.cs', import.meta.url), 'utf8'); assert.equal(Number(/int Maximo = (\d+)/.exec(cs)[1]), maximoDeVersoes);
@@ -60,6 +71,12 @@ test('as folhas levam todo mundo que tem mesa, uma vez só, e contam quem ficou 
   }
   const l = nomes('lista', true).map((p) => p.nome); assert.deepEqual(l, [...l].sort((a, b) => a.localeCompare(b, 'pt-BR', { sensitivity: 'base' })));
   assert.deepEqual(folhasDe({ ...d, salao: [] }, 'placas'), { folhas: [], fora: 0 });
+});
+test('na lista da entrada, nome e mesa compridos ganham mais linhas e a folha não transborda', () => {
+  assert.deepEqual([['Bia', 'Mesa 1'], ['Maria Aparecida dos Santos', 'Amigos da faculdade do Davi'], ['Maria Fernanda de Vasconcelos Albuquerque', 'Mesa 1']].map(([nome, mesa]) => linhasDe({ nome, mesa })), [1, 2, 3]);
+  const d = painelDeExemplo(), mesa = { id: 'm', tipo: 'Redonda', lugares: 20, nome: 'Amigos da faculdade do Davi', x: 0, y: 0 }, salao = Array.from({ length: 5 }, (_, k) => ({ ...mesa, id: `m${k}` }));
+  const gente = Array.from({ length: 100 }, (_, k) => ({ id: `p${k}`, nome: `Pessoa de nome comprido ${k}`, resposta: 'Vai', mesaId: `m${Math.floor(k / 20)}`, cadeira: k % 20 }));
+  const { folhas } = folhasDe({ ...d, salao, convites: [{ pessoas: gente }] }, 'lista'); assert.deepEqual(folhas.map((f) => f.length), [30, 30, 30, 10]);
 });
 test('nome comprido sai em letra menor', () => {
   assert.deepEqual(['Mesa 12', 'Mesa da família', 'Mesa dos amigos da faculdade', 'Constantinopolitana'].map((x) => tamanhoDe(x, [9, 20])), ['grande', 'medio', 'pequeno', 'pequeno']);

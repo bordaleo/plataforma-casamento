@@ -188,13 +188,15 @@ public static class RotasDeEvento
             await using var t = await db.Database.BeginTransactionAsync();
             if (!await acesso.EsperarAVez()) return Results.NotFound();
             if (await db.Membros.Where(m => m.EventoId == eventoId && m.UsuarioId == usuarioId).ExecuteDeleteAsync() == 0) return Voltar(pagina, "aviso", "salvo");   // o mesmo pedido, repetido
-            await db.Eventos.Where(x => x.Id == eventoId).ExecuteUpdateAsync(s => s.SetProperty(x => x.CodigoConvite, (string?)null));   // a pessoa podia ter guardado o link
+            var tinhaBuffet = acesso.Evento!.CodigoDoBuffet is not null;
+            await db.Eventos.Where(x => x.Id == eventoId).ExecuteUpdateAsync(s => s.SetProperty(x => x.CodigoConvite, (string?)null).SetProperty(x => x.CodigoDoBuffet, (string?)null));   // a pessoa podia ter guardado os links
             var pixDela = await pix.SoltarDe(usuarioId);
             await t.CommitAsync();
             var quem = outro?.Usuario!.Nome ?? "Uma pessoa";
             correio.MandarATodos(e.Membros.Where(m => m.UsuarioId != usuarioId).Select(m => m.Usuario!.Email), "Uma pessoa saiu da conta de vocês",
                 $"Oi.\n\n{quem} não faz mais parte da conta do casamento e não vê nem muda mais nada."
                 + (pixDela ? $"\n\nAtenção: a chave Pix que recebe os presentes agora foi posta por essa pessoa. Abram o {marca.Value.Nome}, confiram a chave em Presentes e, se não for de vocês, tirem." : "")
+                + (tinhaBuffet ? "\n\nO link do buffet também foi desligado, porque essa pessoa podia ter guardado. Criem outro em Mesas e mandem ao buffet." : "")
                 + "\n\nO link de convite antigo não vale mais. Para chamar outra pessoa, criem um novo em Ajustes.");
             return Voltar(pagina, "aviso", "salvo");
         }).RequireRateLimiting("conta");

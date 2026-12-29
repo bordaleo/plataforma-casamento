@@ -7,7 +7,8 @@ import { painelDeExemplo } from '../lib/painel-exemplo.js';
 import { Logo } from './Marca.jsx';
 
 const quinzeMinutos = 15 * 60e3;
-const agora = () => new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+// Com o dia: a folha impressa na segunda não se confunde com a de sexta.
+const agora = () => { const x = new Date(); return `${x.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' })} às ${x.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}`; };
 
 function Pessoa({ p }) {
   return <li data-atencao={p.restricao ? '' : undefined}><span>{p.nome}{!p.confirmada && <small> ainda não respondeu</small>}</span>{p.restricao && <b>{p.restricao}</b>}</li>;
@@ -39,7 +40,7 @@ export default function Buffet() {
       {exemplo && <p className="faixa do-exemplo">Página de exemplo, com um casal inventado.</p>}
       <header><p>{semPrefixo(b.nome)}</p><h1>{vem ? `${vem} ${vem === 1 ? 'pessoa confirmada' : 'pessoas confirmadas'}` : 'Ninguém confirmou ainda'}</h1>
         <p>{[b.data && diaLongo(b.data), b.hora && b.hora.replace(':00', 'h').replace(':', 'h'), b.local].filter(Boolean).join(', ')}{faltam > 0 && <><br />{faltam === 1 ? 'Mais 1 ainda não respondeu.' : `Mais ${faltam} ainda não responderam.`}</>}</p>
-        <div className="buffet-visto"><p role="status">{indo ? 'Atualizando' : erro ? `Sem conexão. Isto é de ${visto}.` : `Atualizado às ${visto}`}</p><button type="button" className="quieto" onClick={buscar} disabled={indo}>Atualizar</button><button type="button" className="quieto" onClick={() => print()}>Imprimir</button></div></header>
+        <div className="buffet-visto"><p role="status">{indo ? 'Atualizando' : erro ? `Sem conexão. Isto é de ${visto}.` : `Atualizado em ${visto}`}</p><button type="button" className="quieto" onClick={buscar} disabled={indo}>Atualizar</button><button type="button" className="quieto" onClick={() => print()}>Imprimir</button></div></header>
       <section className="buffet-atencao"><h2>{comRestricao.length ? 'Atenção no prato' : 'Nenhuma restrição avisada'}</h2>
         {comRestricao.length ? <ul>{comRestricao.map((p, n) => <li key={n}><b>{p.restricao}</b><span>{p.nome}, {p.mesa ?? 'ainda sem mesa'}{!p.confirmada && ', ainda não respondeu'}</span></li>)}</ul> : <p>Se alguém avisar que não come algo, aparece aqui.</p>}</section>
       <section className="buffet-mesas"><h2>Mesa por mesa</h2>

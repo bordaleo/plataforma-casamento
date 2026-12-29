@@ -60,6 +60,11 @@ public static class RotasDasVersoes
         [.. (await RotasDoSalao.Pecas(db)).Select(p => new PecaDaVersao(p.Id.ToString(), p.Tipo, p.Nome, p.Lugares, p.X, p.Y, p.Giro))],
         (await db.Convidados.AsNoTracking().Where(p => p.MesaId != null).Select(p => new { p.Id, p.MesaId, p.Cadeira }).ToListAsync()).ToDictionary(p => p.Id, p => (string?)$"{p.MesaId}:{p.Cadeira}"));
 
+    /// <summary>Quem confirmou e onde está, em um texto só. A tela monta o mesmo em lib/versoes.js.</summary>
+    private static async Task<string> Confirmados(AppDb db) => string.Join(';',
+        (await db.Convidados.AsNoTracking().Where(p => p.Resposta == Resposta.Vai && p.MesaId != null).Select(p => new { p.Id, p.MesaId, p.Cadeira }).ToListAsync())
+        .Select(p => $"{p.Id}={p.MesaId}:{p.Cadeira}").Order(StringComparer.Ordinal));
+
     public static void MapVersoes(this WebApplication app)
     {
         var g = app.MapGroup("/e/{eventoId:guid}").RequireAuthorization().AddEndpointFilter<SomenteMembros>();
@@ -104,6 +109,7 @@ public static class RotasDasVersoes
             if (campos.ContainsKey("nome"))
             {
                 if (!Nome(campos, out var nome)) return Erro(eventoId, "texto");
+                if (Antiga(campos, v)) return Erro(eventoId, "versao");   // depois de uma troca, este id guarda outro salão
                 v.Nome = nome;
             }
             if (campos.ContainsKey("desenho"))
@@ -126,6 +132,8 @@ public static class RotasDasVersoes
             if (await db.Versoes.FirstOrDefaultAsync(x => x.Id == id) is not { } v) return Results.NotFound();
             if (!planos.TemVersoes(e)) return Erro(eventoId, "plano");
             if (Antiga(campos, v)) return Erro(eventoId, "versao");   // também é o mesmo toque, repetido: a troca já aconteceu
+            // A tela disse quem perde o lugar. Se alguém confirmou ou mudou de cadeira depois disso, o casal confere de novo antes de trocar.
+            if (campos.TryGetValue("confirmados", out var visto) && visto != await Confirmados(db)) return Erro(eventoId, "lugaresmudaram");
             var (novo, valia) = (Ler(v.Desenho)!, await OQueVale(db));
 
             await db.Convidados.ExecuteUpdateAsync(s => s.SetProperty(p => p.MesaId, (Guid?)null).SetProperty(p => p.Cadeira, (int?)null));
@@ -144,8 +152,16 @@ public static class RotasDasVersoes
             return Salvo(eventoId);
         });
 
-        // Tirar vale em qualquer plano.
-        g.MapPost("/versoes/{id:guid}/excluir", async (Guid eventoId, Guid id, IFormCollection _, AppDb db) =>
-            await db.Versoes.Where(v => v.Id == id).ExecuteDeleteAsync() == 0 ? Results.NotFound() : Salvo(eventoId));
+        // Tirar vale em qualquer plano. O número confere que é mesmo o salão que a pessoa viu: a troca guarda o que valia neste mesmo id.
+        g.MapPost("/versoes/{id:guid}/excluir", async (Guid eventoId, Guid id, IFormCollection campos, AcessoAoEvento acesso, AppDb db) =>
+        {
+            await using var t = await db.Database.BeginTransactionAsync();
+            if (!await acesso.EsperarAVez() || await db.Versoes.FirstOrDefaultAsync(x => x.Id == id) is not { } v) return Results.NotFound();
+            if (Antiga(campos, v)) return Erro(eventoId, "versao");
+            db.Remove(v);
+            await db.SaveChangesAsync();
+            await t.CommitAsync();
+            return Salvo(eventoId);
+        });
     }
 }

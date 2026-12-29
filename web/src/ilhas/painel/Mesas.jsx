@@ -60,10 +60,25 @@ export default function Mesas(p) {
     ultimo.current = depois ?? { ...antes, versoes: antes.versoes.map((x) => (x.id === v.id ? { ...x, ...novo, numero: x.numero + 1 } : x)) };
     return depois;
   };
-  // Ao trocar de versão a tela é refeita: o foco volta ao botão da que abriu.
-  const aberta = useRef(v?.id); useEffect(() => { if (aberta.current === v?.id) return; aberta.current = v?.id; document.querySelector('.versoes-fila [aria-pressed=true]')?.focus({ preventScroll: true }); }, [v?.id]);
+  // Ao trocar de versão a tela é refeita: o foco volta ao botão da que abriu, e a fila anda até ele aparecer.
+  const aberta = useRef(v?.id); useEffect(() => {
+    const b = document.querySelector('.versoes-fila [aria-pressed=true]'), f = b?.parentElement;
+    if (f) { const x = b.getBoundingClientRect(), y = f.getBoundingClientRect(); f.scrollLeft += x.left + x.width / 2 - y.left - y.width / 2; }
+    if (aberta.current !== v?.id) b?.focus({ preventScroll: true });
+    aberta.current = v?.id;
+  }, [v?.id]);
+  // A outra pessoa apagou ou passou a usar a versão que está aberta aqui: a tela muda para o salão que vale, e isso é dito.
+  const vista = useRef(null), daqui = useRef(false);
+  useEffect(() => {
+    const antes = vista.current; vista.current = v ? { id: v.id, nome: v.nome } : null;
+    if (!antes || naTela[id] !== antes.id || daqui.current) return;
+    if (!v) avisar(`A versão “${antes.nome}” foi apagada. Agora a tela mostra o salão que vale.`);
+    else if (v.nome !== antes.nome && d.evento.nomeDoSalao === antes.nome) avisar(`“${antes.nome}” passou a valer. A tela mostra o salão que vale.`);
+    else return;
+    trocar(null);
+  }, [d, v]);
   const nela = v && { agir: agirNela, fazer: (...a) => agirNela(...a).then(() => true, (x) => { avisar(x.message); return false; }) };
-  return <Salao key={v?.id ?? 'vale'} {...p} {...nela} d={mostra} versao={v} seletor={<Versoes d={d} aberta={v?.id ?? null} trocar={trocar} abrir={p.abrir} />} />;
+  return <Salao key={v?.id ?? 'vale'} {...p} {...nela} d={mostra} versao={v} seletor={<Versoes d={d} aberta={v?.id ?? null} trocar={(x) => { daqui.current = false; trocar(x); }} abrir={p.abrir} vai={(sim) => { daqui.current = sim; }} />} />;
 }
 
 function Salao({ d, s, agir, fazer, abrir, ir, avisar, versao, seletor }) {

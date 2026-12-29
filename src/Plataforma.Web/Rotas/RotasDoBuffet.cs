@@ -15,7 +15,8 @@ public static class RotasDoBuffet
 {
     public const int DiasDepoisDaFesta = 7;
 
-    private static bool Passou(Evento e, DateOnly hoje) => e.Data is { } d && hoje > d.AddDays(DiasDepoisDaFesta);
+    /// <summary>Sem data não há como saber quando acabar: o link espera fechado até ela voltar.</summary>
+    private static bool Passou(Evento e, DateOnly hoje) => e.Data is not { } d || hoje > d.AddDays(DiasDepoisDaFesta);
     internal static bool Aberto(Evento e, Planos planos, DateOnly hoje) => e.CodigoDoBuffet is not null && planos.TemBuffet(e) && !Passou(e, hoje);
 
     public static void MapBuffet(this WebApplication app)
@@ -28,6 +29,7 @@ public static class RotasDoBuffet
             if (campos["link"] == "nao") e.CodigoDoBuffet = null;   // desligar vale em qualquer plano
             else if (campos["link"] != "sim" && campos["link"] != "novo") return Voltar($"/e/{eventoId}", "erro", "texto");
             else if (!planos.TemBuffet(e)) return Voltar($"/e/{eventoId}", "erro", "plano");
+            else if (e.Data is null) return Voltar($"/e/{eventoId}", "erro", "buffetsemdata");
             else if (Passou(e, relogio.Hoje)) return Voltar($"/e/{eventoId}", "erro", "buffetfim");
             // Dois toques em "Criar", ou um em cada celular, ficam com o mesmo link: o primeiro pode já ter sido mandado.
             else if (campos["link"] == "novo" || e.CodigoDoBuffet is null) e.CodigoDoBuffet = NovoSegredo();
