@@ -29,7 +29,7 @@ public static class RotasDoContato
     {
         static string? Dono(IConfiguration c) => c["Contato:Email"]?.Trim() is { Length: > 0 } x ? x : null;
 
-        app.MapGet("/api/contato", (IConfiguration config) => Results.Json(new { aberto = Dono(config) is not null }));
+        app.MapGet("/api/contato", (IConfiguration config) => Results.Json(new { aberto = Dono(config) is not null, responsavel = config["Contato:Responsavel"]?.Trim() is { Length: > 0 } nome ? nome : null }));
 
         app.MapPost("/contato", async (IFormCollection campos, HttpContext http, IConfiguration config, IEnviaEmail servico, CartasDoContato cartas, LimiteDeContato porHora, LimiteDeContatoPorRedeNoDia porRede, LimiteDeContatoPorDia porDia, ILogger<Correio> registro) =>
         {

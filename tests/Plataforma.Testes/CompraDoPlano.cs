@@ -147,6 +147,30 @@ public class CompraDoPlano(SiteComCompra site) : IClassFixture<SiteComCompra>
         Assert.Equal(id, await Id(n, e));
     }
 
+    /// <summary>Os planos à venda sem o ensaio, como será no ar: nenhuma rota dá um plano de graça.</summary>
+    [Fact]
+    public async Task Com_os_planos_ligados_e_sem_o_ensaio_ninguem_ganha_um_plano()
+    {
+        await using var aVenda = site.WithWebHostBuilder(b => b.UseSetting("Planos:Teste", "false"));
+        var n = new Navegador(aVenda.CreateClient(new() { AllowAutoRedirect = false }), site);
+        await n.CriarConta("Lua");
+        var e = (await n.Enviar("/eventos", new() { ["nome"] = "Festa", ["tipo"] = "Casamento", ["data"] = "2090-05-10", ["meta"] = "" })).Destino!;
+        var id = Guid.Parse(e[3..]);
+        Assert.True((await Ler(n, e)).GetProperty("planos").GetProperty("ligados").GetBoolean());
+        var compra = await site.NoBanco(async db =>
+        {
+            db.AbrirEvento(id);
+            var c = new Compra { De = Plataforma.Web.Dominio.Plano.Gratis, Para = Plataforma.Web.Dominio.Plano.FestaCompleta, Valor = 20, CriadaEm = site.Relogio.GetUtcNow().UtcDateTime };
+            db.Add(c);
+            await db.SaveChangesAsync();
+            return c.Id;
+        });
+        Assert.Equal("erro=semcompra", await Pede(n, e + "/plano", new() { ["plano"] = "FestaCompleta" }));
+        Assert.Equal("erro=semcompra", await Comprar(n, e, "FestaCompleta", 2000));
+        foreach (var o in new[] { "ensaio", "cancelar", "desistir" }) Assert.Equal(HttpStatusCode.NotFound, (await n.Enviar($"{e}/plano/compras/{compra}/{o}", new() { ["resposta"] = "pago" })).Status);
+        Assert.Equal(("Gratis", 1), (await Plano(n, e), await Quantas(e, SituacaoDaCompra.Esperando)));
+    }
+
     /// <summary>No servidor de verdade o ensaio não existe, mesmo que alguém ligue a chave por engano: ninguém ganha um plano sem pagar.</summary>
     [Fact]
     public void O_ensaio_nunca_vale_fora_do_computador_de_quem_desenvolve()

@@ -17,8 +17,12 @@ public class TentarDeNovo : IEndpointFilter
             catch (Exception x) when (vez < 4 && (Foi(x, PostgresErrorCodes.DeadlockDetected) || Foi(x, PostgresErrorCodes.ForeignKeyViolation)))
             {
                 c.HttpContext.RequestServices.GetRequiredService<AppDb>().ChangeTracker.Clear();
+                await Folga(vez);
             }
     }
+
+    /// <summary>Uma espera curta e sorteada: se os dois lados repetissem na mesma hora, podiam se travar de novo até as tentativas acabarem.</summary>
+    internal static Task Folga(int vez) => Task.Delay(Random.Shared.Next(20, 100) * vez);
 
     /// <summary>O EF embrulha o erro do banco em um ou dois outros.</summary>
     internal static bool Foi(Exception? x, string codigo)

@@ -22,6 +22,7 @@ No ar para teste desde 28/12/2026, em https://daqui-ao-altar.onrender.com, no ca
 | `Email__Remetente` | um e-mail já confirmado no Brevo | Nenhum e-mail sai: **ninguém consegue abrir conta nova** nem criar outra senha |
 | `Brevo__ApiKey` | chave de API do Brevo, só deste projeto | Igual |
 | `Contato__Email` | o e-mail que recebe as mensagens da página de contato; não aparece no site | Igual |
+| `Contato__Responsavel` | o nome completo de quem responde pelo site; aparece nos termos e na privacidade | As duas páginas não dizem quem responde |
 | `Cloudinary__Nuvem` | nome da nuvem | A foto não é guardada, e o casal é avisado |
 | `Cloudinary__Chave` | só números | Igual |
 | `Cloudinary__Segredo` | letras e números | Igual |
@@ -42,8 +43,10 @@ Conferidos nas páginas do Render e do Neon em 27/12/2026.
 - **O Render pergunta por `/vivo`, que não toca no banco.** `/saude` toca: serve para conferir à mão. Não ponham um vigia automático nele, porque ele gastaria as horas do banco.
 - **O banco grátis tem** 1 GB, 100 CU-horas (a medida de uso do Neon) e 5 GB de tráfego por mês. Se as CU-horas ou o tráfego acabam, ele para até o mês seguinte. Nada é apagado.
 - **O Render também limita o tráfego:** as fotos e páginas saem dele, e o plano Hobby inclui 5 GB por mês. Sem cartão cadastrado, passar disso suspende os serviços grátis até o mês seguinte; com cartão, o excedente pode ser cobrado. Acompanhem em "Billing".
-- **Cópia do banco: é à mão.** O Neon grátis só volta até 6 horas atrás. Façam uma cópia por semana e antes de cada publicação, com o `pg_dump`, que vem no instalador do PostgreSQL, da mesma versão do banco ou mais nova. Ele pede a senha na hora: `pg_dump -W -Fc -f copia.dump "host=SERVIDOR dbname=BANCO user=USUARIO sslmode=require"`. A cópia tem dados de pessoas: fica fora da pasta do projeto e em lugar protegido. **Cada cópia vive no máximo 30 dias**, como a página de privacidade promete: a cada cópia nova, apaguem as que têm mais de três semanas, também da lixeira e da nuvem. Para voltar, em um banco novo e vazio: `pg_restore -W --no-owner -d "host=SERVIDOR dbname=BANCO user=USUARIO sslmode=require" copia.dump`.
-- **Depois de voltar uma cópia, apaguem de novo quem já tinha saído, antes de abrir o site.** Nos registros do Render, procurem "Conta apagada" desde o dia da cópia. Para cada número: `psql -W "host=SERVIDOR dbname=BANCO user=USUARIO sslmode=require" -v pessoa=NUMERO -f src/Plataforma.Web/Dados/apagar-de-novo.sql`. O Render grátis guarda os registros por poucos dias: por isso a cópia é semanal, e antes de cada nova cópia vale anotar os números junto da antiga. Sem os registros, o Brevo mostra para quem foi o e-mail "foi apagada".
+- **Cópia do banco: o Neon grátis só volta até 6 horas atrás.** Quem guarda mais é o `copias.ps1`, no computador do dono. Preparar uma vez: `powershell -ExecutionPolicy Bypass -File .\copias.ps1 -Preparar`, e colar o endereço do banco. Daí em diante, uma tarefa do Windows roda todo dia: faz uma cópia por semana e apaga as que passam de 21 dias, porque a página de privacidade promete **no máximo 30**. Com o computador desligado, ela roda quando ele ligar; as cópias velhas esperam até lá, e a página diz isso. Antes de cada publicação, rodem com `-Agora`. As cópias têm dados de pessoas: não levem para a nuvem nem para outra pasta.
+- **Para voltar uma cópia**, em um banco novo e vazio: `pg_restore -W --no-owner -d "host=SERVIDOR dbname=BANCO user=USUARIO sslmode=require" banco-DATA.dump`.
+- **Depois de voltar, apaguem de novo quem já tinha saído, antes de abrir o site.** Na pasta das cópias há listas `contas-DATA-HORA.txt`. Usem a última **de antes do problema**: quem está no banco que voltou e não está nela apagou a conta depois da cópia. Se faltar gente demais, parem: a lista já saiu do banco estragado, usem uma anterior. Para cada número: `psql -W "host=SERVIDOR dbname=BANCO user=USUARIO sslmode=require" -v pessoa=NUMERO -f src/Plataforma.Web/Dados/apagar-de-novo.sql`. Quem saiu depois da lista escolhida aparece nos registros do Render como "Conta apagada".
+- **Por último,** troquem `ConnectionStrings__Banco` no Render e rodem `copias.ps1 -Preparar` com o endereço do banco novo. Sem isso, a rotina continua copiando o banco antigo.
 
 **Para sair do grátis:** trocar `plan` no `render.yaml` e tocar em "Manual sync", na página do Blueprint. No plano pago, o preparo do banco pode voltar para antes da publicação: tirem `MigrarAoAbrir` e usem `preDeployCommand: dotnet Plataforma.Web.dll --migrar`.
 
@@ -61,7 +64,7 @@ Conferidos nas páginas do Render e do Neon em 27/12/2026.
 
 ## O que segura a publicação
 
-- **Antes de abrir para qualquer pessoa:** o dono precisa aprovar os textos de `/termos` e `/privacidade` e dizer quem responde pelo site (nome ou empresa), e `Contato__Email` precisa estar preenchido. Até lá, o endereço é só para teste, com poucos convidados avisados.
+- **Antes de abrir para qualquer pessoa:** o dono precisa aprovar os textos de `/termos` e `/privacidade` e `Contato__Email` e `Contato__Responsavel` precisam estar preenchidos. Até lá, o endereço é só para teste, com poucos convidados avisados.
 - **Chaves:** as do Brevo e do Cloudinary, criadas pelo dono. Sem a do Brevo, ninguém consegue abrir conta nova.
 
 ## O que ainda não foi testado

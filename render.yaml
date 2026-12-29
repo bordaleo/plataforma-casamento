@@ -34,3 +34,5 @@ services:
         sync: false
       - key: Contato__Email
         sync: false
+      - key: Contato__Responsavel
+        sync: false

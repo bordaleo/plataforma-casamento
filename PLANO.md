@@ -824,6 +824,9 @@ Três planos: Grátis, Cerimônia e Festa Completa. O preço fica na configuraç
 - [ ] 7. Cobrança de verdade pelo Mercado Pago, com devolução em 7 dias e subida pagando a diferença. Depende da empresa, dos termos de uso e do ok do dono
   - [x] Ensaio pronto em 29/12/2026, só em ambiente de desenvolvimento: comprar, recusar, cancelar, pagar, subir pela diferença e desistir em 7 dias. Nenhum dinheiro anda e nenhum serviço é chamado
   - [ ] Falta para valer: conta do Mercado Pago, aviso de pagamento validado, devolução pelo serviço, e o que fazer com a compra de quem apaga a conta dentro dos 7 dias
+  - [ ] Antes de abrir a venda: dinheiro que chega para uma compra vencida ou cancelada fica anotado e é devolvido, e um segundo pagamento da mesma compra não se confunde com aviso repetido
+  - [ ] Antes de abrir a venda: decidir se a subida desconta o que o casal pagou de verdade, e não o preço de hoje (sugestão: o que pagou)
+  - [ ] Antes de abrir a venda: a tela conta que o prazo de desistir da primeira compra acaba antes do prazo da subida
 - [ ] 8. Fim do plano 90 dias depois da festa
 
 A tela só anuncia o que já funciona: os itens 3 a 6 entram nela quando ficarem prontos. (Entraram em 28/12/2026.)

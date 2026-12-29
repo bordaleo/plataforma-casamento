@@ -327,12 +327,14 @@ public class ApagarConta(SiteComPlanos site) : IClassFixture<SiteComPlanos>
             var (presente, codigo) = await site.NoBanco(async db =>
             {
                 await db.Eventos.Where(x => x.Id == id).ExecuteUpdateAsync(s => s.SetProperty(x => x.Endereco, endereco).SetProperty(x => x.Publicado, true));
+                await db.Presentes.IgnoreQueryFilters().Where(p => p.EventoId == id).ExecuteUpdateAsync(s => s.SetProperty(p => p.Partes, 20));   // cabe todo mundo: ninguém para antes da disputa
                 return (await db.Presentes.IgnoreQueryFilters().Where(p => p.EventoId == id).Select(p => p.Id).SingleAsync(), await db.Convites.IgnoreQueryFilters().Where(c => c.EventoId == id).Select(c => c.Codigo).SingleAsync());
             });
-            var (convidado, retrato) = (site.Abrir(), await Retrato(n));
-            await convidado.Token();
+            var retrato = await Retrato(n);
+            var convidados = Enumerable.Range(0, 4).Select(_ => site.Abrir()).ToArray();   // todos juntos, no mesmo presente
+            foreach (var c in convidados) await c.Token();
             Task<string> apagar;
-            Task<(HttpStatusCode Status, string? Destino)> escolher;
+            Task<(HttpStatusCode Status, string? Destino)[]> escolher;
             await using (var escopo = site.Services.CreateAsyncScope())
             {
                 // Com o casamento preso, os dois pedidos se encontram no mesmo ponto.
@@ -341,14 +343,13 @@ public class ApagarConta(SiteComPlanos site) : IClassFixture<SiteComPlanos>
                 await db.Database.ExecuteSqlAsync($"select 1 from \"Eventos\" where \"Id\" = {id} for update");
                 apagar = Apagar(n, retrato);
                 await Task.Delay(400);
-                escolher = Escolher();
+                escolher = Task.WhenAll(convidados.Select(Escolher));
                 await Task.Delay(150);
                 await t.RollbackAsync();
             }
-            async Task<(HttpStatusCode, string?)> Escolher() { var r = await convidado.Enviar($"/c/{endereco}/{codigo}/presentes/{presente}", new() { ["partes"] = "1", ["mes"] = "2080-01", ["id"] = Guid.NewGuid().ToString() }); return (r.Status, r.Destino); }
+            async Task<(HttpStatusCode, string?)> Escolher(Navegador convidado) { var r = await convidado.Enviar($"/c/{endereco}/{codigo}/presentes/{presente}", new() { ["partes"] = "1", ["mes"] = "2080-01", ["id"] = Guid.NewGuid().ToString() }); return (r.Status, r.Destino); }
             Assert.Equal("/", await apagar);
-            var r = await escolher;
-            Assert.True(r.Status == HttpStatusCode.NotFound || r.Destino?.Contains("aviso=prometido") == true, $"{r.Status} {r.Destino}");   // chegou depois, ou gravou antes e saiu junto
+            foreach (var r in await escolher) Assert.True(r.Status == HttpStatusCode.NotFound || r.Destino?.Contains("aviso=prometido") == true, $"{r.Status} {r.Destino}");   // chegou depois, ou gravou antes e saiu junto
             Assert.All(await Linhas(id), x => Assert.Equal(0, x.Value));
         }
     }
@@ -440,9 +441,10 @@ public class ApagarConta(SiteComPlanos site) : IClassFixture<SiteComPlanos>
         Assert.Equal("/contato?erro=contatofora", await Pede(fechado, "/contato", Carta()));
 
         var servico = new Correio(true);
-        await using var aberto = site.WithWebHostBuilder(b => { b.UseSetting("Contato:Email", "dono@exemplo.test"); b.ConfigureTestServices(s => s.AddSingleton<IEnviaEmail>(servico)); });
+        await using var aberto = site.WithWebHostBuilder(b => { b.UseSetting("Contato:Email", "dono@exemplo.test"); b.UseSetting("Contato:Responsavel", " Pessoa de Exemplo "); b.ConfigureTestServices(s => s.AddSingleton<IEnviaEmail>(servico)); });
         var n = new Navegador(aberto.CreateClient(new() { AllowAutoRedirect = false }));
         var pagina = await n.Ver("/api/contato");
+        Assert.Contains("\"responsavel\":\"Pessoa de Exemplo\"", pagina.Html);
         Assert.Contains("true", pagina.Html);
         Assert.DoesNotContain("dono@", pagina.Html);
         Assert.Equal("/contato?erro=texto", await Pede(n, "/contato", Carta(mensagem: " ")));

@@ -87,7 +87,7 @@ public class SemAsChaves(SiteSemChaves site) : IClassFixture<SiteSemChaves>
     public void Ao_abrir_um_aviso_so_diz_o_que_falta()
     {
         var aviso = Assert.Single(site.Registro, x => x.Contains("falta configurar"));
-        foreach (var nome in new[] { "Brevo__ApiKey", "Email__Remetente", "Cloudinary__Nuvem", "Cloudinary__Chave", "Cloudinary__Segredo", "Contato__Email" }) Assert.Contains("Falta " + nome, aviso);
+        foreach (var nome in new[] { "Brevo__ApiKey", "Email__Remetente", "Cloudinary__Nuvem", "Cloudinary__Chave", "Cloudinary__Segredo", "Contato__Email", "Contato__Responsavel" }) Assert.Contains("Falta " + nome, aviso);
         Assert.DoesNotContain("EnderecoPublico", aviso);
     }
 
@@ -101,7 +101,7 @@ public class SemAsChaves(SiteSemChaves site) : IClassFixture<SiteSemChaves>
         Assert.Contains(Configuracao.Pendencias(Config(("Planos:Ligados", "sim"))), x => x.Contains("Planos__Ligados"));
         Assert.Contains(Configuracao.Pendencias(Config(("Planos:PrecoCerimonia", "dez reais"))), x => x.Contains("Planos__PrecoCerimonia"));
         Assert.Empty(Configuracao.Pendencias(Config(("Email:Provedor", "Brevo"), ("Fotos:Provedor", "cloudinary"), ("EnderecoPublico", "https://exemplo.test"),
-            ("Brevo:ApiKey", "x"), ("Email:Remetente", "x"), ("Cloudinary:Nuvem", "x"), ("Cloudinary:Chave", "x"), ("Cloudinary:Segredo", "x"), ("Contato:Email", "x"))));
+            ("Brevo:ApiKey", "x"), ("Email:Remetente", "x"), ("Cloudinary:Nuvem", "x"), ("Cloudinary:Chave", "x"), ("Cloudinary:Segredo", "x"), ("Contato:Email", "x"), ("Contato:Responsavel", "x"))));
 
         var (linhas, pasta) = (new ConcurrentQueue<string>(), Path.Combine(site.PastaDeEmails, "simulados"));
         using var registros = new LoggerFactory([new Caderno(linhas)]);

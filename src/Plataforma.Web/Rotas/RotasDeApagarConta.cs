@@ -49,7 +49,7 @@ public static class RotasDeApagarConta
             for (var vez = 1; ; vez++)
                 try { if (await Apagar() is { } recusa) return Voltar(pagina, "erro", recusa); break; }
                 // Um convidado escolhendo um presente no mesmo instante segura a linha que esta apaga. O banco solta um dos dois, e aqui basta tentar de novo.
-                catch (Exception x) when (vez < 4 && TentarDeNovo.Foi(x, PostgresErrorCodes.DeadlockDetected)) { }
+                catch (Exception x) when (vez < 4 && TentarDeNovo.Foi(x, PostgresErrorCodes.DeadlockDetected)) { await TentarDeNovo.Folga(vez); }
 
             async Task<string?> Apagar()
             {

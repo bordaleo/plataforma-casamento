@@ -3,6 +3,7 @@ import '../estilos/site.css';
 import Base from '../layouts/Base.astro';
 import Logo from '../partes/Logo.astro';
 import Fim from '../partes/Fim.astro';
+import Responsavel from '../ilhas/Responsavel.jsx';
 import { marca } from '../lib/marca.js';
 const partes = [
   ['O que é isto', `O ${marca.nome} ajuda um casal a organizar a festa: o dinheiro, os contratos, os convidados, o convite, os presentes e as mesas. A gente não é banco, não organiza a festa e não vende nem garante o serviço de nenhum fornecedor. O contrato com cada um deles é de vocês com ele.`],
@@ -24,8 +25,9 @@ const partes = [
   <main class="lisa">
     <h1>O nosso combinado<i class="pt">.</i></h1>
     <p class="chamada">Quem cria uma conta concorda com o que está aqui e na página de <a class="elo" href="/privacidade">privacidade</a>.</p>
+    <Responsavel client:load />
     <dl>{partes.map(([t, x]) => <div><dt>{t}</dt><dd>{x}</dd></div>)}</dl>
-    <p class="miudo">Dúvida sobre algum ponto? <a class="elo" href="/contato">Falem com a gente</a>. Texto de 28 de dezembro de 2026.</p>
+    <p class="miudo">Dúvida sobre algum ponto? <a class="elo" href="/contato">Falem com a gente</a>. Texto de 29 de dezembro de 2026.</p>
   </main>
   <Fim />
 </Base>
