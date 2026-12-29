@@ -56,14 +56,21 @@ internal static class Visto
         campos.ContainsKey("de_" + campo) && (new Formulario(campos).ValorOpcional("de_" + campo) ?? 0) != (gravado ?? 0) && (novo ?? 0) != (gravado ?? 0);
 
     /// <summary>
-    /// Verdade se o convite está inteiro como um dos envios sem resposta o deixaria. Um campo igual não prova nada: duas pessoas podem marcar "Vai",
-    /// e só uma ter escrito a alergia. Quem não aparece no envio entrou depois dele, e não conta.
+    /// Diz o que no convite já é desta mesma pessoa: o de cada convidado ou, sem convidado, o nome e o recado. Só prova o envio sem resposta que deixaria
+    /// o convite inteiro como ele está, porque um campo igual não prova nada: duas pessoas podem marcar "Vai", e só uma ter escrito a alergia.
+    /// Quem não aparece no envio entrou depois dele: não desfaz a prova, mas também não é coberto por ela, porque a resposta dele pode ser de outra pessoa.
+    /// Use antes de mudar o convite.
     /// </summary>
-    internal static bool EhMeu(IFormCollection campos, Convite c, bool doConvidado) => SemResposta(campos).Any(x =>
-        (doConvidado ? Ficaria(x, "recado") == (c.Recado ?? "") : Ficaria(x, "nome") == c.Nome)
-        && c.Convidados.Where(p => Diz(x, $"r_{p.Id}")).All(p => Ficaria(x, $"r_{p.Id}") is var r && r == p.Resposta.ToString()
-            && (doConvidado || Ficaria(x, $"p_{p.Id}") == p.Nome)
-            && (doConvidado && r != nameof(Resposta.Vai) ? "" : Ficaria(x, $"c_{p.Id}")) == (p.Restricao ?? "")));
+    internal static Func<Convidado?, bool> EhMeu(IFormCollection campos, Convite c, bool doConvidado)
+    {
+        var provas = SemResposta(campos).Where(x =>
+            (doConvidado ? Ficaria(x, "recado") == (c.Recado ?? "") : Ficaria(x, "nome") == c.Nome)
+            && c.Convidados.Where(p => Diz(x, $"r_{p.Id}")).ToList() is { Count: > 0 } nele   // um envio sem ninguém não prova nada
+            && nele.All(p => Ficaria(x, $"r_{p.Id}") is var r && r == p.Resposta.ToString()
+                && (doConvidado || Ficaria(x, $"p_{p.Id}") == p.Nome)
+                && (doConvidado && r != nameof(Resposta.Vai) ? "" : Ficaria(x, $"c_{p.Id}")) == (p.Restricao ?? ""))).ToList();
+        return p => provas.Any(x => p is null || Diz(x, $"r_{p.Id}"));
+    }
 
     /// <summary>O mesmo para a proposta de um fornecedor: preço e "por fora" juntos.</summary>
     internal static bool EhMeu(IFormCollection campos, decimal? preco, decimal porFora) => SemResposta(campos).Any(x =>
