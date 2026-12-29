@@ -36,6 +36,7 @@ function Set-Banco([string]$endereco) {
     $env:PGSSLMODE = $(if ($u.Host -in 'localhost', '127.0.0.1') { 'prefer' } else { 'require' })
     $env:PGCHANNELBINDING = $(if ($u.Query -match 'channel_binding=require') { 'require' } else { 'prefer' })
     $env:PGCONNECT_TIMEOUT = '40'
+    $env:LC_MESSAGES = 'C'   # mensagens sem acento: o Windows PowerShell os troca
 }
 function Invoke-Programa([string]$nome, [string[]]$opcoes, [string]$entrada = '') {
     $antes = $ErrorActionPreference; $ErrorActionPreference = 'Continue'
@@ -95,5 +96,5 @@ try {
     throw
 } finally {
     # Quem roda isto na própria janela não pode ficar com ela ligada ao banco do site.
-    Remove-Item Env:PGHOST, Env:PGPORT, Env:PGUSER, Env:PGPASSWORD, Env:PGDATABASE, Env:PGSSLMODE, Env:PGCHANNELBINDING, Env:PGCONNECT_TIMEOUT -ErrorAction SilentlyContinue
+    Remove-Item Env:PGHOST, Env:PGPORT, Env:PGUSER, Env:PGPASSWORD, Env:PGDATABASE, Env:PGSSLMODE, Env:PGCHANNELBINDING, Env:PGCONNECT_TIMEOUT, Env:LC_MESSAGES -ErrorAction SilentlyContinue
 }

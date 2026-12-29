@@ -54,8 +54,8 @@ export function Formulario({ enviar, botao, fazendo = 'Salvando', rodape, mudou,
   return <form className="formulario" id={nome} method="post" data-mudou={mudou ? '' : undefined} onSubmit={mandar} onInput={limpar} onClick={(e) => { if (e.target.closest('button')?.type === 'button') limpar(); }}>{children}{rodape !== undefined ? <div className="pe-da-janela">{rodape}<p className="erro" role="alert">{erro}</p><button className="botao" disabled={indo}>{indo ? fazendo : botao}</button></div> : <><p className="erro" role="alert">{erro}</p><button className="botao" disabled={indo}>{indo ? fazendo : botao}</button></>}</form>;
 }
 
-/** Botão que pede um segundo toque antes de apagar. */
-export function Apagar({ children, pergunta, confirma = 'Apagar', agir }) {
+/** Botão que pede um segundo toque antes de apagar. `ocupado`: outra ação da mesma tela ainda está indo. */
+export function Apagar({ children, pergunta, confirma = 'Apagar', agir, ocupado = false }) {
   const [certeza, setCerteza] = useState(false), [indo, setIndo] = useState(false);
   const [erro, setErro] = useState('');
   const id = useId(), ref = useRef(null), abriu = useRef(false);
@@ -64,7 +64,7 @@ export function Apagar({ children, pergunta, confirma = 'Apagar', agir }) {
   const apagar = async () => { setErro(''); setIndo(true); try { await agir(); } catch (x) { setErro(x.message); } setIndo(false); setCerteza(false); };
   return (
     <div className="apagar" ref={ref}>
-      {certeza ? <><p id={id}>{pergunta}</p><button type="button" className="perigo" aria-describedby={id} aria-disabled={indo} onClick={() => !indo && apagar()}>{confirma}</button><button type="button" className="quieto" aria-describedby={id} onClick={() => setCerteza(false)}>Deixar como está</button></>
+      {certeza ? <><p id={id}>{pergunta}</p><button type="button" className="perigo" aria-describedby={id} aria-disabled={indo || ocupado} onClick={() => !indo && !ocupado && apagar()}>{confirma}</button><button type="button" className="quieto" aria-describedby={id} aria-disabled={indo} onClick={() => !indo && setCerteza(false)}>Deixar como está</button></>
         : <button type="button" className="quieto" onClick={() => setCerteza(true)}>{children}</button>}
       {erro && <p className="erro" role="alert">{erro}</p>}
     </div>

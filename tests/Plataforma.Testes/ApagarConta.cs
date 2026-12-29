@@ -189,21 +189,26 @@ public class ApagarConta(SiteComPlanos site) : IClassFixture<SiteComPlanos>
     private class FotosTeimosas : IFotos
     {
         public volatile bool NoAr;
+        public int Pedidos;
         public readonly System.Collections.Concurrent.ConcurrentQueue<string> Apagadas = new();
         public Task<string> Guardar(Guid eventoId, byte[] foto, Guid? id = null, CancellationToken ct = default, string grupo = IFotos.Presentes) => Task.FromResult("https://exemplo.test/f.jpg");
         public Task Apagar(Guid eventoId, Guid? id, string grupo, CancellationToken ct = default)
         {
+            Interlocked.Increment(ref Pedidos);
             if (!NoAr) throw new HttpRequestException("fora do ar");
             Apagadas.Enqueue(IFotos.Nome(eventoId, id, grupo));
             return Task.CompletedTask;
         }
     }
 
+    /// <summary>A passada de fundo podia estar com a foto na mão bem na hora da passada do teste.</summary>
+    private static void SemFaxinaSozinha(IServiceCollection s) { foreach (var x in s.Where(x => x.ServiceType == typeof(Microsoft.Extensions.Hosting.IHostedService) && x.ImplementationFactory?.Method.ReturnType == typeof(FaxinaDeFotos)).ToList()) s.Remove(x); }
+
     [Fact]
     public async Task A_foto_que_nao_saiu_na_hora_sai_depois_e_a_que_voltou_fica()
     {
         var (fotos, relogio) = (new FotosTeimosas(), new RelogioDeTeste());
-        await using var outro = site.WithWebHostBuilder(b => b.ConfigureTestServices(s => { s.AddSingleton<IFotos>(fotos); s.AddSingleton<TimeProvider>(relogio); }));
+        await using var outro = site.WithWebHostBuilder(b => b.ConfigureTestServices(s => { s.AddSingleton<IFotos>(fotos); s.AddSingleton<TimeProvider>(relogio); SemFaxinaSozinha(s); }));
         var n = new Navegador(outro.CreateClient(new() { AllowAutoRedirect = false }), site);
         await n.CriarConta("Rute");
         var e = await Pede(n, "/eventos", new() { ["nome"] = "Festa", ["tipo"] = "Casamento", ["data"] = "2090-05-10", ["meta"] = "" });
@@ -230,6 +235,22 @@ public class ApagarConta(SiteComPlanos site) : IClassFixture<SiteComPlanos>
         Assert.Equal(0, await Lista());
         Assert.Equal(2, fotos.Apagadas.Count(x => x == Nome(ids[0])));
         Assert.DoesNotContain(Nome(ids[1]), fotos.Apagadas);
+    }
+
+    [Fact]
+    public async Task Com_o_servico_de_fotos_fora_a_faxina_para_cedo_e_volta_depois()
+    {
+        var (fotos, relogio) = (new FotosTeimosas(), new RelogioDeTeste());
+        await using var outro = site.WithWebHostBuilder(b => b.ConfigureTestServices(s => { s.AddSingleton<IFotos>(fotos); s.AddSingleton<TimeProvider>(relogio); SemFaxinaSozinha(s); }));
+        var evento = Guid.NewGuid();
+        await site.NoBanco(async db => { await db.FotosPorApagar.ExecuteDeleteAsync(); db.AddRange(Enumerable.Range(0, 8).Select(i => new FotoPorApagar { EventoId = evento, FotoId = Guid.NewGuid(), Grupo = IFotos.Album, Desde = relogio.GetUtcNow().UtcDateTime.AddSeconds(-i) })); return await db.SaveChangesAsync(); });
+        var faxina = outro.Services.GetRequiredService<FaxinaDeFotos>();
+        Assert.Equal(FaxinaDeFotos.Insistir, await faxina.Passar());
+        Assert.Equal(3, fotos.Pedidos);
+        fotos.NoAr = true;
+        await faxina.Passar();
+        Assert.Equal(8, fotos.Apagadas.Count);   // nenhuma ficou para trás
+        await site.NoBanco(db => db.FotosPorApagar.Where(f => f.EventoId == evento).ExecuteDeleteAsync());
     }
 
     [Fact]

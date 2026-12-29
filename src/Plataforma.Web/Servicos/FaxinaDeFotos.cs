@@ -57,6 +57,7 @@ public class FaxinaDeFotos(IServiceScopeFactory escopos, TimeProvider tempo, ILo
         var (db, fotos) = (escopo.ServiceProvider.GetRequiredService<AppDb>(), escopo.ServiceProvider.GetRequiredService<IFotos>());
         if (!fotos.Pronto) return null;   // pôr as chaves reinicia o site, e a lista continua daqui
         TimeSpan? volta = null;
+        var seguidas = 0;
         foreach (var f in await db.FotosPorApagar.AsNoTracking().OrderBy(x => x.Desde).ToListAsync(ct))
         {
             var idade = tempo.GetUtcNow().UtcDateTime - f.Desde;
@@ -68,11 +69,18 @@ public class FaxinaDeFotos(IServiceScopeFactory escopos, TimeProvider tempo, ILo
                 await db.FotosPorApagar.Where(x => x.Id == f.Id).ExecuteDeleteAsync(ct);
                 continue;
             }
-            if (saiu is { Feito: true, Valor: true }) await db.FotosPorApagar.Where(x => x.Id == f.Id).ExecuteUpdateAsync(s => s.SetProperty(x => x.Saiu, true), ct);
+            // Três seguidas sem sair: é o serviço que está fora. O resto da lista espera, em vez de cada foto gastar o seu tempo e registrar o seu erro.
+            if (saiu is { Feito: true, Valor: false } && ++seguidas == 3) return volta is { } antes && antes < Insistir ? Limite(antes) : Insistir;
+            if (saiu is { Feito: true, Valor: true })
+            {
+                seguidas = 0;
+                await db.FotosPorApagar.Where(x => x.Id == f.Id).ExecuteUpdateAsync(s => s.SetProperty(x => x.Saiu, true), ct);
+            }
             Voltar(saiu is { Feito: true, Valor: true } ? Conferir - idade : saiu.Feito ? Insistir : Conferir);
         }
         void Voltar(TimeSpan falta) { if (volta is null || falta < volta) volta = falta; }
-        return volta is { } v && v < TimeSpan.FromSeconds(1) ? TimeSpan.FromSeconds(1) : volta;
+        return volta is { } v ? Limite(v) : null;
+        static TimeSpan Limite(TimeSpan v) => v < TimeSpan.FromSeconds(1) ? TimeSpan.FromSeconds(1) : v;
     }
 
     /// <summary>A mesma foto pode ter voltado, por um envio repetido: aí ela é de alguém e fica.</summary>

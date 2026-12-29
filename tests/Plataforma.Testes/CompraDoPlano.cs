@@ -98,6 +98,63 @@ public class CompraDoPlano(SiteComCompra site) : IClassFixture<SiteComCompra>
     }
 
     [Fact]
+    public async Task Desistir_de_novo_depois_de_outra_compra_nao_diz_que_o_plano_voltou()
+    {
+        var (n, e) = await site.Casal("Lina");
+        await Comprar(n, e, "Cerimonia", 1050);
+        var velha = await Id(n, e);
+        await Ensaio(n, e, velha);
+        Assert.Equal("aviso=salvo", await Fazer(n, e, velha, "desistir"));
+        await Comprar(n, e, "FestaCompleta", 2000);
+        await Ensaio(n, e, await Id(n, e));
+        Assert.Equal("erro=compramudou", await Fazer(n, e, velha, "desistir"));
+        Assert.Equal("FestaCompleta", await Plano(n, e));
+    }
+
+    /// <summary>Quem mexe na compra espera quem já está mexendo no casamento, mesmo quando no fim não grava nada.</summary>
+    [Fact]
+    public async Task Cada_passo_da_compra_espera_a_vez()
+    {
+        var (n, e) = await site.Casal("Gil");
+        var evento = Guid.Parse(e[3..]);
+        await Comprar(n, e, "Cerimonia", 1050);
+        var devolvida = await Id(n, e);
+        await Ensaio(n, e, devolvida);
+        await Fazer(n, e, devolvida, "desistir");
+        await Comprar(n, e, "FestaCompleta", 2000);
+        var aberta = await Id(n, e);
+        foreach (var passo in new Func<Task<string>>[] { () => Comprar(n, e, "FestaCompleta", 2000), () => Ensaio(n, e, aberta, "recusado"), () => Fazer(n, e, devolvida, "desistir"), () => Fazer(n, e, aberta, "cancelar") })
+        {
+            Task<string> pedido;
+            await using (var escopo = site.Services.CreateAsyncScope())
+            {
+                var db = escopo.ServiceProvider.GetRequiredService<Plataforma.Web.Dados.AppDb>();
+                await using var t = await db.Database.BeginTransactionAsync();
+                // Sem "key": uma gravação comum passaria por esta trava. Só espera quem pede a vez.
+                await db.Database.ExecuteSqlAsync($"select 1 from \"Eventos\" where \"Id\" = {evento} for no key update");
+                pedido = passo();
+                Assert.NotSame(pedido, await Task.WhenAny(pedido, Task.Delay(500)));
+                await t.RollbackAsync();
+            }
+            Assert.Contains(await pedido, new[] { "aviso=salvo", "erro=pagamentorecusado" });
+        }
+    }
+
+    [Fact]
+    public async Task O_banco_recusa_duas_compras_esperando_no_mesmo_casamento()
+    {
+        var (_, e) = await site.Casal("Rui");
+        var evento = Guid.Parse(e[3..]);
+        var x = await Assert.ThrowsAsync<DbUpdateException>(() => site.NoBanco(async db =>
+        {
+            db.AbrirEvento(evento);
+            foreach (var para in new[] { Plataforma.Web.Dominio.Plano.Cerimonia, Plataforma.Web.Dominio.Plano.FestaCompleta }) db.Add(new Compra { De = Plataforma.Web.Dominio.Plano.Gratis, Para = para, Valor = 10, CriadaEm = DateTime.UtcNow });
+            return await db.SaveChangesAsync();
+        }));
+        Assert.Contains("IX_Compras_UmaEsperando", x.InnerException!.Message);
+    }
+
+    [Fact]
     public async Task Trocar_de_ideia_antes_de_pagar_deixa_so_a_ultima_compra()
     {
         var (n, e) = await site.Casal("Vera");

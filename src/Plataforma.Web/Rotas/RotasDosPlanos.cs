@@ -127,7 +127,7 @@ public static class RotasDosPlanos
             if (!await acesso.EsperarAVez()) return Results.NotFound();
             var e = acesso.Evento!;
             if (await db.Compras.FirstOrDefaultAsync(c => c.Id == id) is not { } c) return Results.NotFound();
-            if (c.Situacao == SituacaoDaCompra.Devolvida) return Salvo(eventoId);
+            if (c.Situacao == SituacaoDaCompra.Devolvida) return e.Plano == c.De ? Salvo(eventoId) : Erro(eventoId, "compramudou");   // depois dela pode ter vindo outra compra
             if ((await UltimaPaga(db))?.Id != c.Id || c.Para != e.Plano) return Erro(eventoId, "compramudou");
             if (c.DesisteAte < relogio.Hoje) return Erro(eventoId, "passoudoprazo");
             (c.Situacao, c.DevolvidaEm, e.Plano) = (SituacaoDaCompra.Devolvida, tempo.GetUtcNow().UtcDateTime, c.De);
