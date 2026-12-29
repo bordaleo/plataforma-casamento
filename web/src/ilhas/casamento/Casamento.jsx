@@ -5,6 +5,7 @@ import { erros } from '../../lib/erros.js';
 import { lerReais } from '../../lib/contas.js';
 import { oQueSaiu, semPrefixo } from '../../lib/festa.js';
 import { diaLongo, juntar } from '../../lib/frases.js';
+import { comoEsta, doOutro, paraMandar } from '../../lib/resposta.js';
 import { Formulario, Janela } from '../painel/Janela.jsx';
 import Lugares from './Lugares.jsx';
 import { Dar, MeusPresentes, Pagar } from './Presentear.jsx';
@@ -12,42 +13,57 @@ import Site from './Site.jsx';
 import { escreverVisual, lerVisual, marcasDe, pintar, visuais } from '../../lib/visuais.js';
 import { Cores } from './Cores.jsx';
 
-function Pessoa({ p, sozinha }) {
-  const [vai, setVai] = useState(p.resposta === 'Pendente' ? '' : p.resposta);
+/** O que a outra pessoa da família mandou no mesmo campo, para esta ver antes de mandar por cima. */
+const DoOutro = ({ v }) => v !== undefined && <p className="miudo do-outro"><strong>Quem respondeu antes {v === 'Vai' || v === 'NaoVai' ? 'marcou' : v ? 'escreveu' : 'deixou em branco'}</strong>{v && `: ${v === 'Vai' ? 'vai' : v === 'NaoVai' ? 'não vai' : `“${v}”`}`}.</p>;
+
+function Pessoa({ p, sozinha, valor, mudar, outro }) {
+  const r = `r_${p.id}`, c = `c_${p.id}`, vai = valor(r);
   return (
     <fieldset className="pessoa">
       <legend>{p.nome}</legend>
       <div className="vou">
-        <label><input type="radio" name={`r_${p.id}`} value="Vai" checked={vai === 'Vai'} onChange={() => setVai('Vai')} required /><span>{sozinha ? 'Vou' : 'Vai'}</span></label>
-        <label><input type="radio" name={`r_${p.id}`} value="NaoVai" checked={vai === 'NaoVai'} onChange={() => setVai('NaoVai')} /><span>{sozinha ? 'Não vou' : 'Não vai'}</span></label>
+        <label><input type="radio" name={r} value="Vai" checked={vai === 'Vai'} onChange={() => mudar(r, 'Vai')} required /><span>{sozinha ? 'Vou' : 'Vai'}</span></label>
+        <label><input type="radio" name={r} value="NaoVai" checked={vai === 'NaoVai'} onChange={() => mudar(r, 'NaoVai')} /><span>{sozinha ? 'Não vou' : 'Não vai'}</span></label>
       </div>
-      {vai === 'Vai' && <label>Não come alguma coisa?<input name={`c_${p.id}`} maxLength="120" defaultValue={p.restricao ?? ''} placeholder="Opcional. Ex.: camarão, carne, glúten" /><small>O casal pode passar isto ao buffet.</small></label>}
+      <DoOutro v={outro[r]} />
+      {vai === 'Vai' && <><label>Não come alguma coisa?<input name={c} maxLength="120" value={valor(c)} onChange={(e) => mudar(c, e.target.value)} placeholder="Opcional. Ex.: camarão, carne, glúten" /><small>O casal pode passar isto ao buffet.</small></label><DoOutro v={outro[c]} /></>}
     </fieldset>
   );
 }
 
-/** O formulário guarda o convite como estava quando abriu. Vai só o que esta pessoa mudou, com o que aparecia antes: a resposta de quem divide o convite não some sem ninguém ver. */
-function Responder({ v, sozinha, mandar, mexeu, escrito }) {
-  const [abriu] = useState(v), como = (p) => abriu.pessoas.find((x) => x.id === p.id) ?? p, pessoas = v.pessoas.map(como);
-  const mudancas = (f) => {
-    const l = pessoas.flatMap((p) => { const r = `r_${p.id}`, c = `c_${p.id}`, comia = p.restricao ?? ''; return [[r, f[r]], [`de_${r}`, p.resposta], ...(c in f && f[c].trim() !== comia ? [[c, f[c]], [`de_${c}`, comia]] : [])]; });
-    return { id: f.id, ...Object.fromEntries(l), ...(f.recado.trim() !== (abriu.recado ?? '') && { recado: f.recado, de_recado: abriu.recado ?? '' }) };
+/**
+ * O que a pessoa mexeu é dela e nunca sai da tela sozinho; o resto acompanha o convite que ela viu ao abrir.
+ * Se outra pessoa respondeu nesse meio tempo, o que ela mandou aparece ao lado, e o próximo envio parte daí.
+ */
+function Responder({ v, sozinha, mandar, mexeu }) {
+  const [visto, setVisto] = useState(() => comoEsta(v)), [meus, setMeus] = useState({}), [outro, setOutro] = useState({}), [conflito, setConflito] = useState(null), mandei = useRef([]), aviso = useRef(null);
+  const base = { ...comoEsta(v), ...visto };   // quem o casal pôs no convite agora entra como está
+  const valor = (k) => meus[k] ?? base[k], mudar = (k, x) => setMeus((m) => ({ ...m, [k]: x }));
+  useEffect(() => { if (conflito) aviso.current.focus(); }, [conflito]);
+  const enviar = async ({ id }) => {
+    const x = paraMandar(v.pessoas, base, meus);
+    mandei.current.push(x);
+    try { await mandar({ id, ...x }); }
+    catch (e) {
+      if (!e.convite) throw e;
+      const gravado = comoEsta(e.convite);
+      setOutro(doOutro(base, gravado, meus, mandei.current)); setVisto(gravado); setConflito({ texto: e.message });
+    }
   };
-  return <div onInput={mexeu}><Formulario botao="Mandar a resposta" enviar={(f) => mandar(mudancas(f))}>
-    {pessoas.map((p) => <Pessoa key={p.id} p={p} sozinha={sozinha} />)}
-    <label>Um recado para o casal<textarea name="recado" rows="3" maxLength="500" defaultValue={abriu.recado || escrito} placeholder="Opcional" /></label>
-  </Formulario></div>;
+  return <>{conflito && <p className="erro" role="alert" ref={aviso} tabIndex={-1}>{conflito.texto}</p>}<div onInput={mexeu}><Formulario botao="Mandar a resposta" enviar={enviar}>
+    {v.pessoas.map((p) => <Pessoa key={p.id} p={p} sozinha={sozinha} valor={valor} mudar={mudar} outro={outro} />)}
+    <label>Um recado para o casal<textarea name="recado" rows="3" maxLength="500" value={valor('recado')} onChange={(e) => mudar('recado', e.target.value)} placeholder="Opcional" /></label>
+    <DoOutro v={outro.recado} />
+  </Formulario></div></>;
 }
 
 function Presenca({ d, agir }) {
   const { convite: v, casamento: c } = d, sozinha = v.pessoas.length === 1;
   // Quem começou a escrever continua no formulário, mesmo que outra pessoa da família responda por outro aparelho.
-  const [mudando, setMudando] = useState(false), [conflito, setConflito] = useState(''), [escrito, setEscrito] = useState(''), [vez, setVez] = useState(0), aviso = useRef(null);
-  useEffect(() => { if (conflito) aviso.current?.focus(); }, [vez]);
+  const [mudando, setMudando] = useState(false);
   const mandar = async (f) => {
-    try { await agir('/presenca', f, 'Resposta enviada ao casal.'); }
-    catch (x) { if (x.codigo !== 'jarespondido') throw x; setConflito(x.message); setEscrito(f.recado ?? ''); setMudando(true); return setVez(vez + 1); }   // o formulário recomeça com o que foi respondido, e o recado que a pessoa escreveu fica se ainda não houver outro
-    setConflito(''); setEscrito(''); setMudando(false);
+    await agir('/presenca', f, 'Resposta enviada ao casal.');
+    setMudando(false);
     setTimeout(() => { const t = document.querySelector('#presenca h2'); if (!t) return; t.parentElement.scrollIntoView(); t.tabIndex = -1; t.focus({ preventScroll: true }); });
   };
   const pendente = v.pessoas.some((p) => p.resposta === 'Pendente'), nenhum = v.pessoas.every((p) => p.resposta === 'NaoVai');
@@ -57,8 +73,7 @@ function Presenca({ d, agir }) {
       {(mudando || pendente) && d.aberto ? <>
         <h2>{sozinha ? <>Você <em>vai?</em></> : <>Quem <em>vai?</em></>}</h2>
         {c.confirmarAte && <p>Respondam até {diaLongo(c.confirmarAte)}. Até lá dá para mudar.</p>}
-        {conflito && <p className="erro" role="alert" ref={aviso} tabIndex={-1}>{conflito}</p>}
-        <Responder key={vez} v={v} sozinha={sozinha} mandar={mandar} escrito={escrito} mexeu={() => setMudando(true)} />
+        <Responder v={v} sozinha={sozinha} mandar={mandar} mexeu={() => setMudando(true)} />
       </> : <>
         <h2>{!c.data ? <>A data ainda <em>vai mudar.</em></> : vao.length ? <>Esperamos {vao.length === 1 ? 'você' : 'vocês'}, <em>{juntar(vao)}.</em></> : nenhum ? <>{sozinha ? 'Você vai' : 'Vocês vão'} fazer <em>falta.</em></> : 'O prazo para responder terminou.'}</h2>
         <p>{!c.data ? 'O casal está escolhendo o dia. Voltem depois para responder.' : pendente ? 'Falem direto com o casal.' : 'A resposta já está na lista do casal.'}</p>
@@ -91,12 +106,12 @@ export default function Casamento() {
   const visual = exemplo && !previa ? texto : d?.casamento.visual ?? '';
   useEffect(() => { const v = lerVisual(visual), b = document.body; pintar(b, v); for (const [k, x] of Object.entries(marcasDe(v))) x === undefined ? b.removeAttribute(k) : b.setAttribute(k, x); }, [visual]);
   const trocar = (o) => { const t = escreverVisual({ ...lerVisual(texto), ...o }); setTexto(t); history.replaceState(null, '', location.pathname + (t && '?' + t) + location.hash); };
-  // Vale só a última leitura pedida: uma resposta atrasada, de antes de um envio, não volta a tela para trás.
-  const leitura = useRef(0), abertas = useRef({}), enviando = useRef(null);
+  // Vale só a última leitura pedida: uma resposta atrasada, de antes de um envio, não volta a tela para trás. Com a tela ainda vazia, qualquer uma que chegue serve.
+  const leitura = useRef(0), tem = useRef(false), abertas = useRef({}), enviando = useRef(null);
   const carregar = useCallback(async (manter) => {
     const vez = ++leitura.current;
-    try { const x = previa ? comoConvidado(await pedir(`/e/${encodeURIComponent(previa)}`)) : exemplo ? conviteDeExemplo() : await pedir(caminho); if (vez !== leitura.current) return; setD(x); setErro(''); document.title = semPrefixo(x.casamento.nome); }
-    catch (x) { if (vez !== leitura.current) return; if (manter) return setAviso('Salvo, mas a tela não atualizou. Recarregue a página.'); setErro(previa && [401, 404].includes(x.status) ? 'entrar' : x.status === 404 ? 'fora' : 'conexao'); }
+    try { const x = previa ? comoConvidado(await pedir(`/e/${encodeURIComponent(previa)}`)) : exemplo ? conviteDeExemplo() : await pedir(caminho); if (vez !== leitura.current && tem.current) return; tem.current = true; setD(x); setErro(''); document.title = semPrefixo(x.casamento.nome); }
+    catch (x) { if (vez !== leitura.current || tem.current && !manter) return; if (manter) return setAviso('Salvo, mas a tela não atualizou. Recarregue a página.'); setErro(previa && [401, 404].includes(x.status) ? 'entrar' : x.status === 404 ? 'fora' : 'conexao'); }
   }, []);
   useEffect(() => { carregar(); }, []);
   // O link traz direto para uma parte da página, mas ela só existe depois que o convite chega.
@@ -118,7 +133,7 @@ export default function Casamento() {
   abertas.current = { presente, pagando };
   useEffect(() => {
     if (exemplo) return;
-    const voltou = () => { if (document.visibilityState === 'visible') reler().catch(() => {}); }, guardada = (e) => { if (e.persisted) voltou(); };
+    const voltou = () => { if (document.visibilityState !== 'visible') return; if (tem.current) reler().catch(() => {}); else carregar(); }, guardada = (e) => { if (e.persisted) voltou(); };
     document.addEventListener('visibilitychange', voltou); addEventListener('pageshow', guardada);
     return () => { document.removeEventListener('visibilitychange', voltou); removeEventListener('pageshow', guardada); };
   }, []);
@@ -161,7 +176,17 @@ export default function Casamento() {
       // Uma recusa quer dizer que a tela está velha; uma queda, que pode ter gravado sem a resposta chegar.
       falhou.current = true;
       const presenteGravado = enviando.current, volta = reler().then((y) => y, () => null);
-      if (x.codigo === 'jarespondido' && !await volta) throw new Error('Alguém respondeu por este convite agora há pouco, e a conexão falhou. O que você escreveu continua aqui: toque de novo.');
+      if (x.codigo === 'jarespondido') {
+        const y = await volta;
+        if (!y?.convite) throw new Error('Alguém respondeu por este convite agora há pouco, e a conexão falhou. O que você escreveu continua aqui: toque de novo.');
+        throw Object.assign(x, { convite: y.convite });
+      }
+      // Avisar que pagou e desistir também podem ter gravado: se a tela já está como a pessoa pediu, não houve falha.
+      const [, qual, oQue] = x.semResposta && /^\/promessas\/(.+)\/(paguei|desistir)$/.exec(rota) || [];
+      if (qual) {
+        const y = await volta, minha = y?.convite?.promessas.find((z) => z.id === qual);
+        if (y?.convite && (oQue === 'desistir' ? !minha : campos.paguei === 'sim' ? minha?.avisada : minha && !minha.avisada && !minha.naoAchada)) { if (recado) setAviso(recado); return; }
+      }
       if (presenteGravado && (await volta)?.convite?.promessas.some((y) => y.id === presenteGravado)) return;
       throw x;
     }

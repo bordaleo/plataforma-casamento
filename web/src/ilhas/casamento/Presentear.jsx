@@ -79,6 +79,8 @@ export function Pagar({ d, x, avisar }) {
   const [comQr, setComQr] = useState(() => !matchMedia('(pointer: coarse), (max-width: 700px)').matches);
   const fim = useRef(null), codigo = useRef(null), pronto = x.avisada || x.recebida, estava = useRef(pronto);
   useEffect(() => { if (pronto && !estava.current) fim.current?.focus(); estava.current = pronto; }, [pronto]);
+  useEffect(() => setErro(''), [x.avisada, x.recebida, x.naoAchada]);   // o aviso de falha era sobre um estado que já passou
+  useEffect(() => { setCopiou(false); setSemCopia(false); }, [x.copiaECola]);   // o casal trocou a chave: quem copiou tem o código antigo
   const diz = async (sim) => { setIndo(true); setErro(''); try { await avisar(x.id, sim); } catch (e) { setErro(e.message); } setIndo(false); };
   // Dentro de outros aplicativos o navegador costuma proibir copiar: o código já fica selecionado para copiar à mão.
   const naoCopiou = () => { setSemCopia(true); setComQr(true); setTimeout(() => { codigo.current?.scrollIntoView({ block: 'center' }); codigo.current?.focus(); }); };

@@ -108,9 +108,17 @@ public static partial class RotasDosPresentes
             var p = await db.Presentes.Include(x => x.Promessas).FirstOrDefaultAsync(x => x.Id == id);
             if (p is null) return Results.NotFound();
             var (f, gravado) = (new Formulario(campos), Visto.De(p));
+            // A foto que esta janela mandou pode ter entrado sem a resposta chegar: aí só o resto da ficha é comparado.
+            string Vale(string? carimbo) => campos["mandouFoto"] == "sim" ? (carimbo ?? "").Split('.')[0] : carimbo ?? "";
+            var minha = campos.ContainsKey("versao") && Vale(campos["versao"]) == Vale(gravado) || Visto.SemResposta(campos).Any(x =>
+            {
+                var como = new Presente { Nome = "", Foto = p.Foto, Link = p.Link };
+                Ler(new(x), x, como, relogio.Hoje);
+                return Vale(Visto.De(como)) == Vale(gravado);
+            });
             Ler(f, campos, p, relogio.Hoje);
             if (!f.Ok) return Erro(eventoId, f.Erro!);
-            if (Visto.Mudou(campos, gravado, Visto.De(p))) return Erro(eventoId, "mudouaqui");
+            if (!minha && Visto.Mudou(campos, gravado, Visto.De(p))) return Erro(eventoId, "mudouaqui");
             if (p.Partes < p.Promessas.Sum(x => x.Partes)) return Erro(eventoId, "partes");
             await db.SaveChangesAsync();
             await t.CommitAsync();

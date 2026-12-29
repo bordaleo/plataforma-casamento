@@ -1,7 +1,7 @@
 // Fornecedores: quem procurar primeiro, o que perguntar e o que cada proposta muda na festa.
-import { reais, situacao } from './contas.js';
+import { lerReais, reais, situacao } from './contas.js';
 import { contagem, paraWhatsApp, semPrefixo } from './festa.js';
-import { diaLongo, maiorFalta } from './frases.js';
+import { diaLongo, emReais, maiorFalta } from './frases.js';
 import { comLista } from './painel-exemplo.js';
 import { gerais, perguntas } from './perguntas.js';
 
@@ -61,6 +61,15 @@ export function efeito(d, f) {
   const antes = item.contratado ?? item.previsto, s = situacao(escolher(d, f));
   return { total, antes, diferenca: antes ? total - antes : null, faltaNoDia: s.faltaNoDia, semPreco: s.semPreco, furo: maiorFalta(d.hoje, s), contratado: item.contratado != null, semData: !d.evento.data, naFesta: item.previsto === total };
 }
+/** Só o que mudou nesta tela, com o que ela mostrava: a outra pessoa pode ter corrigido a proposta com a reunião aberta. O que não dá para ler como valor vai assim mesmo, para o servidor dizer que não entendeu. */
+export function mudouNaProposta(f, { preco = '', porFora = '' }) {
+  const mudou = (texto, era) => (texto.trim() ? lerReais(texto) ?? NaN : null) !== era;
+  return {
+    ...(mudou(preco, f.preco) && { preco, de_preco: f.preco != null ? emReais(f.preco) : '' }),
+    ...(mudou(porFora || '0', f.porFora) && { porFora, de_porFora: emReais(f.porFora) }),
+  };
+}
+
 export const frasesDoEfeito = (e) => [
   e.contratado ? 'Já há um contrato assinado para este item' : e.diferenca == null ? null : !e.diferenca ? 'Igual ao que está na festa' : `${reais(Math.abs(e.diferenca))} ${e.diferenca > 0 ? 'acima' : 'abaixo'} do que está na festa`,
   e.contratado || e.semData ? null : e.furo ? `Mas em ${e.furo.mes} faltam ${reais(e.furo.falta)} para as parcelas que vocês já têm` : e.faltaNoDia ? `No dia, faltariam uns ${reais(Math.ceil(e.faltaNoDia / 1000) * 1000)} para a festa` : e.semPreco ? 'No dia, dá para o que já tem preço' : 'No dia, dá para a festa inteira',

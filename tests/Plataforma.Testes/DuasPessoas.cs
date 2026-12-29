@@ -175,6 +175,138 @@ public class DuasPessoas(Site site)
         Assert.Equal(("Que alegria", "Vai", "Leite"), (S(c, "recado"), S(c.GetProperty("pessoas")[0], "resposta"), S(c.GetProperty("pessoas")[1], "restricao")));
     }
 
+    /// <summary>O envio seguinte da mesma janela, que leva junto os que ficaram sem resposta.</summary>
+    private static Dictionary<string, string> Depois(Dictionary<string, string> campos, params Dictionary<string, string>[] perdidos) => Com(campos, ("semResposta", JsonSerializer.Serialize(perdidos)));
+
+    [Theory]
+    [InlineData("orcamento", "itens", "fornecedor")]
+    [InlineData("fornecedores", "fornecedores", "contato")]
+    [InlineData("presentes", "presentes", "descricao")]
+    public async Task Quem_esta_sozinho_nao_tem_conflito_consigo_depois_de_uma_queda(string rota, string lista, string campo)
+    {
+        var (n, e) = await site.Casal();
+        Dictionary<string, string> ficha = rota switch
+        {
+            "orcamento" => new() { ["categoria"] = "Festa", ["descricao"] = "Bolo", ["previsto"] = "", ["porPessoa"] = "40,50", ["fixo"] = "100", ["minimo"] = "1", ["contato"] = "" },
+            "fornecedores" => new() { ["novoItem"] = "Bolo", ["tipo"] = "outro", ["nome"] = "Lu Bolos", ["preco"] = "3000", ["porFora"] = "", ["porPessoa"] = "nao" },
+            _ => new() { ["nome"] = "Panelas", ["valor"] = "100", ["partes"] = "3", ["lojaDe"] = "80", ["lojaAte"] = "90", ["link"] = "https://loja.exemplo.test/x", ["foto"] = "/presentes/panelas.webp" },
+        };
+        ficha[campo] = "";
+        Assert.Contains(Salvo, await Manda(n, $"{e}/{rota}", ficha));
+        ficha.Remove("novoItem");
+        var x = await Primeiro(n, e, lista);
+        var (ficha1, versao) = ($"{e}/{rota}/{S(x, "id")}", S(x, "versao"));
+        var (a, b, c) = (Com(ficha, (campo, " Um "), ("versao", versao)), Com(ficha, (campo, "Dois"), ("versao", versao)), Com(ficha, (campo, "Três"), ("versao", versao)));
+
+        await Manda(n, ficha1, a);   // gravou, e a resposta se perdeu
+        Assert.Contains("erro=mudouaqui", await Manda(n, ficha1, b));   // sem dizer do envio anterior, parece outra pessoa
+        Assert.Contains(Salvo, await Manda(n, ficha1, Depois(b, a)));
+        Assert.Contains(Salvo, await Manda(n, ficha1, Depois(c, a, b)));
+        Assert.Equal("Três", S(await Primeiro(n, e, lista), campo));
+        // A outra pessoa mudou nesse intervalo: continua sendo acusado, e o que ela fez fica.
+        await Manda(n, ficha1, Com(ficha, (campo, "Da outra")));
+        Assert.Contains("erro=mudouaqui", await Manda(n, ficha1, Depois(b, a, c)));
+        Assert.Equal("Da outra", S(await Primeiro(n, e, lista), campo));
+        foreach (var lixo in new[] { "x", "[null]", "{}", "[1]", "[{\"nome\":null}]" }) Assert.Contains("erro=mudouaqui", await Manda(n, ficha1, Com(b, ("semResposta", lixo))));
+    }
+
+    [Fact]
+    public async Task A_foto_que_subiu_sem_resposta_nao_trava_a_ficha_do_presente()
+    {
+        var (n, e) = await site.Casal();
+        Dictionary<string, string> ficha = new() { ["nome"] = "Panelas", ["descricao"] = "", ["valor"] = "100", ["partes"] = "3", ["foto"] = "" };
+        await Manda(n, e + "/presentes", ficha);
+        var x = await Primeiro(n, e, "presentes");
+        var (rota, versao) = ($"{e}/presentes/{S(x, "id")}", S(x, "versao"));
+        using (var escopo = site.Services.CreateScope())
+            await escopo.ServiceProvider.GetRequiredService<Plataforma.Web.Dados.AppDb>().Presentes.IgnoreQueryFilters().Where(p => p.Id == Guid.Parse(S(x, "id")!)).ExecuteUpdateAsync(s => s.SetProperty(p => p.Foto, "/e/foto-que-subiu"));
+        var outra = Com(ficha, ("descricao", "Para a casa"), ("versao", versao));
+        Assert.Contains("erro=mudouaqui", await Manda(n, rota, outra));
+        Assert.Contains(Salvo, await Manda(n, rota, Com(outra, ("mandouFoto", "sim"))));
+        await Manda(n, rota, Com(ficha, ("descricao", "Da outra")));
+        Assert.Contains("erro=mudouaqui", await Manda(n, rota, Com(ficha, ("descricao", "Minha"), ("versao", versao), ("mandouFoto", "sim"))));
+    }
+
+    [Fact]
+    public async Task O_contrato_que_gravou_sem_resposta_nao_vira_conflito()
+    {
+        var (n, e) = await site.Casal();
+        await Manda(n, e + "/orcamento", new() { ["categoria"] = "Festa", ["descricao"] = "Bolo", ["previsto"] = "900", ["minimo"] = "1" });
+        var rota = $"{e}/orcamento/{S(await Primeiro(n, e, "itens"), "id")}/contrato";
+        static Dictionary<string, string> De(int valor) => new() { ["antes"] = "", ["lista"] = $"[{{\"centavos\":{valor * 100},\"vence\":\"2090-01-10\",\"pago\":false}}]", ["ficou"] = $"{valor * 100}|||;{valor * 100},2090-01-10,," };
+        Assert.Contains(Salvo, await Manda(n, rota, De(900)));
+        Assert.Contains("erro=mudoupagamento", await Manda(n, rota, De(800)));
+        Assert.Contains(Salvo, await Manda(n, rota, Depois(De(800), De(900))));
+        Assert.Contains("erro=mudoupagamento", await Manda(n, rota, Depois(De(700), De(900))));
+    }
+
+    [Fact]
+    public async Task O_convidado_completa_a_resposta_depois_de_uma_queda()
+    {
+        var (n, e, endereco) = await NoAr();
+        var c = await Primeiro(n, e, "convites");
+        var (rota, dita, osmar) = ($"/c/{endereco}/{S(c, "codigo")}/presenca", S(c.GetProperty("pessoas")[0], "id"), S(c.GetProperty("pessoas")[1], "id"));
+        Dictionary<string, string> campos = new() { [$"r_{dita}"] = "Vai", [$"de_r_{dita}"] = "Pendente", [$"r_{osmar}"] = "Vai", [$"de_r_{osmar}"] = "Pendente", ["de_recado"] = "", [$"de_c_{osmar}"] = "" };
+        var primeiro = Com(campos, ("recado", "Oi"), ($"c_{osmar}", "Leite"));
+        var segundo = Com(campos, ("recado", "Oi, gente"), ($"r_{osmar}", "NaoVai"), ($"c_{osmar}", ""));
+        await Manda(site.Abrir(), rota, primeiro);
+        Assert.DoesNotContain("erro", await Manda(site.Abrir(), rota, Depois(segundo, primeiro)));
+        // Mudou de ideia de novo, sem mexer no que Seu Osmar não come: a restrição volta com ele.
+        Assert.DoesNotContain("erro", await Manda(site.Abrir(), rota, Depois(primeiro, primeiro, segundo)));
+        async Task<(string?, string?, string?)> Como() { var x = await Primeiro(n, e, "convites"); var p = x.GetProperty("pessoas")[1]; return (S(x, "recado"), S(p, "resposta"), S(p, "restricao")); }
+        Assert.Equal(("Oi", "Vai", "Leite"), await Como());
+        // Outra pessoa da família mudou no intervalo: isso ainda aparece.
+        await Manda(site.Abrir(), rota, new() { [$"r_{dita}"] = "Vai", [$"r_{osmar}"] = "Vai", ["recado"] = "Da outra" });
+        Assert.Contains("erro=jarespondido", await Manda(site.Abrir(), rota, Depois(segundo, primeiro)));
+        Assert.Equal(("Da outra", "Vai", "Leite"), await Como());
+    }
+
+    [Fact]
+    public async Task A_proposta_da_reuniao_depois_de_uma_queda()
+    {
+        var (n, e) = await site.Casal();
+        await Manda(n, e + "/fornecedores", new() { ["novoItem"] = "Bolo", ["tipo"] = "bolo", ["nome"] = "Lu", ["porPessoa"] = "nao" });
+        var rota = $"{e}/fornecedores/{S(await Primeiro(n, e, "fornecedores"), "id")}/proposta";
+        static Dictionary<string, string> De(string preco) => new() { ["preco"] = preco, ["de_preco"] = "" };
+        Assert.Contains(Salvo, await Manda(n, rota, De("5000")));
+        Assert.Contains("erro=mudouproposta", await Manda(n, rota, De("4500")));
+        Assert.Contains(Salvo, await Manda(n, rota, Depois(De("4500"), De("5.000,00"), De("5 mil"))));
+        Assert.Contains("erro=mudouproposta", await Manda(n, rota, Depois(De("4000"), De("5000"))));
+        foreach (var errado in new[] { "5 mil", "4500.00", "4,500" }) Assert.Contains("erro=valor", await Manda(n, rota, De(errado)));
+    }
+
+    [Fact]
+    public async Task Nome_antigo_com_telefone_nao_trava_a_versao_do_salao()
+    {
+        var (n, e) = await site.Casal();
+        await Manda(n, e + "/salao", new() { ["pecas"] = "[{\"tipo\":\"Redonda\",\"nome\":\"Mesa 1\",\"lugares\":8,\"x\":0,\"y\":0,\"giro\":0}]" });
+        const string velho = "Tia Nice (11) 98765-4321";
+        using (var escopo = site.Services.CreateScope())
+            await escopo.ServiceProvider.GetRequiredService<Plataforma.Web.Dados.AppDb>().Pecas.IgnoreQueryFilters().Where(p => p.EventoId == Guid.Parse(e.Substring(3))).ExecuteUpdateAsync(s => s.SetProperty(p => p.Nome, velho));
+        Assert.Contains(Salvo, await Manda(n, e + "/versoes", new() { ["nome"] = "No jardim" }));
+        var v = await Primeiro(n, e, "versoes");
+        var rota = $"{e}/versoes/{S(v, "id")}";
+        static string Mesa(string nome, int x) => $"{{\"pecas\":[{{\"id\":\"a\",\"tipo\":\"Redonda\",\"nome\":\"{nome}\",\"lugares\":8,\"x\":{x},\"y\":0,\"giro\":0}}],\"lugares\":{{}}}}";
+        Assert.Contains(Salvo, await Manda(n, rota, new() { ["desenho"] = Mesa(velho, 2), ["numero"] = v.GetProperty("numero").ToString() }));
+        v = await Primeiro(n, e, "versoes");
+        Assert.Contains("erro=nomecomchave", await Manda(n, rota, new() { ["desenho"] = Mesa("Pix (11) 91234-5678", 2), ["numero"] = v.GetProperty("numero").ToString() }));
+    }
+
+    [Fact]
+    public async Task Apagar_um_item_enquanto_a_outra_pessoa_salva_o_fornecedor_dele_nao_falha()
+    {
+        var (n, e) = await site.Casal();
+        for (var i = 0; i < 6; i++)
+        {
+            await Manda(n, e + "/fornecedores", new() { ["novoItem"] = "Bolo " + i, ["tipo"] = "bolo", ["nome"] = "Lu", ["preco"] = "900", ["porPessoa"] = "nao" });
+            var f = await Primeiro(n, e, "fornecedores");
+            var (rota, item) = ($"{e}/fornecedores/{S(f, "id")}", S(f, "itemId"));
+            await Manda(n, rota + "/escolher", []);
+            await Task.WhenAll(Enumerable.Range(0, 6).Select(k => k == 3 ? Mandar(n, $"{e}/orcamento/{item}/excluir", []) : Mandar(n, rota, new() { ["tipo"] = "bolo", ["nome"] = "Lu", ["preco"] = $"{1000 + k}", ["porPessoa"] = "nao" }))
+                .Select(async r => Assert.NotEqual(HttpStatusCode.InternalServerError, (await r).StatusCode)));
+        }
+    }
+
     [Fact]
     public async Task Trocar_o_link_do_convite_fecha_o_antigo_e_guarda_a_resposta()
     {

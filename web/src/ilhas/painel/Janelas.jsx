@@ -75,7 +75,7 @@ function Convite({ d, c, agir }) {
   const [copiou, setCopiou] = useState(false), link = d.evento.publicado && linkDoConvite(d.evento, c);
   return (
     <>
-      <Formulario botao="Salvar" enviar={(x) => agir(`/convites/${c.id}`, { ...mudancas(x), novas: umaPorLinha(x.novas) })}>
+      <Formulario botao="Salvar" enviar={(x) => agir(`/convites/${c.id}`, { id: x.id, ...mudancas(x), novas: umaPorLinha(x.novas) })}>
         <label>Nome no convite<input name="nome" maxLength="80" defaultValue={abriu.nome} required /></label>
         {c.pessoas.map(como).map((p) => <fieldset key={p.id} className="gente"><legend>{p.nome}</legend><div className="lado-a-lado"><label>Nome<input name={`p_${p.id}`} maxLength="80" defaultValue={p.nome} /></label>
           <label>Resposta<select name={`r_${p.id}`} defaultValue={p.resposta}><option value="Pendente">Não respondeu</option><option value="Vai">Vai</option><option value="NaoVai">Não vai</option></select></label></div>

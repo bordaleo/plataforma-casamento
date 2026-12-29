@@ -44,6 +44,7 @@ function DaLoja({ d, trouxe, guardar }) {
 
 /** Um presente. Enquanto o casal escreve o nome, a foto, o preço de loja e a divisão já vêm sugeridos. */
 export function Presente({ d, p, ideia, agir }) {
+  const mandouFoto = useRef(false);   // a foto subiu e a resposta se perdeu: ela pode já estar no presente
   const [versao, setVersao] = useState(p?.versao);   // o presente como estava quando a janela abriu
   const base = p ?? ideia, [nome, setNome] = useState(base?.nome ?? ''), [total, setTotal] = useState(base ? paraEnviar(base.valorLivre ? base.valor : base.valor * base.partes) : ''), [partes, setPartes] = useState(base?.valorLivre ? 1 : base?.partes ?? 1), [livre, setLivre] = useState(!!base?.valorLivre), [link, setLink] = useState(base?.link ?? '');
   const [foto, setFoto] = useState(base?.foto ?? null), [arquivo, setArquivo] = useState(null), [mexeuNaFoto, setMexeuNaFoto] = useState(!!base?.foto), [vendoFotos, setVendoFotos] = useState(false);
@@ -87,11 +88,11 @@ export function Presente({ d, p, ideia, agir }) {
   // Foto, sugestões e botões não são campos do formulário: compara com o que a janela tinha ao abrir.
   const escolhas = [nome, total, String(partes), livre, link, foto, arquivo, precos.de, precos.ate, compara], [comoAbriu] = useState(escolhas), mudou = escolhas.some((x, k) => x !== comoAbriu[k]);
   const salvar = async (f) => {
-    const dados = { ...campos({ nome, descricao: f.descricao, valor, partes: n, foto: arquivo ? base?.foto : foto, loja: compara && !livre ? loja : null, valorLivre: livre, link }), id: f.id, versao };
+    const dados = { ...campos({ nome, descricao: f.descricao, valor, partes: n, foto: arquivo ? base?.foto : foto, loja: compara && !livre ? loja : null, valorLivre: livre, link }), id: f.id, versao, ...(mandouFoto.current && { mandouFoto: 'sim' }) };
     const id = p?.id ?? f.id;
     const ficou = await agir(p ? `/presentes/${p.id}` : '/presentes', dados, arquivo ? true : undefined);
     if (p && arquivo) setVersao(ficou?.presentes?.find((x) => x.id === p.id)?.versao);   // se a foto falhar, salvar de novo não é conflito com ninguém
-    if (arquivo) await agir(`/presentes/${id}/foto`, d.exemplo ? { foto: arquivo, previa: foto } : { foto: arquivo });
+    if (arquivo) try { await agir(`/presentes/${id}/foto`, d.exemplo ? { foto: arquivo, previa: foto } : { foto: arquivo }); } catch (x) { mandouFoto.current ||= !!x.semResposta; throw x; }
   };
   // O formulário fica montado atrás da galeria: o que já foi escrito não se perde.
   return <>{vendoFotos && <Fotos foto={foto} escolher={(f, a) => { setFoto(f); setArquivo(a); setMexeuNaFoto(true); }} fechar={() => setVendoFotos(false)} />}<div className="formulario-do-presente" hidden={vendoFotos}><Formulario botao={p ? 'Salvar' : 'Pôr na lista'} enviar={salvar} mudou={mudou}>

@@ -104,9 +104,15 @@ public static class RotasDosFornecedores
             if (!await acesso.EsperarAVez()) return Results.NotFound();
             if (await db.Fornecedores.Include(x => x.Item).FirstOrDefaultAsync(x => x.Id == id) is not { } x) return Results.NotFound();
             var (f, antes, gravado) = (new Formulario(campos), (x.Preco, x.PorPessoa, x.PorFora), Visto.De(x));
+            var minha = Visto.SemResposta(campos).Any(y =>
+            {
+                var como = new Fornecedor { Nome = "", Tipo = "" };
+                Preencher(new(y), y, como);
+                return Visto.De(como) == gravado;
+            });
             Preencher(f, campos, x);
             if (!f.Ok) return Erro(eventoId, f.Erro!);
-            if (Visto.Mudou(campos, gravado, Visto.De(x))) return Erro(eventoId, "mudouaqui");
+            if (!minha && Visto.Mudou(campos, gravado, Visto.De(x))) return Erro(eventoId, "mudouaqui");
             // Só uma proposta nova mexe na festa: corrigir o telefone não desfaz um valor que o casal mudou à mão.
             if (x.Situacao == SituacaoDoFornecedor.Escolhido && antes != (x.Preco, x.PorPessoa, x.PorFora)) await Aplicar(db, x, x.Item!);
             await db.SaveChangesAsync();
@@ -188,12 +194,15 @@ public static class RotasDosFornecedores
             return Salvo(eventoId);
         });
 
-        g.MapPost("/{id:guid}/excluir", async (Guid eventoId, Guid id, IFormCollection _, AppDb db) =>
+        g.MapPost("/{id:guid}/excluir", async (Guid eventoId, Guid id, IFormCollection _, AcessoAoEvento acesso, AppDb db) =>
         {
+            await using var t = await db.Database.BeginTransactionAsync();
+            if (!await acesso.EsperarAVez()) return Results.NotFound();
             if (await db.Fornecedores.FirstOrDefaultAsync(x => x.Id == id) is not { } x) return Results.NotFound();
             db.Remove(x);
             try { await db.SaveChangesAsync(); }
             catch (DbUpdateConcurrencyException) { return Results.Conflict(); }
+            await t.CommitAsync();
             return Voltar($"/e/{eventoId}", "aviso", "excluido");
         });
 
