@@ -13,10 +13,12 @@ export const albumDoConvite = (d) => (temPlano(d, 'Cerimonia') ? d.album ?? [] :
  */
 export function emFileiras(fotos, cabe) {
   const r = fotos.map((f) => f.proporcao / 1000), melhor = [{ custo: 0, de: 0 }];
+  // No celular a mesma parte da fileira dá menos espaço, então a foto em pé precisa de uma parte maior.
+  const minima = cabe < 2.5 ? .22 : .16;
   for (let ate = 1; ate <= r.length; ate++) for (let soma = 0, menor = Infinity, de = ate - 1; de >= 0; de--) {
     soma += r[de]; menor = Math.min(menor, r[de]);
     // Ao lado de uma panorâmica, a foto em pé viraria uma tirinha: melhor uma fileira para cada.
-    const custo = melhor[de].custo + Math.log(soma / cabe) ** 2 + (menor / soma < .16 ? 6 : 0);
+    const custo = melhor[de].custo + Math.log(soma / cabe) ** 2 + (menor / soma < minima ? 6 : 0);
     if (!melhor[ate] || custo < melhor[ate].custo) melhor[ate] = { custo, de, soma };
   }
   const l = [];

@@ -10,6 +10,8 @@ const quantas = (l, cabe) => emFileiras(l, cabe).map((f) => f.fotos.length);
 
 test('foto em pé não vira tirinha ao lado de uma panorâmica', () => {
   for (const cabe of [1.6, 3.4]) assert.deepEqual(quantas(fotos(5000, 667), cabe), [1, 1]);
+  assert.deepEqual(quantas(fotos(3000, 667), 1.6), [1, 1]);   // no celular, 3:1 já basta
+  assert.deepEqual(quantas(fotos(1500, 667), 1.6), [2]);   // o par comum continua junto
 });
 test('as fileiras levam todas as fotos, na ordem do casal', () => {
   for (let n = 1; n <= maximoDeFotos; n++) for (const cabe of [1.6, 3.4]) for (const semente of [1, 2, 3]) {

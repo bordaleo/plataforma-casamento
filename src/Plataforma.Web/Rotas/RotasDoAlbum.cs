@@ -22,7 +22,7 @@ public static class RotasDoAlbum
     /// <summary>A foto guardada neste computador tem outro caminho para quem não é do casal.</summary>
     internal static string ParaOConvidado(FotoDoAlbum f, Evento e) => f.Endereco.StartsWith("/e/") ? $"/c/{e.Endereco}/album/{f.Id}/foto{f.Endereco[f.Endereco.IndexOf('?')..]}" : f.Endereco;
 
-    private static readonly System.Collections.Concurrent.ConcurrentDictionary<(Guid Evento, Guid Foto), bool> Subindo = new();
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<(Guid Evento, Guid Foto), bool> Mexendo = new();
 
     public static void MapAlbum(this WebApplication app)
     {
@@ -41,8 +41,8 @@ public static class RotasDoAlbum
             if (Imagem.Tipo(bytes) is null) return Erro(eventoId, "foto");
             if (await db.Album.AnyAsync(f => f.Id == id, ct)) return Salvo(eventoId);   // o mesmo envio, repetido
             if (await db.Album.CountAsync(ct) >= Maximo) return Erro(eventoId, "muitasfotos");
-            // Um envio por vez para cada foto: se este falhar e limpar o arquivo, não leva embora o que a repetição acabou de gravar.
-            if (!Subindo.TryAdd((eventoId, id), true)) return Erro(eventoId, "fotofora");
+            // Uma mudança por vez para cada foto: se este falhar e limpar o arquivo, não leva embora o que a repetição acabou de gravar.
+            if (!Mexendo.TryAdd((eventoId, id), true)) return Erro(eventoId, "fotofora");
             try
             {
                 if (await db.Album.AnyAsync(f => f.Id == id, ct)) return Salvo(eventoId);
@@ -71,7 +71,7 @@ public static class RotasDoAlbum
                 await fotos.TentarApagar(eventoId, id, IFotos.Album, registro);
                 return sobra == "sumiu" ? Results.NotFound() : Erro(eventoId, sobra);
             }
-            finally { Subindo.TryRemove((eventoId, id), out _); }
+            finally { Mexendo.TryRemove((eventoId, id), out _); }
         }).WithMetadata(new RequestSizeLimitAttribute(Imagem.Maximo + 1024 * 1024));
 
         g.MapPost("/{id:guid}/mover", async (Guid eventoId, Guid id, IFormCollection campos, AcessoAoEvento acesso, AppDb db) =>
@@ -90,11 +90,17 @@ public static class RotasDoAlbum
         });
 
         // Tirar vale em qualquer plano: a foto é do casal.
-        g.MapPost("/{id:guid}/excluir", async (Guid eventoId, Guid id, IFormCollection _, AppDb db, IFotos fotos, ILogger<IFotos> registro) =>
+        g.MapPost("/{id:guid}/excluir", async (Guid eventoId, Guid id, IFormCollection campos, AppDb db, IFotos fotos, ILogger<IFotos> registro) =>
         {
-            if (await db.Album.Where(f => f.Id == id).ExecuteDeleteAsync() == 0) return Results.NotFound();
-            await fotos.TentarApagar(eventoId, id, IFotos.Album, registro);
-            return Salvo(eventoId);
+            // A mesma trava do envio: enquanto o arquivo é apagado, um envio repetido não grava outro no lugar.
+            if (!Mexendo.TryAdd((eventoId, id), true)) return Erro(eventoId, "fotoocupada");
+            try
+            {
+                if (await db.Album.Where(f => f.Id == id).ExecuteDeleteAsync() == 0) return Results.NotFound();
+                await fotos.TentarApagar(eventoId, id, IFotos.Album, registro);
+                return Salvo(eventoId);
+            }
+            finally { Mexendo.TryRemove((eventoId, id), out _); }
         });
 
         static async Task<IResult> Entregar(Guid id, HttpContext http, AppDb db, IFotos fotos, CancellationToken ct)

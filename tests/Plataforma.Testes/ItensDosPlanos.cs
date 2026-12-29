@@ -1,8 +1,11 @@
 using System.Net;
 using System.Text.Json;
+using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 using Plataforma.Web.Dominio;
 using Plataforma.Web.Rotas;
+using Plataforma.Web.Servicos;
 
 namespace Plataforma.Testes;
 
@@ -77,6 +80,60 @@ public class ItensDosPlanos(SiteComPlanos site) : IClassFixture<SiteComPlanos>
         Assert.Equal((2, 3), (juntas.Count(x => x == "aviso=salvo"), juntas.Count(x => x == "erro=muitasfotos")));
         Assert.Equal(RotasDoAlbum.Maximo, (await Album(n, e)).Length);
         Assert.Equal(RotasDoAlbum.Maximo, Directory.GetFiles(Path.Combine(site.PastaDeEmails, "fotos"), $"{Guid.Parse(e[3..]):N}-album-*").Length);   // a que não entrou não ocupa espaço
+    }
+
+    /// <summary>O serviço de fotos para no meio, como um servidor lento: o teste escolhe quando ele anda.</summary>
+    private class FotosLentas : IFotos
+    {
+        public readonly System.Collections.Concurrent.ConcurrentDictionary<string, bool> Arquivos = new();
+        public bool Falha;
+        public TaskCompletionSource Chegou = new(TaskCreationOptions.RunContinuationsAsynchronously), Solta = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        public void Zerar() => (Chegou, Solta) = (new(TaskCreationOptions.RunContinuationsAsynchronously), new(TaskCreationOptions.RunContinuationsAsynchronously));
+        private async Task Parar() { Chegou.TrySetResult(); await Solta.Task.WaitAsync(TimeSpan.FromSeconds(20)); }
+        public async Task<string> Guardar(Guid eventoId, byte[] foto, Guid? id = null, CancellationToken ct = default, string grupo = IFotos.Presentes)
+        {
+            Arquivos[IFotos.Nome(eventoId, id, grupo)] = true;
+            await Parar();
+            return Falha ? throw new HttpRequestException("fora do ar") : "https://exemplo.test/f.jpg";
+        }
+        public async Task Apagar(Guid eventoId, Guid id, string grupo, CancellationToken ct = default) { await Parar(); Arquivos.TryRemove(IFotos.Nome(eventoId, id, grupo), out _); }
+    }
+
+    [Fact]
+    public async Task Duas_mudancas_na_mesma_foto_nunca_deixam_o_convite_sem_o_arquivo()
+    {
+        var fotos = new FotosLentas();
+        await using var lento = site.WithWebHostBuilder(b => b.ConfigureTestServices(s => s.AddSingleton<IFotos>(fotos)));
+        var n = new Navegador(lento.CreateClient(new() { AllowAutoRedirect = false, BaseAddress = new("https://localhost") }), site);
+        await n.CriarConta("Rute");
+        var e = (await n.Enviar("/eventos", new() { ["nome"] = "Festa", ["tipo"] = "Casamento", ["data"] = "2090-05-10", ["meta"] = "" })).Destino!;
+        await Passar(n, e, "Cerimonia");
+        var id = Guid.NewGuid().ToString();
+        async Task Confere(int quantas) { Assert.Equal(quantas, (await Album(n, e)).Length); Assert.Equal(quantas, fotos.Arquivos.Count); }
+
+        // O primeiro envio está no meio e vai falhar: a repetição não entra junto, senão a limpeza dele levaria o arquivo dela.
+        fotos.Falha = true;
+        var primeiro = Mandar(n, e, Png, id);
+        await fotos.Chegou.Task.WaitAsync(TimeSpan.FromSeconds(20));
+        Assert.Equal("erro=fotofora", await Mandar(n, e, Png, id).WaitAsync(TimeSpan.FromSeconds(10)));
+        fotos.Solta.SetResult();
+        Assert.Equal("erro=fotofora", await primeiro);
+        await Confere(0);
+        fotos.Falha = false;
+        Assert.Equal("aviso=salvo", await Mandar(n, e, Png, id));   // a trava saiu
+        await Confere(1);
+
+        // O arquivo está sendo apagado: o mesmo envio de novo espera a vez.
+        fotos.Zerar();
+        var apagando = Pede(n, $"{e}/album/{id}/excluir", new());
+        await fotos.Chegou.Task.WaitAsync(TimeSpan.FromSeconds(20));
+        Assert.Equal("erro=fotofora", await Mandar(n, e, Png, id).WaitAsync(TimeSpan.FromSeconds(10)));
+        Assert.Equal("erro=fotoocupada", await Pede(n, $"{e}/album/{id}/excluir", new()).WaitAsync(TimeSpan.FromSeconds(10)));
+        fotos.Solta.SetResult();
+        Assert.Equal("aviso=salvo", await apagando);
+        await Confere(0);
+        Assert.Equal("aviso=salvo", await Mandar(n, e, Png, id));
+        await Confere(1);
     }
 
     /// <summary>Três convidados e duas mesas, na Festa Completa, com o site no ar.</summary>
