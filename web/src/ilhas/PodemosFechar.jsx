@@ -36,7 +36,7 @@ export function Barras({ linhas, inicio, furo, festa = null }) {
 const inteiro = (v, para = Math.floor) => reais(v < 100 ? v : para(v / 100) * 100);
 
 /** No site usa um exemplo; no painel recebe os números do casal e os contratos que já existem. */
-export default function PodemosFechar({ base, outras = parcelasDoCartorio, noPainel = false, combinado = true, semData = false, nome, fechou }) {
+export default function PodemosFechar({ base, outras = parcelasDoCartorio, noPainel = false, combinado = true, semData = false, nome, fechou, combinar }) {
   // Só fica guardado aqui o que a pessoa mexeu; o resto acompanha a conta, que a outra pessoa pode mudar.
   const [mexido, setMexido] = useState({}), site = useCasalDoSite(), d = { ...inicial, ...(noPainel ? base : site.valores), ...mexido };
   d.entrada = Math.min(d.entrada, d.total);
@@ -51,6 +51,8 @@ export default function PodemosFechar({ base, outras = parcelasDoCartorio, noPai
   // Guardar o dobro do que já guardam não é um ajuste: aí o caminho é um contrato menor.
   const saidas = r.saidas.filter((s) => s.tipo !== 'porMes' || s.valor <= Math.max(d.porMes * 2, 200000)), jeito = r.furo && !saidas.length ? outroJeito({ ...d, outras }) : null, cabe = r.furo && !saidas.length && !jeito ? maiorQueCabe({ ...d, outras }) : null;
   const depois = !semData && r.depois.length ? `${r.depois.length === 1 ? 'Uma parcela vence' : `${r.depois.length} parcelas vencem`} depois da festa. A conta só considera o que vocês guardarem até o dia.` : '';
+  // No painel, a conta pode estar usando números que ainda não são os do casal. Quem fecha precisa saber.
+  const outroRitmo = noPainel && d.meses > 0 && d.porMes !== base.porMes, outroGuardado = noPainel && d.guardado !== base.guardado;
   const como = r.furo ? 'nao' : r.apertado ? 'quase' : 'sim', Titulo = noPainel ? 'h2' : 'h3';
   const metade = Math.round(d.total / 20000) * 10000, atalhos = [['Sem entrada', 0], ['Metade', metade], ['À vista', d.total]];
   return (
@@ -72,10 +74,11 @@ export default function PodemosFechar({ base, outras = parcelasDoCartorio, noPai
             <p className="porque">{r.furo ? <>{em(r.pior)}, faltariam <b>{inteiro(-r.menor, Math.ceil)}</b>.</> : r.apertado ? <>No mês mais difícil, {r.menor ? <>sobram só <b>{inteiro(r.menor)}</b></> : 'não sobra nada'}. Um imprevisto já faz falta.</> : <>{d.meses > 0 && d.porMes > 0 ? `Guardando ${reais(d.porMes)} por mês, ainda sobram ` : 'Só com o que já está guardado, ainda sobram '}<b>{inteiro(r.menor)}</b> no mês mais difícil.</>}{semData && ' Contamos 12 meses, porque ainda não há data.'}{depois && ` ${depois}`}</p>
           </div>
           {r.furo ? <div className="saidas">
-            {saidas.length > 0 && <><h4>O que resolve</h4>{saidas.map((s) => { const x = dizerSaida(s, d); return <button type="button" key={s.tipo} onClick={() => mudar(s.tipo)(s.valor)}><strong>{x.faz}</strong><span>{x.muda}</span></button>; })}</>}
+            {saidas.length > 0 && <><h4>O que resolve</h4>{saidas.map((s) => { const x = dizerSaida(s, { ...d, porMes: noPainel ? base.porMes : d.porMes }); return <button type="button" key={s.tipo} onClick={() => mudar(s.tipo)(s.valor)}><strong>{x.faz}</strong><span>{x.muda}</span></button>; })}</>}
             {jeito && <><h4>O que resolve</h4><button type="button" onClick={() => { mudar('entrada')(jeito.entrada); mudar('vezes')(jeito.vezes); }}><strong>{jeito.entrada ? `Dar ${reais(jeito.entrada)} e dividir em ${jeito.vezes} vezes` : `Dividir tudo em ${jeito.vezes} vezes`}</strong><span>{dizerSaida({ tipo: 'vezes', valor: jeito.vezes }, { ...d, ...jeito }).muda}</span></button></>}
             {cabe && (cabe.total > 0 ? <><h4>O que resolve</h4><button type="button" onClick={() => { mudar('total')(cabe.total); mudar('entrada')(cabe.entrada); }}><strong>Um contrato de {reais(cabe.total)}</strong><span>É o maior que cabe pagando deste jeito</span></button></> : <p>Pagando deste jeito, nem um contrato menor cabe por enquanto.</p>)}
           </div> : <div className="combinado"><h4>O que mandar ao fornecedor</h4><p>“{frase}”</p><button type="button" className="quieto" onClick={() => navigator.clipboard?.writeText(frase).then(() => setCopiou(true), () => {})}>{copiou ? 'Copiado' : 'Copiar'}</button></div>}
+          {(outroRitmo || outroGuardado) && <div className="so-na-conta"><p>{outroRitmo && <>Esta conta usa {reais(d.porMes)} por mês. {base.porMes ? `Hoje vocês guardam ${reais(base.porMes)}.` : 'Hoje vocês não têm um valor combinado.'}</>} {outroGuardado && <>Ela conta com {reais(d.guardado)} guardados, e hoje há {reais(base.guardado)}.</>}</p>{outroRitmo && combinar && <button type="button" className="quieto" onClick={() => combinar(d.porMes)}>Combinar {reais(d.porMes)} por mês</button>}</div>}
           {fechou && <button type="button" className={r.furo ? 'quieto' : 'botao'} onClick={() => fechou({ total: d.total, entrada: d.entrada, vezes: d.vezes })}>{r.furo ? 'Já fechamos assim mesmo' : 'Fechamos assim'}</button>}
           <details className="mes-a-mes"><summary>Ver mês a mês</summary><p>Quanto sobra no banco em cada mês, se fecharem assim.</p>
             <Barras linhas={r.linhas} inicio={inicio} furo={r.furo && r.pior} festa={semData ? null : d.festa ?? d.meses} /></details>

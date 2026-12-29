@@ -28,7 +28,7 @@ export function dizerSaida({ tipo, valor }, { total, entrada, vezes, porMes }) {
   const parcela = (e, v) => reais(Math.ceil(pagamentos(total, e, v).at(e ? 1 : 0).valor / 100) * 100);
   if (tipo === 'vezes') return { faz: `Dividir em ${vezesDe(valor)}`, muda: `Cada parcela fica em ${parcela(entrada, valor)}` };
   if (tipo === 'entrada') return { faz: valor ? `Dar ${reais(valor)} de entrada` : 'Não dar entrada', muda: `Fica${vezes === 1 ? '' : 'm'} ${vezesDe(vezes)} de ${parcela(valor, vezes)}` };
-  return { faz: `Guardar ${reais(valor)} por mês`, muda: porMes ? `São ${reais(valor - porMes)} a mais do que hoje` : 'Hoje vocês não têm um valor combinado' };
+  return { faz: `Guardar ${reais(valor)} por mês`, muda: !porMes ? 'Hoje vocês não têm um valor combinado' : valor > porMes ? `São ${reais(valor - porMes)} a mais do que hoje` : valor === porMes ? 'É o que vocês já guardam hoje' : 'É menos do que vocês guardam hoje' };
 }
 
 /** Quando mudar uma coisa só não resolve, procura entrada e parcelas juntas, das mais comuns, com o mesmo preço. Fica com a primeira que cabe: a maior entrada e o menor número de vezes. */

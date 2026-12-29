@@ -180,8 +180,8 @@ function Saldo({ d, s, agir }) {
     </Formulario></>;
 }
 
-function Plano({ d, s, agir }) {
-  const e = d.evento, [texto, setTexto] = useState(e.porMes ? emReais(e.porMes) : ''), [rende, setRende] = useState(e.rende), [porcento, setPorcento] = useState(e.porcentoDoCdi.toLocaleString('pt-BR')), [comoAbriu] = useState({ porMes: texto, onde: e.ondeGuarda ?? '', rende, porcento });
+function Plano({ d, s, agir, sugerido }) {
+  const e = d.evento, eram = e.porMes ? emReais(e.porMes) : '', [texto, setTexto] = useState(sugerido ? emReais(sugerido) : eram), [rende, setRende] = useState(e.rende), [porcento, setPorcento] = useState(e.porcentoDoCdi.toLocaleString('pt-BR')), [comoAbriu] = useState({ porMes: eram, onde: e.ondeGuarda ?? '', rende, porcento });
   // Vai só o que mudou aqui. O rendimento e a porcentagem andam juntos.
   const mudancas = (c) => ({ ...(c.porMes !== comoAbriu.porMes && { porMes: c.porMes }), ...(c.onde.trim() !== comoAbriu.onde && { onde: c.onde }), ...((rende !== comoAbriu.rende || porcento !== comoAbriu.porcento) && { rende, ...(rende === 'Cdi' && { porcento }) }) });
   const taxa = taxaDoMes({ rende, porcentoDoCdi: (lerReais(porcento) ?? 0) / 100 }, d.taxas);
@@ -222,17 +222,17 @@ export default function Janelas({ qual, abrir: abrirOutra, d, s, eu, ir: irPara,
   if (qual.tipo === 'versao-usar') return <Janela titulo={`Usar “${versao.nome}”?`} fechar={fechar}><UsarVersao d={d} v={versao} agir={agir} fechar={fechar} avisar={avisar} usou={qual.usou} vai={qual.vai} /></Janela>;
   if (qual.tipo === 'versao-nome') return <Janela titulo={versao ? versao.nome : 'O salão que vale'} fechar={fechar}><NomeDaVersao key={versao ? versao.numero : 0} d={d} v={versao || undefined} agir={agir} apagou={qual.apagou} vai={qual.vai} /></Janela>;
   if (qual.tipo === 'saldo') return <Janela titulo="Conferir o saldo" fechar={fechar}><Saldo d={d} s={s} agir={agir} /></Janela>;
-  if (qual.tipo === 'plano') return <Janela titulo="O combinado de vocês" fechar={fechar}><Plano d={d} s={s} agir={agir} /></Janela>;
+  if (qual.tipo === 'plano') return <Janela titulo="O combinado de vocês" fechar={fechar}><Plano d={d} s={s} agir={agir} sugerido={qual.porMes} /></Janela>;
   if (qual.tipo === 'ver-aporte' && aporte) return <Janela titulo={reais(aporte.valor)} fechar={fechar}><p>{{ Rendimento: 'Rendeu', Retirada: 'Saiu da conta', Inicial: 'Vocês já tinham' }[aporte.tipo] ?? `${aporte.quem} ${/ e |^Os dois$/.test(aporte.quem) ? 'guardaram' : 'guardou'}`} em {dia(aporte.data)}.{aporte.nota && ` ${aporte.nota}.`}</p>{aporte.presente ? <p>Veio da lista de presentes. Para corrigir, vão em Presentes.</p> : aporte.tipo !== 'Retirada' && <Formulario botao="Corrigir" enviar={(c) => agir('/aportes', { ...c, id: aporte.id, tipo: aporte.tipo ?? 'Guardado' }, { recado: 'Corrigido.' })}><Dinheiro nome="valor" titulo="Quanto" valor={aporte.valor} required /><label>Quem guardou<input name="quem" maxLength="80" defaultValue={aporte.quem} required /></label><label>Quando<input name="data" type="date" max={d.hoje} defaultValue={aporte.data} required /></label><label>De onde veio<input name="nota" maxLength="200" defaultValue={aporte.nota ?? ''} placeholder="Opcional" /></label></Formulario>}<Apagar pergunta="O valor sai da conta. Não dá para desfazer." agir={() => agir(`/aportes/${aporte.id}/excluir`)}>Apagar este valor</Apagar></Janela>;
   if (qual.tipo === 'item') return <Janela key={qual.id} titulo={item?.nome ?? 'Pôr na festa'} fechar={fechar}><Item d={d} s={s} item={item} nome={qual.nome} agir={agir} ir={ir} abrir={abrir} pagar={pagar} /></Janela>;
-  if (qual.tipo === 'pagamento') return <Janela key={`pagamento ${qual.id ?? ''}`} titulo={item ? `Pagamento: ${item.nome}` : 'Registrar pagamento'} fechar={fechar}><RegistrarPagamento d={d} s={s} item={item || undefined} nome={qual.nome} plano={qual.plano} agir={agir} pagar={pagar} /></Janela>;
+  if (qual.tipo === 'pagamento') return <Janela key={`pagamento ${qual.id ?? ''}`} titulo={item ? `Pagamento: ${item.nome}` : 'Registrar pagamento'} fechar={fechar}><RegistrarPagamento d={d} s={s} item={item || undefined} nome={qual.nome} plano={qual.plano} registrou={qual.registrou} agir={agir} pagar={pagar} /></Janela>;
   if (qual.tipo === 'jantar') return <Janela titulo="O jantar pela lista" fechar={fechar}><Jantar d={d} s={s} agir={agir} ir={ir} abrir={abrir} pagar={pagar} /></Janela>;
   if (qual.tipo === 'convites') return <Janela titulo="Quem mais vem?" fechar={fechar}><NovosConvites agir={agir} /></Janela>;
   if (qual.tipo === 'opcoes' && item) return <Janela key={`opcoes ${qual.id}`} titulo={item.nome} larga={!!qual.comparar} fechar={fechar}><Opcoes d={d} item={item} comparar={qual.comparar} abrir={abrir} /></Janela>;
   const f = ['fornecedor', 'reuniao', 'escolher'].includes(qual.tipo) && d.fornecedores.find((x) => x.id === qual.id);
   if (qual.tipo === 'fornecedor') return <Janela key={`ficha ${qual.id}`} titulo={f ? f.nome : 'Um fornecedor'} fechar={fechar}><FichaDoFornecedor d={d} f={f || undefined} itemId={qual.item} agir={agir} abrir={abrir} /></Janela>;
   if (qual.tipo === 'reuniao' && f) return <Janela key={`reuniao ${qual.id}`} titulo={`Reunião com ${f.nome}`} larga fechar={fechar}><Reuniao d={d} f={f} agir={agir} abrir={abrir} avisar={avisar} /></Janela>;
-  if (qual.tipo === 'escolher' && f) return <Janela key={`escolher ${qual.id}`} titulo={`${f.nome} para “${itemDe(d, f).nome}”`} fechar={fechar}><Escolher d={d} f={f} agir={agir} testar={(v) => { proposta.valor = v; proposta.item = f.itemId; ir('fechar'); }} /></Janela>;
+  if (qual.tipo === 'escolher' && f) return <Janela key={`escolher ${qual.id}`} titulo={`${f.nome} para “${itemDe(d, f).nome}”`} fechar={fechar}><Escolher d={d} f={f} agir={agir} testar={() => { proposta.fornecedor = f.id; ir('fechar'); }} /></Janela>;
   const convite = qual.tipo === 'convite' && d.convites.find((c) => c.id === qual.id), presente = qual.tipo === 'presente' && d.presentes.find((p) => p.id === qual.id);
   if (convite) return <Janela titulo={convite.nome} fechar={fechar}><Convite d={d} c={convite} agir={agir} /></Janela>;
   if (qual.tipo === 'presente') return <Janela titulo={presente ? presente.nome : 'Um presente'} fechar={fechar}><Presente d={d} p={presente || undefined} ideia={qual.ideia} agir={agir} /></Janela>;

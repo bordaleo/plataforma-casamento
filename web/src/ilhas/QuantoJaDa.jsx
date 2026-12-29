@@ -22,8 +22,8 @@ export default function QuantoJaDa() {
     <section className="quanto" id="quanto-ja-da">
       <header><h2>O que o dinheiro de vocês já paga?</h2><p className="chamada">Troquem os números deste exemplo pelos de vocês.</p></header>
       <div className="quanto-perguntas">
-        <Degrau nome="Quanto já guardaram?" dinheiro valor={guardado} max={6000000} passo={50000} mudar={(v) => mudar({ guardado: v })} />
-        <Degrau nome="Quanto guardam por mês?" dinheiro valor={porMes} max={3000000} passo={10000} mudar={(v) => mudar({ porMes: v })} />
+        <Degrau nome="Quanto já guardaram?" dinheiro valor={guardado} max={100000000} passo={50000} mudar={(v) => mudar({ guardado: v })} />
+        <Degrau nome="Quanto guardam por mês?" dinheiro valor={porMes} max={5000000} passo={10000} mudar={(v) => mudar({ porMes: v })} />
         <Degrau nome="Faltam quantos meses?" valor={meses} min={1} max={36} passo={1} unidade={meses === 1 ? 'mês' : 'meses'} mudar={(v) => mudar({ meses: v })} />
       </div>
       <p className="quanto-resposta" aria-live="polite">{m.falta === 0 ? <><b>Dá para a festa inteira<Pt /></b> Até o dia, o dinheiro chega para as {itens.length} partes.</> : <><b>{dao ? `Dá para ${dao} das ${itens.length} partes da festa` : 'Ainda não dá para nenhuma parte'}<Pt /></b> Para a festa inteira, faltariam uns {reais(Math.ceil(m.falta / 10000) * 10000)}.</>}</p>

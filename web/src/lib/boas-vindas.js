@@ -4,8 +4,8 @@ import { escreverVisual, lerVisual, mudarVisual, visuais } from './visuais.js';
 
 const CHAVE = 'boas-vindas', guardado = () => { try { return localStorage; } catch { return null; } };   // navegador sem armazenamento
 const vistas = (onde) => { try { const l = JSON.parse(onde.getItem(CHAVE)); return Array.isArray(l) ? l : []; } catch { return []; } };
-/** Uma vez por casamento, e só enquanto ninguém mexeu no visual do convite nem no painel. */
-export const mostrarBoasVindas = (d, onde = guardado()) => !d.exemplo && !d.evento.visual && !d.evento.cara && !!onde && !vistas(onde).includes(d.evento.id);
+/** Uma vez por casamento, e só no começo: ninguém mexeu no visual, o convite não está no ar e nada foi fechado. */
+export const mostrarBoasVindas = (d, onde = guardado()) => !d.exemplo && !d.evento.visual && !d.evento.cara && !d.evento.publicado && !d.itens?.some((i) => i.contratado != null) && !!onde && !vistas(onde).includes(d.evento.id);
 export const viuBoasVindas = (id, onde = guardado()) => { try { onde.setItem(CHAVE, JSON.stringify([...new Set([...vistas(onde), id])])); } catch { /* aparece de novo na próxima vez */ } };
 
 /** O modelo montado no site antes de criar a conta. Vem do aparelho: só passa o que é um visual de verdade. */

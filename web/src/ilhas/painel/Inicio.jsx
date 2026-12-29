@@ -18,10 +18,10 @@ const maiuscula = (t) => t[0].toUpperCase() + t.slice(1);
 export default function Inicio({ d, s, cara, abrir, ir, pagar, fazer }) {
   const [marcou, setMarcou] = useState(false), e = d.evento, a = semPagarDeNovo(agora(d, s), marcou), conta = contagemDoDia(d.hoje, e.data, s.mesesDeCaixa), nomes = doisNomes(e.nome), caminho = caminhoAte(d, s, 3), gente = contagem(d.convites);
   const seguir = (f) => (f.pagar ? (setMarcou(true), pagar(f.pagar, true)) : f.ir ? ir(f.ir) : abrir(f.abrir));
-  const cabe = oQueCabe(s.festa), procurar = quemProcurar(d, s.mesesDeCaixa), avaliando = d.fornecedores.filter((f) => f.situacao !== 'Descartado').length, p = s.abertas[0];
+  const cabe = oQueCabe(s.festa), procurar = quemProcurar(d, s.mesesDeCaixa), emAberto = d.fornecedores.filter((f) => f.situacao !== 'Descartado' && procurar.some((x) => x.item.id === f.itemId)), conversando = emAberto.filter((f) => f.situacao === 'Conversando').length, p = s.abertas[0];
   const portas = [
     { id: 'festa', tecla: 'f', nome: 'Festa', foto: 'mesa-longa', titulo: cabe ? `Já dá para ${cabe}` : d.itens.length ? 'O primeiro item está chegando' : 'O que não pode faltar?' },
-    { id: 'fornecedores', tecla: 'n', nome: 'Fornecedores', foto: 'fotografa', titulo: avaliando ? `${avaliando} ${avaliando === 1 ? 'fornecedor' : 'fornecedores'} em conversa` : procurar[0] ? `Falta escolher: ${procurar[0].item.nome}` : 'Comparem antes de fechar' },
+    { id: 'fornecedores', tecla: 'n', nome: 'Fornecedores', foto: 'fotografa', titulo: procurar[0]?.tem === 0 ? `Falta escolher: ${procurar[0].item.nome}` : conversando ? `${conversando} ${conversando === 1 ? 'fornecedor' : 'fornecedores'} em conversa` : emAberto.length ? `${emAberto.length} ${emAberto.length === 1 ? 'fornecedor' : 'fornecedores'} em vista` : d.fornecedores.length ? 'Todos escolhidos' : 'Comparem antes de fechar' },
     { id: 'convidados', tecla: 'c', nome: 'Convidados', foto: 'amigos-mesa', titulo: gente.vao ? `${gente.vao} ${gente.vao === 1 ? 'pessoa vai' : 'pessoas vão'}` : gente.total ? `${gente.total} ${gente.total === 1 ? 'pessoa' : 'pessoas'} na lista` : 'Quem não pode faltar?' },
   ].filter((x) => !cara['sem' + x.tecla]);
   return (

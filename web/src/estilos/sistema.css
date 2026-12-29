@@ -332,8 +332,11 @@ fieldset.linha-de-cores { display: flex; flex-wrap: wrap; align-items: center; g
 .boas-vindas { display: grid; gap: 18px; } .boas-vindas ul { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: center; gap: 10px; } .boas-vindas img { display: block; width: 100%; height: auto; border-radius: 14px; } .boas-vindas li:nth-child(2) { scale: 1.06; } .boas-vindas-acoes { display: grid; gap: 10px; } .boas-vindas-acoes > * { min-height: 54px; justify-content: center; }
 .faixa.modelo-guardado { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 20px; margin: 0 0 18px; background: var(--branco); } .modelo-guardado span { flex: 1 1 260px; }
 /* No celular, "Mais" abre embaixo, perto do dedo, e nunca passa da borda. */
-@media (max-width: 860px) { .mais > div, .botoes .mais > div, .depois-do-mapa .mais > div { position: fixed; z-index: 45; inset: auto 12px calc(80px + env(safe-area-inset-bottom)); max-width: none; box-shadow: 0 0 0 100vmax color-mix(in srgb, var(--tinta) 45%, transparent); } .mais > div > * { min-height: 54px; font-size: 18px; } }
+/* O escuro atrás é do próprio "Mais": tocar nele só fecha, e não aperta o que está embaixo. */
+@media (max-width: 860px) { .mais[open] > summary::before { content: ''; position: fixed; inset: 0; z-index: 44; } .mais > div, .botoes .mais > div, .depois-do-mapa .mais > div { position: fixed; z-index: 45; inset: auto 12px calc(80px + env(safe-area-inset-bottom)); max-width: none; box-shadow: 0 0 0 100vmax color-mix(in srgb, var(--tinta) 45%, transparent); } .mais > div > * { min-height: 54px; font-size: 18px; } }
 .boas-vindas .aviso { background: var(--nevoa); }
 .com-prefixo { white-space: nowrap; }
 .quem-senta-agora.aviso { background: var(--vinho); color: var(--branco); }
 .mais-do-pagamento > summary { padding: 12px 0; cursor: pointer; font-weight: 650; text-decoration: underline; text-decoration-color: var(--ouro); text-decoration-thickness: 2px; text-underline-offset: 6px; } .mais-do-pagamento > div { display: grid; gap: 18px; padding-top: 10px; }
+.so-na-conta { display: grid; justify-items: start; gap: 10px; }
+.parte-gente, .parcelas b, .opcao .elo { overflow-wrap: anywhere; } @media (max-width: 360px) { .compra .parcelas, .contrato-do-item .parcelas, .formulario .parcelas { grid-template-columns: minmax(0, 1fr); } }

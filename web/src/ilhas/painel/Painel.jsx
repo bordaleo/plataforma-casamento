@@ -95,7 +95,7 @@ export default function Painel() {
   const [doSite, setDoSite] = useState(contaDoSite);   // os números montados no site que ainda não chegaram à conta
   useEffect(() => setJanela(null), [d?.evento.id]);   // uma janela aberta enquanto o outro casamento carregava é do anterior
   const [ola, setOla] = useState(null);   // o casamento que está recebendo o aviso de primeiro acesso
-  useEffect(() => { if (d && !exemplo && mostrarBoasVindas(d)) setOla(d.evento.id); }, [d?.evento.id]);
+  useEffect(() => { if (d && !exemplo && !recado && mostrarBoasVindas(d)) setOla(d.evento.id); }, [d?.evento.id, !recado]);   // um recado na tela vem antes: a janela o cobriria
   const atual = useRef(null); atual.current = d;   // duas ações seguidas no exemplo partem sempre do último estado
   // A cara que o casal está provando, só o que mudou. Vale no painel inteiro, também nas outras telas, até salvar ou desistir.
   const [provas, setProvas] = useState({}), peca = useRef(null), caso = d?.evento.id, prova = provas[caso] ?? '', cara = lerCara(juntarVisual(d?.evento.cara, prova));
@@ -140,7 +140,7 @@ export default function Painel() {
 
   if (fora) return <main className="primeiro"><h1>Você não faz mais parte desta conta.</h1><p>Se foi engano, peça um link novo a quem ficou nela.</p><a className="botao" href="/">Ir para a página inicial</a></main>;
   if (falhou) return <main className="primeiro"><h1>Não deu para abrir.</h1><p>Pode ser a conexão. O que vocês guardaram continua salvo.</p><button className="botao" onClick={() => carregar()}>Tentar de novo</button></main>;
-  if (!d) return eu && !eu.eventos.length ? <Primeiro nome={eu.nome} pronto={async (r) => { await carregar(); setDoSite(contaDoSite()); setRecado({ texto: r }); }} /> : <p className="abrindo">Abrindo a conta de vocês</p>;
+  if (!d) return eu && !eu.eventos.length ? <Primeiro nome={eu.nome} pronto={async (r) => { setRecado({ texto: r }); await carregar(); setDoSite(contaDoSite()); }} /> : <p className="abrindo">Abrindo a conta de vocês</p>;
 
   const s = situacao(d), { Tela, grupo, dentroDe } = telas[tela];
   /** Devolve os dados de depois da mudança, ou nada se não vieram ou se o casal já foi para outro casamento.

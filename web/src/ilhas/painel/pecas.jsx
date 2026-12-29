@@ -25,7 +25,7 @@ export function Mais({ nome, rotulo = 'Mais', children }) {
   }, []);
   // A janela que o botão abre devolve o foco a quem o tinha: por isso ele vai para "Mais" antes de o menu fechar.
   const escolheu = (e) => { if (!e.target.closest('button, a')) return; ref.current.firstElementChild.focus(); ref.current.open = false; };
-  return <details className="mais" ref={ref} onClick={escolheu}><summary aria-label={nome && `${rotulo}: ${nome}`}>{rotulo}</summary><div>{children}</div></details>;
+  return <details className="mais" ref={ref} onClick={escolheu} onBlur={(e) => { if (e.relatedTarget && !e.currentTarget.contains(e.relatedTarget)) e.currentTarget.open = false; }}><summary aria-label={nome && `${rotulo}: ${nome}`}>{rotulo}</summary><div>{children}</div></details>;
 }
 export const Trilha = ({ parte }) => <div className="trilha"><b ref={useVar('--parte', parte)}></b></div>;
 /** O dia como numa folhinha. */
