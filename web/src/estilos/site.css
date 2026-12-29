@@ -90,6 +90,7 @@ main h2 { font-size: clamp(42px, 5.6vw, 84px); }
   .convite-aparelho { width: 42%; right: 6%; }
 }
 @media (max-width: 360px) { .partes li { flex-basis: calc(50% - 6px) !important; height: 104px; } .partes span { white-space: nowrap; } }
+@media (max-width: 340px) { .partes span { white-space: normal; } }
 
 /* Página só de texto */
 .lisa { padding: clamp(32px, 5vw, 72px) var(--margem) var(--vao); } .lisa h1 { max-width: 12em; font-size: clamp(42px, 6vw, 88px); } .lisa dl { margin-top: clamp(36px, 5vw, 72px); } .lisa dl > div { display: grid; grid-template-columns: minmax(0, 4fr) minmax(0, 8fr); gap: 8px 40px; padding: 26px 0; border-top: 1px solid var(--linha); } .lisa dt { font-size: 26px; font-weight: 700; letter-spacing: -.035em; line-height: 1.1; } .lisa dd { margin: 0; max-width: 38em; font-size: 19px; }

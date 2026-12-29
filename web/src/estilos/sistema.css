@@ -286,3 +286,11 @@ fieldset.linha-de-cores { display: flex; flex-wrap: wrap; align-items: center; g
 .versoes-sobre { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px 32px; width: 100%; padding: 18px 22px; border-radius: 18px; background: var(--branco); } .versoes-sobre p { flex: 1 1 320px; } .versoes-sobre .botoes :is(.botao, .quieto) { min-height: 48px; font-size: 17px; }
 .versoes[data-rascunho] ~ .salao-do-casal .salao-palco { outline: 3px dashed var(--borda); outline-offset: -3px; }
 .link-pronto { padding: 14px 18px; border-radius: 14px; background: var(--nevoa); font-weight: 600; overflow-wrap: anywhere; } .fim-do-link { display: flex; flex-wrap: wrap; gap: 8px 12px; padding-top: 16px; border-top: 1px solid var(--linha); } .usar-versao, .link-do-buffet { display: grid; gap: 16px; } .link-do-buffet > .feito { font-weight: 650; } .link-do-buffet > .feito:empty { display: none; } .usar-versao .efeito strong { display: block; }
+
+/* Celular bem estreito: o valor desce para baixo do nome, e nenhum texto de botão passa da borda. */
+.janela .quieto { white-space: normal; }
+@media (max-width: 359px) {
+  .contas .abrir:has(.folhinha) { flex-wrap: wrap; gap: 4px 12px; } .contas .abrir:has(.folhinha) .quem { flex: 1 1 150px; } .contas .abrir:has(.folhinha) > b { margin-left: 70px; }
+  .conteudo[data-tela=presentes] .contas li { flex-wrap: wrap; } .conteudo[data-tela=presentes] .contas li > :first-child { flex: 1 1 100%; }
+  .comecar-festa span { gap: 5px; padding-inline: 10px; font-size: 15px; }
+}

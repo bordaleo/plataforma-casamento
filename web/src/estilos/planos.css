@@ -17,5 +17,5 @@
 .compra-do-plano { display: grid; gap: 14px; justify-items: start; max-width: 720px; margin-top: 24px; padding: clamp(20px, 2.4vw, 32px); border-radius: var(--raio); background: var(--branco); color: var(--tinta); } .compra-do-plano h2 { font-size: 26px; } .cabeca-da-tela .compra-do-plano .quieto { max-width: 100%; border-color: var(--borda); color: var(--tinta); white-space: normal; } .cabeca-da-tela .compra-do-plano :focus-visible { outline-color: var(--vinho); }
 @media (hover: hover) { .cabeca-da-tela .compra-do-plano :is(.botao, .quieto):hover { background: var(--vinho); border-color: var(--vinho); color: var(--branco); } }
 /* Avisos de plano perto do que se está provando. */
-.do-plano { display: block; font-size: 13px; font-weight: 500; opacity: .8; }
+.do-plano { display: block; font-size: 13px; font-weight: 500; }
 .pede-plano { margin: 0; padding: 14px 18px; border-radius: 14px; border: 1.5px solid var(--borda); background: var(--branco); color: var(--tinta); font-size: 17px; } .cabeca-da-tela .pede-plano { max-width: 38em; margin-top: 18px; border-color: transparent; } .pede-plano .elo { color: inherit; }
