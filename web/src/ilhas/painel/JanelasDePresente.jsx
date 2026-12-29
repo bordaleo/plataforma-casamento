@@ -44,7 +44,7 @@ function DaLoja({ d, trouxe, guardar }) {
 
 /** Um presente. Enquanto o casal escreve o nome, a foto, o preço de loja e a divisão já vêm sugeridos. */
 export function Presente({ d, p, ideia, agir }) {
-  const [versao] = useState(p?.versao);   // o presente como estava quando a janela abriu
+  const [versao, setVersao] = useState(p?.versao);   // o presente como estava quando a janela abriu
   const base = p ?? ideia, [nome, setNome] = useState(base?.nome ?? ''), [total, setTotal] = useState(base ? paraEnviar(base.valorLivre ? base.valor : base.valor * base.partes) : ''), [partes, setPartes] = useState(base?.valorLivre ? 1 : base?.partes ?? 1), [livre, setLivre] = useState(!!base?.valorLivre), [link, setLink] = useState(base?.link ?? '');
   const [foto, setFoto] = useState(base?.foto ?? null), [arquivo, setArquivo] = useState(null), [mexeuNaFoto, setMexeuNaFoto] = useState(!!base?.foto), [vendoFotos, setVendoFotos] = useState(false);
   const emTexto = (l) => ({ de: l ? paraEnviar(l.de) : '', ate: l ? paraEnviar(l.ate) : '', vistoEm: l?.vistoEm ?? null });
@@ -89,7 +89,8 @@ export function Presente({ d, p, ideia, agir }) {
   const salvar = async (f) => {
     const dados = { ...campos({ nome, descricao: f.descricao, valor, partes: n, foto: arquivo ? base?.foto : foto, loja: compara && !livre ? loja : null, valorLivre: livre, link }), id: f.id, versao };
     const id = p?.id ?? f.id;
-    await agir(p ? `/presentes/${p.id}` : '/presentes', dados, arquivo ? true : undefined);
+    const ficou = await agir(p ? `/presentes/${p.id}` : '/presentes', dados, arquivo ? true : undefined);
+    if (p && arquivo) setVersao(ficou?.presentes?.find((x) => x.id === p.id)?.versao);   // se a foto falhar, salvar de novo não é conflito com ninguém
     if (arquivo) await agir(`/presentes/${id}/foto`, d.exemplo ? { foto: arquivo, previa: foto } : { foto: arquivo });
   };
   // O formulário fica montado atrás da galeria: o que já foi escrito não se perde.

@@ -110,7 +110,7 @@ const rotas = [
   }],
   [/^\/fornecedores\/cnpj$/, () => { throw new Error('A consulta de CNPJ funciona na conta de vocês. Aqui os fornecedores são inventados.'); }],
   [/^\/fornecedores\/([^/]+)$/, (d, c, id) => mudarProposta(d, id, lerFornecedor(c))],
-  [/^\/fornecedores\/([^/]+)\/proposta$/, (d, c, id) => mudarProposta(d, id, semExagero({ preco: c.preco ? dinheiro(c.preco) : null, porFora: dinheiro(c.porFora, true) }))],
+  [/^\/fornecedores\/([^/]+)\/proposta$/, (d, c, id) => { const f = d.fornecedores.find((x) => x.id === id); return mudarProposta(d, id, semExagero({ preco: 'preco' in c ? (c.preco ? dinheiro(c.preco) : null) : f.preco, porFora: 'porFora' in c ? dinheiro(c.porFora, true) : f.porFora })); }],
   [/^\/fornecedores\/([^/]+)\/situacao$/, (d, c, id) => ({ ...d, fornecedores: trocar(d.fornecedores, id, (f) => ({ ...f, situacao: c.para })) })],
   [/^\/fornecedores\/([^/]+)\/respostas$/, (d, c, id) => ({ ...d, fornecedores: trocar(d.fornecedores, id, (f) => {
     let l = f.respostas;
@@ -171,7 +171,7 @@ const rotas = [
 
 export function agirNoExemplo(d, caminho, campos = {}) {
   // O nome da mesa também aparece para o convidado.
-  if (/^\/salao(\/[^/]+)?$/.test(caminho) && [campos?.nome, ...(campos?.pecas ? JSON.parse(campos.pecas).map((p) => p.nome) : [])].some((x) => x && pixNoTexto(x))) falha('nomecomchave');
+  if (/^\/(salao|versoes)(\/[^/]+)?$/.test(caminho) && [/^\/salao/.test(caminho) && campos?.nome, ...(campos?.pecas ? JSON.parse(campos.pecas) : campos?.desenho ? JSON.parse(campos.desenho).pecas ?? [] : []).map((p) => p.nome)].some((x) => x && pixNoTexto(x))) falha('nomecomchave');
   const c = campos ?? {}, mesas = mesasNoExemplo(d, caminho, c);
   if (mesas) return mesas;
   for (const [rota, faz] of rotas) { const m = rota.exec(caminho); if (m) return comLista(faz(d, c, m[1])); }

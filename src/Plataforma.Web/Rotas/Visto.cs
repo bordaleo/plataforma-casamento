@@ -33,4 +33,8 @@ internal static class Visto
     /// <summary>O mesmo para um campo só: "de_x" é o que a tela mostrava em "x".</summary>
     internal static bool Mudou(IFormCollection campos, string campo, string? gravado, string? novo) =>
         campos.ContainsKey("de_" + campo) && Formulario.Limpo(campos, "de_" + campo) != (gravado ?? "") && (novo ?? "") != (gravado ?? "");
+
+    /// <summary>Em dinheiro, vazio e zero são a mesma coisa, e 5000 é igual a 5.000,00.</summary>
+    internal static bool Mudou(IFormCollection campos, string campo, decimal? gravado, decimal? novo) =>
+        campos.ContainsKey("de_" + campo) && (new Formulario(campos).ValorOpcional("de_" + campo) ?? 0) != (gravado ?? 0) && (novo ?? 0) != (gravado ?? 0);
 }

@@ -88,8 +88,8 @@ public static class RotasDeConta
         {
             var voltar = campos["voltar"].ToString();
             var (email, senha) = (Formulario.Limpo(campos, "email"), campos["senha"].ToString());
-            // Sem conta, gasta o mesmo tempo: a demora da resposta não conta a ninguém quais e-mails têm cadastro.
-            if (await login.UserManager.FindByNameAsync(email) is null) login.UserManager.PasswordHasher.VerifyHashedPassword(new() { Nome = "" }, SenhaDeNinguem.Value, senha);
+            // Sem conta ou com a conta travada, gasta o mesmo tempo: a demora da resposta não conta a ninguém quais e-mails têm cadastro.
+            if (await login.UserManager.FindByNameAsync(email) is not { } u || await login.UserManager.IsLockedOutAsync(u)) login.UserManager.PasswordHasher.VerifyHashedPassword(new() { Nome = "" }, SenhaDeNinguem.Value, senha);
             var r = await login.PasswordSignInAsync(email, senha, isPersistent: true, lockoutOnFailure: true);
             return r.Succeeded
                 ? Results.LocalRedirect(Destino(voltar))
@@ -122,7 +122,7 @@ public static class RotasDeConta
             return Voltar("/entrar", "aviso", "email-enviado"); // mesma resposta, exista a conta ou não
         });
 
-        g.MapPost("/nova-senha", async (IFormCollection campos, AppDb db, UserManager<Usuario> usuarios, LimiteDaConfirmacao confirmacao) =>
+        g.MapPost("/nova-senha", async (IFormCollection campos, AppDb db, UserManager<Usuario> usuarios, LimiteDaConfirmacao confirmacao, Correio correio) =>
         {
             var usuario = await usuarios.FindByIdAsync(Formulario.Limpo(campos, "u"));
             string token;
@@ -136,8 +136,11 @@ public static class RotasDeConta
             await usuarios.SetLockoutEndDateAsync(usuario, null);
             await usuarios.ResetAccessFailedCountAsync(usuario);
             confirmacao.Zerar(usuario.Id);
-            // Quem estava dentro com a senha antiga podia ter guardado o link que põe outra pessoa na conta.
-            await db.Eventos.Where(e => e.Membros.Any(m => m.UsuarioId == usuario.Id)).ExecuteUpdateAsync(s => s.SetProperty(e => e.CodigoConvite, (string?)null));
+            // Quem estava dentro com a senha antiga podia ter guardado o link que põe outra pessoa na conta e o que mostra as mesas ao buffet.
+            var delas = db.Eventos.Where(e => e.Membros.Any(m => m.UsuarioId == usuario.Id));
+            var comBuffet = await delas.Where(e => e.CodigoDoBuffet != null).SelectMany(e => e.Membros).Select(m => m.Usuario!.Email).Distinct().ToListAsync();
+            await delas.ExecuteUpdateAsync(s => s.SetProperty(e => e.CodigoConvite, (string?)null).SetProperty(e => e.CodigoDoBuffet, (string?)null));
+            if (comBuffet.Count > 0) correio.MandarATodos(comBuffet, "O link do buffet foi desligado", "Oi.\n\nA senha de uma das pessoas da conta do casamento foi trocada. Por segurança, o link do buffet parou de funcionar: quem conhecia a senha antiga podia ter guardado.\n\nPara o buffet continuar vendo as mesas, criem outro link em Mesas e mandem a ele.");
             return Voltar("/entrar", "aviso", "senha-trocada");
         });
     }

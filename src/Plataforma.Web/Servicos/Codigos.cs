@@ -67,9 +67,9 @@ public class Codigos(UserManager<Usuario> usuarios, Correio correio, LimiteDeCod
     /// <summary>Confere o código e confirma o e-mail. Nulo se deu certo.</summary>
     public async Task<string?> Erro(Usuario u, string codigo, HttpContext http)
     {
-        // Pela caixa e pela rede juntas: apagar a conta e criar de novo não devolve os chutes, e um estranho de outra rede não trava o dono.
-        if (!porCaixa.Pode($"{LimitePorConta.Caixa(u.Email!)}|{Rede.De(http)}")) return "codigotravado";
         if (!tentativas.Pode(u.Id)) return "codigotravado";   // gasta a vez antes de conferir
+        // Pela caixa e pela rede juntas: apagar a conta e criar de novo não devolve os chutes, e um estranho de outra rede não trava o dono.
+        if (!porCaixa.Pode($"{LimitePorConta.Caixa(u.Email!)}|{Rede.De(http)}")) { tentativas.Devolver(u.Id); return "codigotravadohoje"; }
         var digitado = Encoding.ASCII.GetBytes(string.Concat(codigo.Where(char.IsAsciiDigit)));
         var confere = false;
         for (var i = 0; i <= Anteriores; i++) confere |= CryptographicOperations.FixedTimeEquals(digitado, Encoding.ASCII.GetBytes(Calcular(u, Agora - i)));

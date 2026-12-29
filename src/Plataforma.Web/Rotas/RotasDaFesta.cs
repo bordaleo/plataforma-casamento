@@ -219,7 +219,8 @@ public static partial class RotasDaFesta
             if (e.Publicado && e.Data is null) return Erro(eventoId, "semdata");
             if (e.ConfirmarAte > e.Data) return Erro(eventoId, "prazodepois");
             // Cada endereço que esteve no ar fica reservado para sempre. Voltar a um que já é do casal continua valendo.
-            if (antigo is not null && e.Endereco != antigo && !e.EnderecosAntigos.Contains(e.Endereco!) && e.EnderecosAntigos.Append(antigo).Distinct().Count() >= MaximoDeEnderecos) return Erro(eventoId, "muitosenderecos");
+            string?[] deles = [.. e.EnderecosAntigos.Append(antigo).Where(x => x is not null).Distinct()];
+            if ((e.Publicado || antigo is not null) && !deles.Contains(e.Endereco) && deles.Length >= MaximoDeEnderecos) return Erro(eventoId, "muitosenderecos");
             if (await db.Eventos.AnyAsync(x => x.Id != e.Id && x.EnderecosAntigos.Contains(e.Endereco!))) return Erro(eventoId, "enderecousado");
             // Endereço que já esteve no ar fica do casal para sempre, mesmo que o site saia do ar antes da troca.
             if (antigo is not null) e.EnderecosAntigos = [.. e.EnderecosAntigos.Append(antigo).Distinct()];

@@ -1,5 +1,7 @@
 using System.Globalization;
+using System.Security.Claims;
 using System.Text.Encodings.Web;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Plataforma.Web.Dados;
 using Plataforma.Web.Dominio;
@@ -15,8 +17,8 @@ public static class RotasDoConvidado
     internal static async Task<Evento?> Abrir(AppDb db, HttpContext http, string endereco)
     {
         endereco = endereco.ToLowerInvariant();   // o celular põe maiúscula na primeira letra
-        var usuario = http.User.Id();
-        var e = await db.Eventos.FirstOrDefaultAsync(x => (x.Endereco == endereco || x.EnderecosAntigos.Contains(endereco)) && (x.Publicado || x.Membros.Any(m => m.UsuarioId == usuario)));
+        var (usuario, carimbo) = (http.User.Id(), http.User.FindFirstValue(new ClaimsIdentityOptions().SecurityStampClaimType));   // senha trocada fecha também esta porta
+        var e = await db.Eventos.FirstOrDefaultAsync(x => (x.Endereco == endereco || x.EnderecosAntigos.Contains(endereco)) && (x.Publicado || x.Membros.Any(m => m.UsuarioId == usuario && m.Usuario!.SecurityStamp == carimbo)));
         if (e is not null) db.AbrirEvento(e.Id);
         return e;
     }

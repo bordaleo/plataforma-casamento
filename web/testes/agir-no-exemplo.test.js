@@ -68,6 +68,9 @@ test('o exemplo recusa e guarda como o servidor', () => {
   assert.equal(codigo(`/fornecedores/${f.id}/proposta`, { preco: '100000000', porFora: '1' }), 'valor');
   assert.equal(codigo('/aportes', { quem: 'Lu', valor: '100000001', data: d.hoje }), 'valor');
   assert.equal(codigo('/convites', { lista: golpe }), 'nomecomchave');
+  assert.equal(codigo('/versoes/x', { desenho: JSON.stringify({ pecas: [{ nome: golpe }] }) }), 'nomecomchave');
+  const so = agir(d, `/fornecedores/${f.id}/proposta`, { porFora: '300' }).fornecedores.find((x) => x.id === f.id);
+  assert.deepEqual([so.preco, so.porFora], [f.preco, 30000]);
   assert.equal(codigo(`/convites/${v.id}`, { nome: golpe }), 'nomecomchave');
   assert.equal(codigo(`/salao/${d.salao[0].id}`, { nome: golpe }), 'nomecomchave');
   const depois = agir(d, `/convites/${v.id}`, { [`r_${v.pessoas[0].id}`]: 'NaoVai' }).convites[0];

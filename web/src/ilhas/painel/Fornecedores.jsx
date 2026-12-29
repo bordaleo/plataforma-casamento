@@ -154,7 +154,7 @@ export function Reuniao({ d, f, agir, abrir, avisar }) {
   const porMinha = async () => { const p = minha.trim(); if (!p) return true; if (!await mandar([{ p, r: f.respostas.find((x) => x.p === p)?.r ?? '', minha: true }])) return false; setMinha(''); setSoPreco(false); return true; };
   const seguir = (tipo) => async (e) => {
     const janela = e.currentTarget.closest('dialog'), preco = janela.querySelector('.na-conversa form[data-mexeu]');
-    if (preco) try { await agir(`/fornecedores/${f.id}/proposta`, Object.fromEntries(new FormData(preco)), { manter: true, recado: '' }); } catch (x) { return setErro(x.message); }
+    if (preco) try { await agir(`/fornecedores/${f.id}/proposta`, mudouNaProposta(f, Object.fromEntries(new FormData(preco))), { manter: true, recado: '' }); } catch (x) { return setErro(x.message); }
     if (!await porMinha()) return;
     janela.querySelectorAll('form[data-mexeu]').forEach((x) => x.removeAttribute('data-mexeu'));   // já foi tudo salvo: não há o que perguntar
     abrir({ tipo, id: f.id });
@@ -172,10 +172,15 @@ export function Reuniao({ d, f, agir, abrir, avisar }) {
   </div>;
 }
 
+/** Só o que mudou nesta tela, com o que ela mostrava: a outra pessoa pode ter corrigido a proposta com a reunião aberta. */
+const mudouNaProposta = (f, { preco, porFora }) => ({
+  ...((lerReais(preco) ?? null) !== f.preco && { preco, de_preco: f.preco != null ? emReais(f.preco) : '' }),
+  ...((porFora?.trim() ? lerReais(porFora) : 0) !== f.porFora && { porFora, de_porFora: emReais(f.porFora) }),
+});
 /** O preço e o que apareceu por fora, mexidos ali mesmo durante a conversa. */
 function PorFora({ d, f, agir }) {
   const e = efeito(d, f);
-  return <section className="na-conversa no-vinho"><Formulario botao="Refazer a conta" enviar={({ preco, porFora }) => agir(`/fornecedores/${f.id}/proposta`, { preco, porFora }, { manter: true, recado: f.situacao === 'Escolhido' && itemDe(d, f)?.contratado == null && ((lerReais(preco) ?? null) !== f.preco || (lerReais(porFora) ?? 0) !== f.porFora) ? 'Anotado. A festa já mudou.' : 'Proposta anotada.' })}>
+  return <section className="na-conversa no-vinho"><Formulario botao="Refazer a conta" enviar={({ preco, porFora }) => agir(`/fornecedores/${f.id}/proposta`, mudouNaProposta(f, { preco, porFora }), { manter: true, recado: f.situacao === 'Escolhido' && itemDe(d, f)?.contratado == null && ((lerReais(preco) ?? null) !== f.preco || (lerReais(porFora) ?? 0) !== f.porFora) ? 'Anotado. A festa já mudou.' : 'Proposta anotada.' })}>
     <div className="lado-a-lado"><label>A proposta{f.porPessoa && ', por pessoa'}<span className="com-cifra">R$<input key={f.preco} name="preco" inputMode="decimal" defaultValue={f.preco != null ? emReais(f.preco) : ''} /></span></label><label>Apareceu algo por fora?<span className="com-cifra">R$<input key={f.porFora} name="porFora" inputMode="decimal" defaultValue={f.porFora ? emReais(f.porFora) : ''} placeholder="0" /></span></label></div></Formulario>
     <div role="status">{e ? <><p className="grande">{reais(e.total)}</p>{frasesDoEfeito(e).map((x) => <p key={x}>{x}</p>)}</> : <p>Com a proposta, a conta diz na hora se cabe na festa de vocês.</p>}</div></section>;
 }

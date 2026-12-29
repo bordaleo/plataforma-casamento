@@ -47,7 +47,7 @@ function Presenca({ d, agir }) {
   const mandar = async (f) => {
     try { await agir('/presenca', f, 'Resposta enviada ao casal.'); }
     catch (x) { if (x.codigo !== 'jarespondido') throw x; setConflito(x.message); setEscrito(f.recado ?? ''); setMudando(true); return setVez(vez + 1); }   // o formulário recomeça com o que foi respondido, e o recado que a pessoa escreveu fica se ainda não houver outro
-    setConflito(''); setMudando(false);
+    setConflito(''); setEscrito(''); setMudando(false);
     setTimeout(() => { const t = document.querySelector('#presenca h2'); if (!t) return; t.parentElement.scrollIntoView(); t.tabIndex = -1; t.focus({ preventScroll: true }); });
   };
   const pendente = v.pessoas.some((p) => p.resposta === 'Pendente'), nenhum = v.pessoas.every((p) => p.resposta === 'NaoVai');
@@ -78,8 +78,11 @@ function Provador({ v, trocar }) {
   );
 }
 
+/** Fica na tela até a pessoa fechar: quem voltou do banco pode já ter pago. */
+const PixQueSaiu = ({ texto, fechar }) => <Janela titulo="O presente mudou" fechar={fechar}><p>{texto}</p><button type="button" className="botao" onClick={fechar}>Entendi</button></Janela>;
+
 export default function Casamento() {
-  const [d, setD] = useState(null), [erro, setErro] = useState(''), [presente, setPresente] = useState(null), [pagando, setPagando] = useState(null), [aviso, setAviso] = useState('');
+  const [d, setD] = useState(null), [erro, setErro] = useState(''), [presente, setPresente] = useState(null), [pagando, setPagando] = useState(null), [saiu, setSaiu] = useState(''), [aviso, setAviso] = useState('');
   const [texto, setTexto] = useState(location.search);
   const [, endereco, codigo] = location.pathname.split('/').filter(Boolean);
   // "Ver como o convidado vê": o convite do próprio casal, no mesmo modo do exemplo, em que nada é gravado.
@@ -88,16 +91,31 @@ export default function Casamento() {
   const visual = exemplo && !previa ? texto : d?.casamento.visual ?? '';
   useEffect(() => { const v = lerVisual(visual), b = document.body; pintar(b, v); for (const [k, x] of Object.entries(marcasDe(v))) x === undefined ? b.removeAttribute(k) : b.setAttribute(k, x); }, [visual]);
   const trocar = (o) => { const t = escreverVisual({ ...lerVisual(texto), ...o }); setTexto(t); history.replaceState(null, '', location.pathname + (t && '?' + t) + location.hash); };
+  // Vale só a última leitura pedida: uma resposta atrasada, de antes de um envio, não volta a tela para trás.
+  const leitura = useRef(0), abertas = useRef({}), enviando = useRef(null);
   const carregar = useCallback(async (manter) => {
-    try { const x = previa ? comoConvidado(await pedir(`/e/${encodeURIComponent(previa)}`)) : exemplo ? conviteDeExemplo() : await pedir(caminho); setD(x); setErro(''); document.title = semPrefixo(x.casamento.nome); }
-    catch (x) { if (manter) return setAviso('Salvo, mas a tela não atualizou. Recarregue a página.'); setErro(previa && [401, 404].includes(x.status) ? 'entrar' : x.status === 404 ? 'fora' : 'conexao'); }
+    const vez = ++leitura.current;
+    try { const x = previa ? comoConvidado(await pedir(`/e/${encodeURIComponent(previa)}`)) : exemplo ? conviteDeExemplo() : await pedir(caminho); if (vez !== leitura.current) return; setD(x); setErro(''); document.title = semPrefixo(x.casamento.nome); }
+    catch (x) { if (vez !== leitura.current) return; if (manter) return setAviso('Salvo, mas a tela não atualizou. Recarregue a página.'); setErro(previa && [401, 404].includes(x.status) ? 'entrar' : x.status === 404 ? 'fora' : 'conexao'); }
   }, []);
   useEffect(() => { carregar(); }, []);
   // O link traz direto para uma parte da página, mas ela só existe depois que o convite chega.
   const chegou = !!d;
   useEffect(() => { if (!chegou || !location.hash) return; const vai = () => document.getElementById(location.hash.slice(1))?.scrollIntoView(); vai(); document.fonts?.ready.then(vai); }, [chegou]);
   // Quem volta para a página vê o que mudou: um presente que acabou, a data, a resposta de outra pessoa. Se não der, fica como estava.
-  const falhou = useRef(false), reler = () => pedir(caminho).then((x) => { falhou.current = false; setD(x); return x; });
+  const falhou = useRef(false), reler = async () => {
+    const vez = ++leitura.current, x = await pedir(caminho);
+    if (vez !== leitura.current) return x;
+    falhou.current = false; setD(x);
+    const { presente: p, pagando: pg } = abertas.current, minhas = x.convite?.promessas ?? [], ja = minhas.find((y) => y.id === enviando.current);
+    if (ja) {   // a conexão caiu depois de gravar: o presente já é desta pessoa, e mandar de novo mudaria a quantidade
+      enviando.current = null; setPresente(null);
+      if (ja.copiaECola && ja.mes.slice(0, 7) === x.hoje.slice(0, 7)) setPagando(ja.id); else setAviso('Combinado. O casal já vê no painel.');
+    } else if (p && !x.presentes.some((y) => y.id === p.id)) { setPresente(null); setAviso(oQueSaiu('/presentes/')); }
+    if (pg && !minhas.some((y) => y.id === pg)) { setPagando(null); setSaiu(oQueSaiu('/promessas/')); }
+    return x;
+  };
+  abertas.current = { presente, pagando };
   useEffect(() => {
     if (exemplo) return;
     const voltou = () => { if (document.visibilityState === 'visible') reler().catch(() => {}); }, guardada = (e) => { if (e.persisted) voltou(); };
@@ -131,16 +149,20 @@ export default function Casamento() {
       setD({ ...d, convite: { ...d.convite, respondido: true, ...('recado' in campos && { recado: campos.recado }), pessoas: d.convite.pessoas.map(muda) } });
       return recado && setAviso(recado);
     }
-    try { await enviar(caminho + rota, campos); }
+    leitura.current++;
+    if (rota.startsWith('/presentes/')) enviando.current = campos.id;
+    try { await enviar(caminho + rota, campos); enviando.current = null; }
     catch (x) {
+      leitura.current++;
       if (x.codigo === 'sumiu') {   // o casal tirou isto enquanto a página estava aberta: mostra o que ficou
         await pedir(caminho).then((y) => { setD(y); setPresente(null); setPagando(null); setAviso(oQueSaiu(rota)); }, (y) => { if (y.status === 404) setErro('fora'); });
         throw new Error(oQueSaiu(rota));
       }
       // Uma recusa quer dizer que a tela está velha; uma queda, que pode ter gravado sem a resposta chegar.
       falhou.current = true;
-      const volta = reler().catch(() => {});
-      if (x.codigo === 'jarespondido') await volta;
+      const presenteGravado = enviando.current, volta = reler().then((y) => y, () => null);
+      if (x.codigo === 'jarespondido' && !await volta) throw new Error('Alguém respondeu por este convite agora há pouco, e a conexão falhou. O que você escreveu continua aqui: toque de novo.');
+      if (presenteGravado && (await volta)?.convite?.promessas.some((y) => y.id === presenteGravado)) return;
       throw x;
     }
     if (recado) setAviso(recado);
@@ -150,11 +172,12 @@ export default function Casamento() {
   const verPix = async (id) => {
     if (exemplo) return setPagando(id);
     setAviso('Abrindo o Pix');
-    const x = await reler().catch(() => null);   // sem conexão, mostra o que já tinha
+    let x = null;
+    try { x = await reler(); } catch (e) { if (e.status === 404) { setAviso(''); return setErro('fora'); } }   // sem conexão, mostra o que já tinha
     if (x && !x.convite?.promessas.some((y) => y.id === id)) return setAviso(oQueSaiu('/promessas/'));
     setAviso(''); setPagando(id);
   };
-  const fecharPresente = () => { setPresente(null); if (falhou.current) reler().catch(() => {}); };
+  const fecharPresente = () => { setPresente(null); enviando.current = null; if (falhou.current) reler().catch(() => {}); };
   const pago = pagando && d.convite?.promessas.find((x) => x.id === pagando);
   const daParaDar = d.casamento.data && d.hoje <= d.casamento.data, escolhido = presente && d.presentes.find((p) => p.id === presente.id);
   return (
@@ -169,6 +192,7 @@ export default function Casamento() {
         setPresente(null); if (jaPaga) setPagando(f.id);
       }} /></Janela>}
       {pago && <Janela titulo={pago.presente} fechar={() => setPagando(null)}><Pagar d={d} x={pago} avisar={(id, sim) => agir(`/promessas/${id}/paguei`, { paguei: sim ? 'sim' : 'nao' })} /></Janela>}
+      {saiu && <PixQueSaiu texto={saiu} fechar={() => setSaiu('')} />}
       <p className="recado" role="status" data-visivel={aviso ? '' : undefined}>{aviso}</p>
     </main>
   );

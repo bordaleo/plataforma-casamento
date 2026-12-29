@@ -1,6 +1,7 @@
 using System.Net;
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 using static Plataforma.Testes.PainelNovo;
 
 namespace Plataforma.Testes;
@@ -112,6 +113,34 @@ public class DuasPessoas(Site site)
     }
 
     [Fact]
+    public async Task Reuniao_aberta_ha_tempo_nao_desfaz_a_proposta_corrigida()
+    {
+        var (n, e) = await site.Casal();
+        await Manda(n, e + "/fornecedores", new() { ["novoItem"] = "Bolo", ["tipo"] = "outro", ["nome"] = "Lu Bolos", ["preco"] = "5000", ["porPessoa"] = "nao" });
+        var rota = $"{e}/fornecedores/{S(await Primeiro(n, e, "fornecedores"), "id")}/proposta";
+        async Task<(long, long)> Valores() { var f = await Primeiro(n, e, "fornecedores"); return (f.GetProperty("preco").GetInt64(), f.GetProperty("porFora").GetInt64()); }
+        Assert.Contains(Salvo, await Manda(n, rota, new() { ["preco"] = "4.500", ["de_preco"] = "5.000,00" }));
+        Assert.Contains("erro=mudouproposta", await Manda(n, rota, new() { ["preco"] = "4800", ["de_preco"] = "5.000" }));
+        Assert.Contains(Salvo, await Manda(n, rota, new() { ["porFora"] = "300", ["de_porFora"] = "0" }));
+        Assert.Equal((450000, 30000), await Valores());
+    }
+
+    [Fact]
+    public void A_contagem_vencida_some_mesmo_sem_ninguem_usar()
+    {
+        var relogio = new Relogio_();
+        var l = new Plataforma.Web.Servicos.LimiteDeEntradas(relogio);
+        for (var i = 0; i < 6; i++) Assert.True(l.Pode("rede:1"));
+        Assert.Equal((false, 1), (l.Pode("rede:1"), l.Limpar()));
+        relogio.Agora = relogio.Agora.AddDays(1);
+        Assert.Equal((0, true), (l.Limpar(), l.Pode("rede:1")));
+        // Todo limite que existe entra na faxina: um esquecido guardaria endereços sem prazo.
+        var todos = typeof(Plataforma.Web.Servicos.LimitePorConta).Assembly.GetTypes().Where(t => t.IsSubclassOf(typeof(Plataforma.Web.Servicos.LimitePorConta)));
+        Assert.Equal(todos.Select(t => t.Name).Order(), site.Services.GetServices<Plataforma.Web.Servicos.LimitePorConta>().Select(x => x.GetType().Name).Order());
+    }
+    private class Relogio_ : TimeProvider { public DateTimeOffset Agora = DateTimeOffset.UnixEpoch; public override DateTimeOffset GetUtcNow() => Agora; }
+
+    [Fact]
     public async Task O_casal_nao_apaga_a_resposta_que_o_convidado_acabou_de_mandar()
     {
         var (n, e, endereco) = await NoAr();
@@ -196,6 +225,12 @@ public class DuasPessoas(Site site)
         var outra = site.Abrir();
         await Manda(outra, "/conta/entrar", new() { ["email"] = email, ["senha"] = "uma frase boa" });
         Assert.Equal(HttpStatusCode.OK, (await outra.Http.GetAsync("/api" + e)).StatusCode);
+        // O site ainda fora do ar só abre para quem cuida dele, e o buffet abre com o link que ela pode ter guardado.
+        var x = "t-" + Guid.NewGuid().ToString("N")[..12];
+        await Manda(n, e + "/site", new() { ["endereco"] = x });
+        Assert.Equal(HttpStatusCode.OK, (await outra.Http.GetAsync("/api/c/" + x)).StatusCode);
+        await Manda(n, e + "/buffet", new() { ["link"] = "sim" });
+        var buffet = "/api/buffet/" + S(await Tudo(n, e), "buffet");
 
         await Manda(site.Abrir(), "/conta/esqueci", new() { ["email"] = email });
         var endereco = System.Text.RegularExpressions.Regex.Match((await site.EmailsPara(email)).Last(), @"/nova-senha\?u=(\S+)&t=(\S+)");
@@ -203,6 +238,9 @@ public class DuasPessoas(Site site)
 
         Assert.Equal(HttpStatusCode.Unauthorized, (await outra.Http.GetAsync("/api" + e)).StatusCode);
         Assert.Equal(HttpStatusCode.Unauthorized, (await Mandar(outra, e + "/convite/novo", [])).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await outra.Http.GetAsync("/api/c/" + x)).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await outra.Http.GetAsync(buffet)).StatusCode);
+        Assert.Contains("O link do buffet foi desligado", string.Concat(await site.EmailsPara(email, 2)));
         var estranho = site.Abrir();
         await estranho.CriarConta("Estranho");
         Assert.Contains("erro=link", await Manda(estranho, "/convite/" + link, []));
@@ -236,6 +274,10 @@ public class DuasPessoas(Site site)
         string Novo() => "t-" + Guid.NewGuid().ToString("N")[..12];
         for (var vez = 0; vez < 9; vez++) Assert.Contains(Salvo, await Manda(n, e + "/site", new() { ["endereco"] = Novo() }));
         Assert.Contains("erro=muitosenderecos", await Manda(n, e + "/site", new() { ["endereco"] = Novo() }));
+        // Tirar do ar antes de trocar não abre outra porta.
+        Assert.Contains(Salvo, await Manda(n, e + "/site", new() { ["publicado"] = "nao" }));
+        Assert.Contains(Salvo, await Manda(n, e + "/site", new() { ["endereco"] = Novo() }));
+        Assert.Contains("erro=muitosenderecos", await Manda(n, e + "/site", new() { ["publicado"] = "sim" }));
         Assert.Contains(Salvo, await Manda(n, e + "/site", new() { ["endereco"] = primeiro }));   // voltar a um que já é deles vale
 
         var (m, _) = await site.Casal();
@@ -267,8 +309,9 @@ public class DuasPessoas(Site site)
             for (var i = 0; i < 10; i++)
             {
                 var r = await Manda(n, "/conta/confirmar", new() { ["codigo"] = certo == "000000" ? "111111" : "000000" });
-                if (r.EndsWith("erro=codigo")) chutes++; else Assert.Contains("erro=codigotravado", r);
+                if (r.EndsWith("erro=codigo")) chutes++; else Assert.Contains("erro=codigotravadohoje", r);
             }
+            if (conta == 0) for (var i = 0; i < 25; i++) Assert.EndsWith("erro=codigotravado", await Manda(n, "/conta/confirmar", new() { ["codigo"] = certo }));   // recusado sem conferir não gasta o dia
             await site.NoBanco(db => db.Users.Where(u => u.Email == email).ExecuteDeleteAsync());
         }
         Assert.Equal(30, chutes);

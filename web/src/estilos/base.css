@@ -26,7 +26,7 @@
 * { margin: 0; }
 html { -webkit-text-size-adjust: 100%; }
 /* Um nome sem espaço, como um e-mail colado na lista, quebra em vez de alargar a página. */
-body, dialog { overflow-wrap: anywhere; }
+body, dialog { overflow-wrap: anywhere; } button, .botao, .quieto, nav a, .topo a { overflow-wrap: break-word; }
 body { font: 450 18px/1.5 var(--sans); color: var(--tinta); background: var(--branco); -webkit-font-smoothing: antialiased; }
 img { display: block; max-width: 100%; height: auto; }
 button, input, select, textarea { font: inherit; color: inherit; }

@@ -58,24 +58,27 @@ builder.Services.AddScoped<PixDoCasal>();
 builder.Services.AddHttpClient<LojaPorLink>().ConfigurePrimaryHttpMessageHandler(LojaPorLink.Conexao).RemoveAllLoggers();   // o endereço colado não vai para o registro
 builder.Services.AddHttpClient<EmpresaPorCnpj>(h => { h.BaseAddress = new("https://brasilapi.com.br/"); h.Timeout = TimeSpan.FromSeconds(8); h.MaxResponseContentBufferSize = 512 * 1024; h.DefaultRequestHeaders.UserAgent.ParseAdd("ConsultaDeCnpj/1.0"); })
     .ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler { AllowAutoRedirect = false, UseCookies = false }).RemoveAllLoggers();
-builder.Services.AddSingleton<LimiteDeSenha>();
-builder.Services.AddSingleton<LimiteDaConfirmacao>();
-builder.Services.AddSingleton<LimiteDeCodigos>();
-builder.Services.AddSingleton<LimiteDeCodigosPorRede>();
-builder.Services.AddSingleton<LimiteDeCodigosPorRedeNoDia>();
-builder.Services.AddSingleton<LimiteDeCodigosPorDia>();
-builder.Services.AddSingleton<LimiteDeSenhaPorRede>();
-builder.Services.AddSingleton<LimiteDeTentativasDoCodigo>();
-builder.Services.AddSingleton<LimiteDeTentativasPorCaixa>();
-builder.Services.AddSingleton<LimiteDeEntradas>();
+// Cada limite entra também na lista que a faxina limpa.
+void Limite<T>() where T : LimitePorConta { builder.Services.AddSingleton<T>(); builder.Services.AddSingleton<LimitePorConta>(s => s.GetRequiredService<T>()); }
+builder.Services.AddHostedService<FaxinaDosLimites>();
+Limite<LimiteDeSenha>();
+Limite<LimiteDaConfirmacao>();
+Limite<LimiteDeCodigos>();
+Limite<LimiteDeCodigosPorRede>();
+Limite<LimiteDeCodigosPorRedeNoDia>();
+Limite<LimiteDeCodigosPorDia>();
+Limite<LimiteDeSenhaPorRede>();
+Limite<LimiteDeTentativasDoCodigo>();
+Limite<LimiteDeTentativasPorCaixa>();
+Limite<LimiteDeEntradas>();
 builder.Services.AddScoped<Codigos>();
 builder.Services.AddSingleton<Correio>();
 builder.Services.AddSingleton<FaxinaDeFotos>();
 builder.Services.AddHostedService(s => s.GetRequiredService<FaxinaDeFotos>());
-builder.Services.AddSingleton<LimiteDeContaApagada>();
-builder.Services.AddSingleton<LimiteDeContato>();
-builder.Services.AddSingleton<LimiteDeContatoPorDia>();
-builder.Services.AddSingleton<LimiteDeContatoPorRedeNoDia>();
+Limite<LimiteDeContaApagada>();
+Limite<LimiteDeContato>();
+Limite<LimiteDeContatoPorDia>();
+Limite<LimiteDeContatoPorRedeNoDia>();
 builder.Services.AddSingleton<CartasDoContato>();
 builder.Services.AddHostedService(s => s.GetRequiredService<Correio>());
 if (Configuracao.UsaBrevo(config)) builder.Services.AddHttpClient<IEnviaEmail, EmailBrevo>(h => h.Timeout = TimeSpan.FromSeconds(10));

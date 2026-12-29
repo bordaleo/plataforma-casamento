@@ -2,11 +2,10 @@ using System.Net;
 
 namespace Plataforma.Web.Servicos;
 
-/// <summary>Conta tentativas por conta, na memória. O que já venceu sai de hora em hora: endereço de rede e e-mail não ficam além do que precisam.</summary>
+/// <summary>Conta tentativas por conta, na memória. O que já venceu sai de hora em hora, pela `FaxinaDosLimites`: endereço de rede e e-mail não ficam além do que precisam.</summary>
 public abstract class LimitePorConta(TimeProvider tempo, int maximo, TimeSpan janela)
 {
     private readonly Dictionary<string, (int Quantas, DateTimeOffset Ate)> contas = [];
-    private DateTimeOffset faxina;
 
     /// <summary>Gasta uma vez. Falso quando não sobra nenhuma até a janela acabar.</summary>
     public bool Pode(string usuarioId)
@@ -16,11 +15,6 @@ public abstract class LimitePorConta(TimeProvider tempo, int maximo, TimeSpan ja
             var (quantas, ate) = contas.GetValueOrDefault(usuarioId);
             if (ate <= tempo.GetUtcNow()) (quantas, ate) = (0, tempo.GetUtcNow() + janela);
             if (quantas >= maximo) return false;
-            if (faxina <= tempo.GetUtcNow())
-            {
-                faxina = tempo.GetUtcNow().AddHours(1);
-                foreach (var velha in contas.Where(c => c.Value.Ate <= tempo.GetUtcNow()).Select(c => c.Key).ToList()) contas.Remove(velha);
-            }
             contas[usuarioId] = (quantas + 1, ate);
             return true;
         }
@@ -55,9 +49,29 @@ public abstract class LimitePorConta(TimeProvider tempo, int maximo, TimeSpan ja
         return $"caixa:{nome}@{casa}";
     }
 
+    /// <summary>Tira o que já venceu e diz quantos ficaram.</summary>
+    public int Limpar()
+    {
+        lock (contas)
+        {
+            foreach (var velha in contas.Where(c => c.Value.Ate <= tempo.GetUtcNow()).Select(c => c.Key).ToList()) contas.Remove(velha);
+            return contas.Count;
+        }
+    }
+
     public void Zerar(string usuarioId)
     {
         lock (contas) contas.Remove(usuarioId);
+    }
+}
+
+/// <summary>De hora em hora, esquece os endereços de rede e os e-mails cuja contagem já venceu, mesmo sem ninguém usando o site.</summary>
+public class FaxinaDosLimites(IEnumerable<LimitePorConta> limites, TimeProvider tempo) : BackgroundService
+{
+    protected override async Task ExecuteAsync(CancellationToken parar)
+    {
+        using var relogio = new PeriodicTimer(TimeSpan.FromHours(1), tempo);
+        while (await relogio.WaitForNextTickAsync(parar)) foreach (var l in limites) l.Limpar();
     }
 }
 

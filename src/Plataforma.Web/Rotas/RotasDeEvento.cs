@@ -107,7 +107,7 @@ public static class RotasDeEvento
                 return Results.LocalRedirect($"/e/{evento.Id}");
             // Cada entrada e cada saída manda e-mail. Entrar e sair sem parar gastaria a cota do site inteiro.
             if (!entradas.Pode(evento.Id.ToString())) return Voltar("/eventos", "erro", "muitasentradas");
-            if (!entradas.Pode(usuarioId)) { entradas.Devolver(evento.Id.ToString()); return Voltar("/eventos", "erro", "muitasentradas"); }
+            if (!entradas.Pode(usuarioId)) { entradas.Devolver(evento.Id.ToString()); return Voltar("/eventos", "erro", "muitasentradassuas"); }
             var gastou = await db.Eventos.Where(e => e.Id == evento.Id && e.CodigoConvite == codigo)
                 .ExecuteUpdateAsync(s => s.SetProperty(e => e.CodigoConvite, (string?)null));
             if (gastou == 0) return Voltar("/eventos", "erro", "link");
