@@ -19,3 +19,5 @@
 /* Avisos de plano perto do que se está provando. */
 .do-plano { display: block; font-size: 13px; font-weight: 500; }
 .pede-plano { margin: 0; padding: 14px 18px; border-radius: 14px; border: 1.5px solid var(--borda); background: var(--branco); color: var(--tinta); font-size: 17px; } .cabeca-da-tela .pede-plano { max-width: 38em; margin-top: 18px; border-color: transparent; } .pede-plano .elo { color: inherit; }
+.planos-lado-a-lado[data-dois] { grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); } @media (max-width: 860px) { .planos-lado-a-lado[data-dois] { grid-template-columns: minmax(0, 1fr); } }
+.so-paga { margin: clamp(56px, 7vw, 104px) 0 clamp(22px, 2.6vw, 34px); max-width: 16em; font-size: clamp(29px, 3.4vw, 48px); letter-spacing: -.035em; line-height: 1.08; }

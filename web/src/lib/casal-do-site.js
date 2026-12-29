@@ -2,7 +2,7 @@
 import { useSyncExternalStore } from 'react';
 import { casal, ritmo } from './exemplo.js';
 
-const inicio = { guardado: casal.guardado, porMes: ritmo, meses: 14 }, ouvintes = new Set();
+const inicio = { guardado: casal.guardado, porMes: ritmo, meses: 13 }, ouvintes = new Set();
 let valores = inicio;
 const ouvir = (f) => { ouvintes.add(f); return () => ouvintes.delete(f); };
 const mudar = (novo) => { valores = { ...valores, ...novo }; ouvintes.forEach((f) => f()); };

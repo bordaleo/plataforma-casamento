@@ -4,7 +4,7 @@ import { agora } from '../../lib/agora.js';
 import { caminhoAte, contagemDoDia } from '../../lib/caminho.js';
 import { contagem, doisNomes } from '../../lib/festa.js';
 import { quemProcurar } from '../../lib/fornecedores.js';
-import { diaDaSemana, oQueCabe } from '../../lib/frases.js';
+import { diaDaSemana, noBanco, oQueCabe } from '../../lib/frases.js';
 import { quandoVence, semPagarDeNovo } from '../../lib/pagamento.js';
 import { Pt } from '../Marca.jsx';
 import { Folhinha, Icone, Trilha } from './pecas.jsx';
@@ -28,7 +28,7 @@ export default function Inicio({ d, s, cara, abrir, ir, pagar, fazer }) {
     <>
       <section className="grande-dia no-vinho" data-foto={e.foto ? '' : undefined} data-curto={!conta?.antes ? '' : undefined}>
         <div className="grande-dia-foto">{e.foto ? <img src={e.foto} alt="" /> : null}
-          <label className="escolher"><Icone nome="foto" />{e.foto ? 'Trocar a foto' : 'Pôr a foto de vocês'}<input type="file" accept="image/jpeg,image/png,image/webp" onChange={(x) => { const foto = x.target.files[0]; x.target.value = ''; if (foto) fazer('/foto', { foto }); }} /></label></div>
+          <label className="escolher"><Icone nome="foto" /><span>{e.foto ? 'Trocar a foto' : 'Pôr a foto de vocês'}</span><input type="file" accept="image/jpeg,image/png,image/webp" onChange={(x) => { const foto = x.target.files[0]; x.target.value = ''; if (foto) fazer('/foto', { foto }); }} /></label></div>
         <div className="grande-dia-texto">
           <p className="grande-dia-nomes">{nomes.length === 2 ? <>{nomes[0]} <i>e</i> {nomes[1]}</> : nomes[0]}</p>
           <h1>{conta ? <>{conta.antes && <small>{conta.antes} </small>}<strong>{conta.grande}</strong>{conta.antes && <small> para o grande dia</small>}</> : <strong>Quando vai ser?</strong>}</h1>
@@ -37,8 +37,8 @@ export default function Inicio({ d, s, cara, abrir, ir, pagar, fazer }) {
       </section>
       <section className="agora">{a ? <><div><h2>{a.titulo}{!/[?]$/.test(a.titulo) && <Pt />}</h2><p>{a.texto}</p></div><button className="botao ouro" onClick={() => seguir(a.faz)}>{a.botao}</button></> : <div><h2>Tudo em dia<Pt /></h2><p>Nada para resolver hoje. Vão namorar.</p></div>}</section>
       {!cara.semd && <div className="dois-dinheiros">
-        <section><a href="#dinheiro"><span>Guardado</span><strong>{reais(s.guardado)}</strong></a>
-          {e.meta ? <><Trilha parte={Math.max(0, Math.min(1, s.guardado / e.meta))} /><p>{s.falta ? `A meta é ${reais(e.meta)}` : 'A meta inteira'}</p></> : <p>Vejam aonde esse dinheiro chega</p>}
+        <section><a href="#dinheiro"><span>Guardado</span><strong>{reais(noBanco(s))}</strong></a>
+          {e.meta ? <><Trilha parte={Math.max(0, Math.min(1, s.guardado / e.meta))} /><p>{!s.falta ? 'Chegaram à meta' : s.pagoDaqui > 0 && !s.semOrigem ? `Com o que já pagaram, ${reais(s.guardado)} da meta de ${reais(e.meta)}` : `A meta é ${reais(e.meta)}`}</p></> : <p>Vejam aonde esse dinheiro chega</p>}
           <button className="quieto" onClick={() => abrir({ tipo: 'aporte' })}><Icone nome="mais" />Guardar dinheiro</button></section>
         <section><a href="#pagar"><span>A pagar</span><strong>{s.comprometido ? reais(s.comprometido) : 'Nada'}</strong></a>
           <p data-atrasada={p && p.vencimento < d.hoje ? '' : undefined}>{p ? `${p.item}, ${reais(p.valor)}, ${quandoVence(d.hoje, p.vencimento)}` : 'Nenhuma parcela em aberto'}</p>

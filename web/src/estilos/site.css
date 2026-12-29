@@ -72,7 +72,7 @@ main h2 { font-size: clamp(42px, 5.6vw, 84px); }
 /* Celular deitado: a mesma cena do computador, mais baixa. */
 @media (max-height: 500px) and (orientation: landscape) { .capa { min-height: 100svh; } .capa h1 { padding-top: 25svh; font-size: min(20vw, 40svh); } .capa-pe { bottom: 12px; } .capa-texto p, .capa-portas p { display: none; } }
 @media (max-width: 860px) {
-  .modelo { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; gap: 26px; } .modelo-previa { grid-column: 1; grid-row: auto; justify-self: center; width: min(44vw, 190px); } .modelo-escolhas { gap: 16px; } .modelo legend { margin-bottom: 6px; font-size: 17px; } .modelo fieldset > div { flex-wrap: nowrap; margin-inline: calc(var(--margem) * -1); padding: 4px var(--margem); overflow-x: auto; scrollbar-width: none; } .modelo fieldset > div > * { flex: none; } .modelo label > span { min-width: 84px; min-height: 72px; padding: 8px 12px; } .modelo-fim .botao { width: 100%; }
+  .modelo { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; gap: 26px; } .modelo-previa { grid-column: 1; grid-row: auto; justify-self: center; width: min(44vw, 190px); } .modelo-escolhas { gap: 16px; } .modelo legend { margin-bottom: 6px; font-size: 17px; } .modelo fieldset:not(.modelo-cores) > div { display: grid; grid-template-columns: repeat(auto-fit, minmax(92px, 1fr)); } .modelo label > span { min-width: 0; min-height: 68px; padding: 8px 6px; line-height: 1.15; text-align: center; } .modelo-fim .botao { width: 100%; }
   .convite, .de-graca, .duvidas { grid-template-columns: minmax(0, 1fr); } .convite-cena { min-height: 118vw; } .convite-texto { padding: 44px var(--margem) var(--vao); } .exemplos ul, .exemplos header { grid-template-columns: minmax(0, 1fr); } .exemplos img { aspect-ratio: 13 / 11; } .abrir-menu { display: grid; place-items: center; width: 46px; height: 46px; border: 1.5px solid #ffffff80; border-radius: 50%; background: none; } .abrir-menu svg { width: 22px; fill: none; stroke: currentColor; stroke-width: 2.200; stroke-linecap: round; } .so-no-largo { display: none !important; }
 }
 
@@ -83,3 +83,4 @@ main h2 { font-size: clamp(42px, 5.6vw, 84px); }
 .final h2 { text-wrap: balance; }
 .exemplos li > a { border: 1.5px solid var(--borda); }
 @media (max-width: 700px) { .final h2 { font-size: 8.300vw; } }
+@media (max-width: 860px) { .modelo fieldset[data-qual=montagem] > div { grid-template-columns: repeat(2, minmax(0, 1fr)); } }

@@ -6,7 +6,7 @@ import { dizerSaida, outroJeito } from '../lib/duas-contas.js';
 import Degrau from './Degrau.jsx';
 
 const jantar = itens.find((i) => i.id === 'jantar').valor;
-const inicial = { guardado: casal.guardado, porMes: ritmo, meses: 14, total: jantar, entrada: jantar / 2, vezes: 3 };
+const inicial = { guardado: casal.guardado, porMes: ritmo, meses: 13, total: jantar, entrada: jantar / 2, vezes: 3 };
 export const nomeDoMes = (inicio, n, tipo) => new Date(inicio.getFullYear(), inicio.getMonth() + n, 1).toLocaleDateString('pt-BR', { month: tipo }).replace('.', '');
 
 export function Barras({ linhas, inicio, furo, festa = null }) {

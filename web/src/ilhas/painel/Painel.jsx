@@ -7,6 +7,7 @@ import { reais, situacao } from '../../lib/contas.js';
 import { contagem, daquiAMeses } from '../../lib/festa.js';
 import { foraDaJanela } from '../../lib/erros.js';
 import { levarConta } from '../../lib/levar.js';
+import { noBanco } from '../../lib/frases.js';
 import { quandoVence } from '../../lib/pagamento.js';
 import { juntarVisual } from '../../lib/visuais.js';
 import { painelDeExemplo } from '../../lib/painel-exemplo.js';
@@ -42,7 +43,7 @@ export const telas = Object.fromEntries([...menu, doAjuste].flatMap((m) => m.tel
 telas.imprimir = { Tela: Imprimir, grupo: telas.mesas.grupo, dentroDe: 'mesas' };
 /** O desenho de cada aba e o que está acontecendo nela agora: a aba diz por que vale a pena abrir. */
 const abas = {
-  dinheiro: ['cofre', (d, s) => reais(s.guardado)], pagar: ['papel', (d, s) => (s.abertas[0] ? `${s.abertas[0].vencimento < d.hoje ? 'Parcela' : 'A próxima'} ${quandoVence(d.hoje, s.abertas[0].vencimento)}` : s.aMais ? `Faltam ${reais(s.aMais)} de quem entrou depois` : 'Nada a vencer')],
+  dinheiro: ['cofre', (d, s) => reais(noBanco(s))], pagar: ['papel', (d, s) => (s.abertas[0] ? `${s.abertas[0].vencimento < d.hoje ? 'Parcela' : 'A próxima'} ${quandoVence(d.hoje, s.abertas[0].vencimento)}` : s.aMais ? `Faltam ${reais(s.aMais)} de quem entrou depois` : 'Nada a vencer')],
   festa: ['festa', (d) => (d.itens.length ? `${d.itens.filter((i) => i.contratado != null).length} de ${d.itens.length} fechados` : 'Comecem por aqui')], fornecedores: ['conversa', (d) => { const n = d.fornecedores.filter((f) => f.situacao !== 'Descartado').length; return n ? `${n} em vista` : 'Orçamentos e reuniões'; }], fechar: ['certo', () => 'Antes de assinar'],
   convidados: ['gente', (d) => { const n = contagem(d.convites); return n.total ? `${n.total} ${n.total === 1 ? 'pessoa' : 'pessoas'}` : 'Comecem por aqui'; }],
   mesas: ['mesa', (d) => { if (!d.salao.some((p) => p.lugares > 0)) return 'Montar o salão'; const n = d.convites.flatMap((c) => c.pessoas).filter((p) => p.resposta !== 'NaoVai' && !p.mesaId).length; return n ? `${n} sem lugar` : 'Todos com lugar'; }],

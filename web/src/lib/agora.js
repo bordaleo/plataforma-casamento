@@ -12,7 +12,7 @@ export function agora(d, s) {
   const passo = (titulo, texto, botao, faz) => ({ titulo, texto, botao, faz });
   if (s.semOrigem) return passo('De onde veio esse dinheiro?', `Vocês pagaram ${reais(s.semOrigem)} a mais do que está anotado aqui.`, 'Anotar o que entrou', { abrir: { tipo: 'aporte', valor: s.semOrigem } });
   if (p && p.vencimento < d.hoje) return passo(`“${p.item}” venceu`, `${reais(p.valor)} em ${dia(p.vencimento)}. Já pagaram?`, 'Já pagamos', { pagar: p.id });
-  const daParcela = p && passo(`“${p.item}” vence ${p.vencimento === d.hoje ? 'hoje' : `em ${dia(p.vencimento)}`}`, s.caixa >= p.valor ? `São ${reais(p.valor)}, e vocês já têm.` : `São ${reais(p.valor)}. Ainda faltam ${reais(p.valor - s.caixa)}.`, 'Ver o que falta pagar', { ir: 'pagar' });
+  const daParcela = p && passo(`“${p.item}” vence ${p.vencimento === d.hoje ? 'hoje' : `em ${dia(p.vencimento)}`}`, s.caixa >= p.valor ? `São ${reais(p.valor)}, e vocês já têm.` : `São ${reais(p.valor)}. Ainda faltam ${reais(p.valor - s.caixa)}.`, ...(p.vencimento <= diasDepois(d.hoje, 7) && s.caixa >= p.valor ? ['Já pagamos', { pagar: p.id }] : ['Ver o que falta pagar', { ir: 'pagar' }]));
   if (p && p.vencimento <= diasDepois(d.hoje, 7)) return daParcela;
   if (!d.aportes.length && !passou) return passo('Comecem com o que já têm', 'Pode ser pouco. O primeiro valor já mostra o que dá para pagar.', 'Anotar o primeiro valor', { abrir: { tipo: 'aporte', antes: true } });
   const falta = maiorFalta(d.hoje, s);

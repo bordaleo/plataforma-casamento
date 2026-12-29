@@ -76,6 +76,7 @@ export const frasesDoEfeito = (e) => [
 ].filter(Boolean);
 
 /** Itens ainda sem ninguém escolhido, na ordem em que o mercado costuma encher a agenda. */
+export const antecedencia = ([de, ate]) => (de === ate ? `uns ${ate} meses` : `de ${de} a ${ate} meses`);
 export function quemProcurar(d, meses) {
   return d.itens.filter((i) => i.contratado == null && !semFornecedor(i.nome) && !quemFaz(d, i))
     .map((i) => ({ item: i, tipo: tipoDe(i.nome), prazo: perguntas[tipoDe(i.nome)]?.meses ?? null, tem: d.fornecedores.filter((f) => f.itemId === i.id && f.situacao !== 'Descartado').length }))

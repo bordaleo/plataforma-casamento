@@ -18,7 +18,8 @@ test('conta vazia começa pelo dinheiro, depois a data, depois a festa', () => {
 });
 test('parcela que vence nesta semana passa na frente do cadastro', () => {
   const amanha = new Date(Date.now() + 864e5).toISOString().slice(0, 10);
-  assert.equal(com((d) => { d.itens[0].parcelas[0].vencimento = amanha; d.evento.rende = 'NaoInformado'; d.evento.data = null; }).faz.ir, 'pagar');
+  assert.equal(com((d) => { d.itens[0].parcelas[0].vencimento = amanha; d.evento.rende = 'NaoInformado'; d.evento.data = null; }).botao, 'Já pagamos');
+  assert.equal(com((d) => { d.itens[0].parcelas[0].vencimento = amanha; d.itens[0].parcelas[0].valor = 900000000; }).faz.ir, 'pagar', 'sem o dinheiro, o botão mostra as contas em vez de dar por paga');
 });
 test('sem saber onde o dinheiro está ou quanto guardam, pergunta', () => {
   assert.equal(com((d) => { calmo(d); d.evento.rende = 'NaoInformado'; }).faz.abrir.tipo, 'plano');

@@ -7,7 +7,7 @@ import { Cores } from './casamento/Cores.jsx';
 import { Pt } from './Marca.jsx';
 import { usarPlanos } from './usarPlanos.js';
 
-const comeco = { ...lerVisual(''), visual: 'cor', cor: '#0f5c47', montagem: 'moldura', letra: 'classica', foto: 'arco' };
+const comeco = { ...lerVisual(''), visual: 'cor', cor: '#a99ac7', montagem: 'moldura', letra: 'classica', foto: 'arco' };
 
 /** O casal monta o convite ali mesmo: a seção inteira veste a cor escolhida, e o celular muda na hora. */
 export default function NossoModelo() {

@@ -22,6 +22,8 @@ export function noDia(d, s) {
   return `Guardando ${reais(s.plano)} por mês, no dia ${s.faltaNoDia ? `ainda faltariam uns ${reais(Math.ceil(s.faltaNoDia / 1000) * 1000)}` : s.semPreco ? 'dá para o que já tem preço' : 'dá para tudo'}.`;
 }
 /** Quem está na lista e não entrou no contrato por pessoa. */
+/** O dinheiro que o casal tem hoje: o que guardou menos o que já pagou. Quem pagou mais do que anotou vê o que anotou, com o aviso ao lado. */
+export const noBanco = (s) => (s.semOrigem ? s.guardado : s.caixa);
 export const foraDoContrato = (i) => `O contrato de “${i.nome}” é para ${i.contratadas}, e a lista tem ${i.lista}. São mais ${reais(i.aMais * i.porPessoa)}.`;
 
 /** "cartório, DJ e 23 lugares": o que o dinheiro de hoje paga. */

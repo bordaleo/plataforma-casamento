@@ -249,3 +249,8 @@ test('os dois caminhos salvam no exemplo, e Desfazer devolve o contrato como est
     assert.equal(retratoDe(item(agir(foi, rota, { lista: paraEnviar(item(d).parcelas), antes: retratoDe({ ...item(d), contratado: c.total, parcelas: c.lista }), forma: item(d).forma }))), antes);
   }
 });
+
+test('dizer que fechou não anota como pago; registrar uma coisa nova, sim', () => {
+  assert.equal(abrirPlano({ id: 'a', nome: 'Jantar', previsto: 1440000, contratado: null, parcelas: [] }, '2026-12-29').jaFoi, false);
+  assert.equal(abrirPlano(undefined, '2026-12-29').jaFoi, true);
+});

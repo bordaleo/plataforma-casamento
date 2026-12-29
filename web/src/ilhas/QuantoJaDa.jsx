@@ -11,7 +11,7 @@ const itens = base.map((i) => ({ ...i, contratado: false }));
 const FOTOS = { cartorio: 'maos-dadas', dj: 'pista-2', jantar: 'mesa-varal', foto: 'fotografa', roupa: 'corrida', salao: 'mesa-longa' };
 const MONTES = [['hoje', 'Já dá para pagar'], ['ate', 'Vai dar até a festa'], ['naoDa', 'Ainda falta dinheiro']];
 
-/** Três perguntas e a festa dividida em três montes: o que dá hoje, o que vai dar e o que falta. */
+/** Uma pergunta, o resto recolhido, e a festa dividida em três montes: o que dá hoje, o que vai dar e o que falta. */
 export default function QuantoJaDa() {
   const { valores: { guardado, porMes, meses }, mudar } = useCasalDoSite(), [taxas, setTaxas] = useState(null);
   useEffect(() => { pedir('/taxas').then((x) => setTaxas(x.taxas), () => {}); }, []);
@@ -20,11 +20,12 @@ export default function QuantoJaDa() {
   const levar = () => { try { localStorage.conta = JSON.stringify({ guardado, porMes, meses, itens: itens.map(({ nome, valor, unidades }) => ({ nome, valor, unidades })) }); } catch { /* navegador sem armazenamento */ } };
   return (
     <section className="quanto" id="quanto-ja-da">
-      <header><h2>O que o dinheiro de vocês já paga?</h2><p className="chamada">Troquem os números deste exemplo pelos de vocês.</p></header>
+      <header><h2>O que o dinheiro de vocês já paga?</h2><p className="chamada">Troquem o valor deste exemplo pelo de vocês.</p></header>
       <div className="quanto-perguntas">
         <Degrau nome="Quanto já guardaram?" dinheiro valor={guardado} max={100000000} passo={50000} mudar={(v) => mudar({ guardado: v })} />
-        <Degrau nome="Quanto guardam por mês?" dinheiro valor={porMes} max={5000000} passo={10000} mudar={(v) => mudar({ porMes: v })} />
-        <Degrau nome="Faltam quantos meses?" valor={meses} min={1} max={36} passo={1} unidade={meses === 1 ? 'mês' : 'meses'} mudar={(v) => mudar({ meses: v })} />
+        <details className="de-onde"><summary>Contamos com {reais(porMes)} por mês, por {meses} {meses === 1 ? 'mês' : 'meses'}<span>Mudar</span></summary><div>
+          <Degrau nome="Quanto guardam por mês?" dinheiro valor={porMes} max={5000000} passo={10000} mudar={(v) => mudar({ porMes: v })} />
+          <Degrau nome="Faltam quantos meses?" valor={meses} min={1} max={36} passo={1} unidade={meses === 1 ? 'mês' : 'meses'} mudar={(v) => mudar({ meses: v })} /></div></details>
       </div>
       <p className="quanto-resposta" aria-live="polite">{m.falta === 0 ? <><b>Dá para a festa inteira<Pt /></b> Até o dia, o dinheiro chega para as {itens.length} partes.</> : <><b>{dao ? `Dá para ${dao} das ${itens.length} partes da festa` : 'Ainda não dá para nenhuma parte'}<Pt /></b> Para a festa inteira, faltariam uns {reais(Math.ceil(m.falta / 10000) * 10000)}.</>}</p>
       <div className="montes">{MONTES.filter(([id]) => m[id].length).map(([id, nome]) => <section key={id} data-monte={id} data-quantos={m[id].length}>

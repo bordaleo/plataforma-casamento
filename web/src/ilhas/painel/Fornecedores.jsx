@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { lerReais, reais } from '../../lib/contas.js';
 import { contratos, direitos, perguntas } from '../../lib/perguntas.js';
-import { efeito, falarCom, fotoDoItem, frasesDoEfeito, mudouNaProposta, ondeProcurar, pedirIndicacao, pessoasNaConta, primeiraMensagem, quemFaz, quemProcurar, recadoDaEscolha, roteiro, semResposta, textoDasPerguntas, tipoDe, tipos, totalDe } from '../../lib/fornecedores.js';
+import { antecedencia, efeito, falarCom, fotoDoItem, frasesDoEfeito, mudouNaProposta, ondeProcurar, pedirIndicacao, pessoasNaConta, primeiraMensagem, quemFaz, quemProcurar, recadoDaEscolha, roteiro, semResposta, textoDasPerguntas, tipoDe, tipos, totalDe } from '../../lib/fornecedores.js';
 import { paraWhatsApp } from '../../lib/festa.js';
 import { dia, emReais } from '../../lib/frases.js';
 import { enviar } from '../../lib/api.js';
@@ -11,7 +11,6 @@ import { Folhinha, Icone, Mais } from './pecas.jsx';
 
 export const itemDe = (d, f) => d.itens.find((i) => i.id === f.itemId);
 const vivos = (d, itemId) => d.fornecedores.filter((f) => f.itemId === itemId && f.situacao !== 'Descartado').sort((a, b) => (b.situacao === 'Escolhido') - (a.situacao === 'Escolhido'));
-const antecedencia = ([de, ate]) => (de === ate ? `uns ${ate} meses` : `de ${de} a ${ate} meses`);
 const desfeita = (f) => ({ recado: `${f.nome} voltou a ser uma opção. O valor na festa continua o mesmo.` });
 
 function Copiar({ texto, children, className = 'quieto' }) {

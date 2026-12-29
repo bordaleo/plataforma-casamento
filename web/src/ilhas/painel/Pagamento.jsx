@@ -43,7 +43,8 @@ function Plano({ d, s, item, nome, plano, registrou, agir }) {
     await registrou?.(recado);
   };
 
-  const falta = depois && avisoDaFalta(d.hoje, s, depois);
+  // Antes de a pessoa mexer, a data e o jeito de pagar são só um palpite da janela: não é hora de alarme.
+  const falta = depois && (plano || item?.contratado != null || rascunhoDe(p, d.hoje) !== comoAbriu) && avisoDaFalta(d.hoje, s, depois);
   const resumo = depois && <div className="efeito" role="status">{c.correcoes.length > 0 && <span data-falta="">Muda um pagamento já feito. {c.correcoes.join(' ')}</span>}{c.caiu && <span data-falta="">O total cai de {reais(c.caiu.de)} para {reais(c.caiu.para)}.</span>}{c.perguntar && <label className="marcar"><input type="checkbox" checked={c.aceitou} onChange={(e) => { const sim = e.target.checked; setP((a) => aceitarQueda(a, d.hoje, sim)); }} /> O preço diminuiu mesmo</label>}<strong>{c.lista.length > 1 ? `${c.lista.length} parcelas` : 'De uma vez'}{p.forma ? ` ${noQue(p.forma)}` : ''}: {reais(c.total)}</strong>
     {depois.caixa < 0 ? <span data-falta="">O guardado não cobre o que foi pago: faltam {reais(-depois.caixa)}.</span> : (!falta || depois.caixa !== s.caixa) && <span>{depois.caixa === s.caixa ? 'Hoje nada sai do dinheiro guardado.' : `No banco ficam ${reais(depois.caixa)}.`}</span>}
     {falta && <span data-falta="">{falta}</span>}</div>;

@@ -124,7 +124,8 @@ export function abrirPlano(item, hoje) {
     retrato: retratoDe(item), antigas: feitas, feitas: feitas.map((p) => ({ valor: emReais(p.valor), vencimento: p.vencimento, pagoEm: p.pagoEm, porFora: !!p.porFora })), corrigindo: false,
     modo: plano?.modo ?? (feitas.length ? 'nada' : 'vez'), fonte: { campo: 'total', texto: plano?.total || sugerido ? emReais(plano?.total || sugerido) : '' },
     entrada: plano?.entrada ? emReais(plano.entrada) : '', entradaEm: plano?.entradaEm ?? hoje, vezes: plano?.modo === 'parcelas' ? plano.vezes : 3, primeira: plano?.primeira ?? somarMeses(hoje, 1),
-    jaFoi: !eram.length, dia: faltam[0]?.vencimento ?? (eram.length ? somarMeses(hoje, 1) : hoje), venceEm: faltam.length === 1 ? faltam[0].vencimento : null,
+    // Fechar não é pagar: em uma parte da festa que ainda não tinha contrato, ninguém pagou até o casal dizer que sim.
+    jaFoi: !eram.length && !item, dia: faltam[0]?.vencimento ?? (item ? somarMeses(hoje, 1) : hoje), venceEm: faltam.length === 1 ? faltam[0].vencimento : null,
     marcas: eram.length ? [] : null, porFora: false, novas: 0, ajustes: plano && !plano.iguais ? faltam.map((p, k) => ({ chave: `p${k}`, valor: emReais(p.valor), vencimento: p.vencimento })) : null,
     forma: item?.forma ?? '', juros: item?.aVista > 0 ? 'sim' : eram.length ? '' : 'nao',   // sem o preço à vista não se sabe se tinha juros: a janela não responde pelo casal
     aVista: item?.aVista ? emReais(item.aVista) : '',
