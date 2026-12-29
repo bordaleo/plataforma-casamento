@@ -55,7 +55,7 @@ public class SeparacaoEntreCasais(Site site)
         var (aporte, parcela) = await site.NoBanco(async db => (
             await db.Aportes.IgnoreQueryFilters().Where(a => a.EventoId == guid).Select(a => a.Id).SingleAsync(),
             await db.Parcelas.IgnoreQueryFilters().Where(a => a.EventoId == guid).Select(a => a.Id).FirstAsync()));
-        var (convite, presente, promessa, fornecedor) = await site.NoBanco(async db =>
+        var (convite, presente, promessa, fornecedor, versao, foto) = await site.NoBanco(async db =>
         {
             db.AbrirEvento(guid);
             var c = new Convite { Nome = "Vó", Codigo = Guid.NewGuid().ToString("N"), Convidados = [new() { Nome = "Vó" }] };
@@ -63,9 +63,12 @@ public class SeparacaoEntreCasais(Site site)
             db.AddRange(c, p);
             var x = new Promessa { PresenteId = p.Id, ConviteId = c.Id, Partes = 1, Valor = 100, Mes = new(2027, 5, 1) };
             var f = new Fornecedor { Nome = "Som", Tipo = "musica", Preco = 100, ItemId = await db.Itens.Select(i => i.Id).FirstAsync() };
-            db.AddRange(x, f);
+            var v = new VersaoDoSalao { Nome = "Se chover", Desenho = "{\"pecas\":[],\"lugares\":{}}" };
+            var b = new FotoDoAlbum { Endereco = "https://exemplo.test/foto.jpg", Proporcao = 667, Ordem = 1 };
+            db.AddRange(x, f, v, b);
+            (await db.Eventos.SingleAsync(e => e.Id == guid)).CodigoDoBuffet = "buffet-da-dona";
             await db.SaveChangesAsync();
-            return (c.Id.ToString(), p.Id.ToString(), x.Id.ToString(), f.Id.ToString());
+            return (c.Id.ToString(), p.Id.ToString(), x.Id.ToString(), f.Id.ToString(), v.Id.ToString(), b.Id.ToString());
         });
         var pessoa = await site.NoBanco(db => db.Membros.Where(m => m.EventoId == guid).Select(m => m.UsuarioId).SingleAsync());
         var antes = await Retrato(guid);
@@ -79,11 +82,11 @@ public class SeparacaoEntreCasais(Site site)
         Dictionary<string, string> Campos() => new()
         {
             ["nome"] = "Invadido", ["meta"] = "1", ["quem"] = "x", ["valor"] = "1", ["data"] = "2026-01-01", ["categoria"] = "x",
-            ["descricao"] = "x", ["previsto"] = "1", ["parcelas"] = "1", ["primeira"] = "2027-01-01", ["pago"] = "sim", ["recebido"] = "sim", ["partes"] = "1", ["lista"] = "x", ["endereco"] = "invadido", ["senha"] = "uma frase boa",
+            ["descricao"] = "x", ["previsto"] = "1", ["parcelas"] = "1", ["primeira"] = "2027-01-01", ["pago"] = "sim", ["recebido"] = "sim", ["partes"] = "1", ["lista"] = "x", ["endereco"] = "invadido", ["senha"] = "uma frase boa", ["numero"] = "1", ["link"] = "nao", ["para"] = "2", ["antes"] = "",
         };
         foreach (var rota in acoes)
         {
-            var idReal = rota.Contains("aportes") ? aporte.ToString() : rota.Contains("parcelas") ? parcela.ToString() : rota.Contains("fornecedores") ? fornecedor : rota.Contains("convites") ? convite : rota.Contains("presentes") ? presente : rota.Contains("promessas") ? promessa : item.Split('/')[^1];
+            var idReal = rota.Contains("aportes") ? aporte.ToString() : rota.Contains("parcelas") ? parcela.ToString() : rota.Contains("fornecedores") ? fornecedor : rota.Contains("versoes") ? versao : rota.Contains("album") ? foto : rota.Contains("convites") ? convite : rota.Contains("presentes") ? presente : rota.Contains("promessas") ? promessa : item.Split('/')[^1];
             // 1) direto no evento da dona
             var r = await intruso.Enviar(rota.Replace("{eventoId:guid}", Id(evento)).Replace("{id:guid}", idReal).Replace("{usuarioId}", pessoa), Campos());
             Assert.Equal(HttpStatusCode.NotFound, r.Status);
@@ -106,7 +109,9 @@ public class SeparacaoEntreCasais(Site site)
         var y = await db.Promessas.IgnoreQueryFilters().Where(x => x.EventoId == id).OrderBy(x => x.Id).Select(x => $"{x.Valor}{x.RecebidaEm}").ToListAsync();
         var f = await db.Fornecedores.IgnoreQueryFilters().Where(x => x.EventoId == id).OrderBy(x => x.Id).Select(x => $"{x.Nome}{x.Preco}{x.Situacao}{x.Respostas}").ToListAsync();
         var m = await db.Membros.Where(x => x.EventoId == id).OrderBy(x => x.UsuarioId).Select(x => x.UsuarioId).ToListAsync();
-        return string.Join("|", [.. m, .. c, .. g, .. y, .. f, e.Nome, $"{e.Endereco}", $"{e.Meta}", $"{e.CodigoConvite}", .. a, .. i, .. p]);
+        var v = await db.Versoes.IgnoreQueryFilters().Where(x => x.EventoId == id).OrderBy(x => x.Id).Select(x => $"{x.Id}{x.Nome}{x.Numero}{x.Desenho}").ToListAsync();
+        var b = await db.Album.IgnoreQueryFilters().Where(x => x.EventoId == id).OrderBy(x => x.Id).Select(x => $"{x.Id}{x.Ordem}{x.Endereco}").ToListAsync();
+        return string.Join("|", [.. v, .. b, $"{e.CodigoDoBuffet}", $"{e.NomeDoSalao}", .. m, .. c, .. g, .. y, .. f, e.Nome, $"{e.Endereco}", $"{e.Meta}", $"{e.CodigoConvite}", .. a, .. i, .. p]);
     });
 
     [Fact]

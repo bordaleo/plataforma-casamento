@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { maximoDeFotos } from '../../lib/album.js';
+import { semPrefixo } from '../../lib/festa.js';
 import { reduzir } from '../../lib/foto.js';
 import { temPlano } from '../../lib/planos.js';
 import { Apagar } from './Janela.jsx';
@@ -9,8 +10,9 @@ export default function Album({ d, abrir, agir, avisar }) {
   const e = d.evento, l = d.album, pode = temPlano(d, 'Cerimonia'), cabem = maximoDeFotos - l.length;
   const [indo, setIndo] = useState(null), [erro, setErro] = useState(''), [faltou, setFaltou] = useState([]), [aberta, setAberta] = useState(null), escolher = useRef(null), naTela = useRef(true), ref = useRef(null);
   useEffect(() => { naTela.current = true; return () => { naTela.current = false; }; }, []);
-  useEffect(() => { if (!indo) return; const f = (x) => x.preventDefault(); addEventListener('beforeunload', f); return () => removeEventListener('beforeunload', f); }, [!indo]);
-  const enviarTodas = async (fila) => {
+  // O envio continua em outra tela do painel, e o aviso de não fechar a página vai com ele.
+  const enviarTodas = async (fila) => { const segura = (x) => x.preventDefault(); addEventListener('beforeunload', segura); try { await enviarFila(fila); } finally { removeEventListener('beforeunload', segura); } };
+  const enviarFila = async (fila) => {
     setErro(''); setFaltou([]); setAberta(null);
     const naoAbriram = []; let entraram = 0, parou = null, resto = [];
     for (const [n, x] of fila.entries()) {
@@ -20,7 +22,7 @@ export default function Album({ d, abrir, agir, avisar }) {
       catch (y) { parou = y; resto = fila.slice(n); break; }   // sem rede, as outras também não iriam
     }
     const partes = [parou && `${resto.length === 1 ? 'Uma foto não entrou' : `${resto.length} fotos não entraram`}. ${parou.message}`, naoAbriram.length && `${naoAbriram.length === 1 ? 'Um arquivo não abriu' : `${naoAbriram.length} arquivos não abriram`}. Usem JPG, PNG ou WebP.`].filter(Boolean).join(' ');
-    if (!naTela.current) return avisar(partes || 'As fotos entraram no convite.');
+    if (!naTela.current) return avisar(partes ? `Convite de ${semPrefixo(e.nome)}: ${partes}` : `As fotos entraram no convite de ${semPrefixo(e.nome)}.`);
     setIndo(null); setErro(partes); setFaltou(['muitasfotos', 'plano', 'foto', 'sumiu'].includes(parou?.codigo) ? [] : resto);
     if (entraram) avisar(entraram === 1 ? 'A foto entrou no convite.' : `${entraram} fotos entraram no convite.`);
   };

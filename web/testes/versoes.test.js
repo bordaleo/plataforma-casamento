@@ -2,11 +2,11 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { agirNoExemplo } from '../src/lib/agir-no-exemplo.js';
-import { comoBuffet, resumoDoBuffet } from '../src/lib/buffet.js';
+import { comoBuffet, linkIncerto, mudarLink, resumoDoBuffet } from '../src/lib/buffet.js';
 import { mesasNoExemplo, painelDeExemplo } from '../src/lib/painel-exemplo.js';
 import { folhasDe, linhasDe, porFolha, tamanhoDe } from '../src/lib/plaquinhas.js';
 import { planos } from '../src/lib/planos.js';
-import { aoTrocar, comVersao, confirmados, desenhoDe, maximoDeVersoes, nomeDoSalao } from '../src/lib/versoes.js';
+import { aoTrocar, comVersao, confirmados, desenhoDe, maximoDeVersoes, nomeDoSalao, numeroEsperado } from '../src/lib/versoes.js';
 
 const pessoas = (d) => d.convites.flatMap((c) => c.pessoas), sentadas = (d) => pessoas(d).filter((p) => p.mesaId);
 const comUma = () => agirNoExemplo(painelDeExemplo(), '/versoes', { id: 'v', nome: 'Se chover' });
@@ -52,7 +52,8 @@ test('o retrato de quem confirmou só leva quem vai e tem cadeira', () => {
 test('o limite de versões é o mesmo do servidor', () => {
   const cs = readFileSync(new URL('../../src/Plataforma.Web/Rotas/RotasDasVersoes.cs', import.meta.url), 'utf8'); assert.equal(Number(/int Maximo = (\d+)/.exec(cs)[1]), maximoDeVersoes);
   let d = painelDeExemplo(); for (let i = 0; i < maximoDeVersoes; i++) d = agirNoExemplo(d, '/versoes', { nome: `V${i}` }); assert.throws(() => agirNoExemplo(d, '/versoes', { nome: 'x' }), { codigo: 'muitasversoes' });
-  assert.equal(agirNoExemplo(d, '/salao/nome', { nome: 'No jardim' }).evento.nomeDoSalao, 'No jardim');
+  assert.equal(agirNoExemplo(d, '/salao/nome', { nome: 'No jardim', antes: '' }).evento.nomeDoSalao, 'No jardim');
+  assert.throws(() => agirNoExemplo(d, '/salao/nome', { nome: '  ', antes: '' }), { codigo: 'texto' }); assert.throws(() => agirNoExemplo(d, '/salao/nome', { nome: 'X', antes: 'Outro' }), { codigo: 'versao' });
 });
 test('o buffet vê mesa, nome e comida, e nada além disso', () => {
   const d = painelDeExemplo(), b = comoBuffet(d), r = resumoDoBuffet(b);
@@ -60,6 +61,31 @@ test('o buffet vê mesa, nome e comida, e nada além disso', () => {
   for (const p of [...b.mesas.flatMap((m) => m.pessoas), ...b.semMesa]) assert.deepEqual(Object.keys(p), ['nome', 'restricao', 'confirmada']);
   assert.equal(r.vem + r.faltam, pessoas(d).filter((p) => p.resposta !== 'NaoVai').length); assert.deepEqual(r.comRestricao.map((p) => p.nome).sort(), ['Bia', 'Tia Lúcia']);
   assert.equal(agirNoExemplo(agirNoExemplo(d, '/buffet', { link: 'sim' }), '/buffet', { link: 'nao' }).buffet, null);
+});
+test('sem ler como ficou, a janela do buffet não confirma nem oferece o link de antes', async () => {
+  const d = { buffet: 'velho' }, novo = { buffet: 'novo' }, pedidos = [];
+  for (const como of ['sim', 'novo', 'nao']) {
+    const r = await mudarLink(novo, async (...x) => { pedidos.push(x); return novo; }, como); assert.equal(r.certo, true); assert.doesNotMatch(r.recado, /Recarreguem/);
+  }
+  assert.equal(linkIncerto(novo), false); assert.deepEqual(pedidos[1], ['/buffet', { link: 'novo' }, { manter: true, recado: '' }]);
+  for (const como of ['sim', 'novo', 'nao']) { const x = { ...d }, r = await mudarLink(x, async () => undefined, como); assert.equal(r.certo, false); assert.match(r.recado, /Recarreguem a página/); assert.doesNotMatch(r.recado, /pronto/); assert.equal(linkIncerto(x), true); }
+  const y = { ...d }; await assert.rejects(mudarLink(y, async () => { throw new Error('plano'); }, 'novo')); assert.equal(linkIncerto(y), false);
+});
+test('toques em fila seguem o que esta tela mudou, e param se a outra pessoa mexeu no meio', () => {
+  assert.equal(numeroEsperado(4, new Set()), 4); assert.equal(numeroEsperado(4, new Set([4, 5])), 6);
+  assert.equal(numeroEsperado(4, new Set([4, 6])), 5);   // o 5 virou 6 pela mão da outra pessoa: o esperado não bate e nada é gravado
+});
+test('o exemplo recusa e apaga o mesmo que o servidor', () => {
+  const d = painelDeExemplo(), soPista = { ...d, salao: d.salao.filter((p) => !p.lugares) };
+  assert.throws(() => agirNoExemplo(soPista, '/versoes', { nome: 'x' }), { codigo: 'semsalao' });
+  assert.equal(agirNoExemplo({ ...comUma(), salao: [] }, '/versoes/v/usar', { numero: 1 }).versoes.length, 0);
+  const ha = (dias) => ({ ...d, evento: { ...d.evento, data: new Date(Date.parse(d.hoje) - dias * 864e5).toISOString().slice(0, 10) } });
+  assert.equal(agirNoExemplo(ha(7), '/buffet', { link: 'sim' }).buffet, 'exemplo'); assert.throws(() => agirNoExemplo(ha(8), '/buffet', { link: 'sim' }), { codigo: 'buffetfim' });
+  assert.throws(() => agirNoExemplo({ ...d, evento: { ...d.evento, data: null } }, '/buffet', { link: 'sim' }), { codigo: 'buffetsemdata' });
+});
+test('quem avisou que não vai não conta como alguém sem mesa', () => {
+  const d = painelDeExemplo(), solto = { id: 's', nome: 'Solto', resposta: 'NaoVai', mesaId: null, cadeira: null }, antes = folhasDe(d, 'cartoes', true).fora;
+  assert.equal(folhasDe({ ...d, convites: [...d.convites, { pessoas: [solto] }] }, 'cartoes', true).fora, antes);
 });
 test('as folhas levam todo mundo que tem mesa, uma vez só, e contam quem ficou de fora', () => {
   const d = painelDeExemplo(), mesas = d.salao.filter((p) => p.lugares), nomes = (qual, todos) => folhasDe(d, qual, todos).folhas.flat();

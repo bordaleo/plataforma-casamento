@@ -95,8 +95,14 @@ public static class RotasDasVersoes
         g.MapPost("/salao/nome", async (Guid eventoId, IFormCollection campos, AcessoAoEvento acesso, AppDb db) =>
         {
             if (!Nome(campos, out var nome)) return Erro(eventoId, "texto");
-            acesso.Evento!.NomeDoSalao = nome;
+            await using var t = await db.Database.BeginTransactionAsync();
+            if (!await acesso.EsperarAVez()) return Results.NotFound();
+            var e = acesso.Evento!;
+            // O nome é do salão que a pessoa via: depois de uma troca, quem vale é outro.
+            if (e.NomeDoSalao != nome && campos["antes"].ToString() != (e.NomeDoSalao ?? "")) return Erro(eventoId, "versao");
+            e.NomeDoSalao = nome;
             await db.SaveChangesAsync();
+            await t.CommitAsync();
             return Salvo(eventoId);
         });
 
@@ -117,7 +123,9 @@ public static class RotasDasVersoes
                 if (Antiga(campos, v)) return Erro(eventoId, "versao");
                 var (certo, erro) = Conferir(Ler(campos["desenho"].ToString()), [.. await db.Convidados.Select(p => p.Id).ToListAsync()]);
                 if (certo is null) return Erro(eventoId, erro!);
-                (v.Desenho, v.Numero) = (Escrever(certo), v.Numero + 1);
+                // Gravado, um acento ocupa mais do que no envio: o que não daria para ler depois não entra.
+                if (Escrever(certo) is not { Length: <= MaximoDoDesenho } texto) return Erro(eventoId, "muitos");
+                (v.Desenho, v.Numero) = (texto, v.Numero + 1);
             }
             await db.SaveChangesAsync();
             await t.CommitAsync();

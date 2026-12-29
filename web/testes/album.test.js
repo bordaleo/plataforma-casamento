@@ -8,6 +8,9 @@ import { comoConvidado, painelDeExemplo } from '../src/lib/painel-exemplo.js';
 const fotos = (...l) => l.map((proporcao, i) => ({ foto: `f${i}`, proporcao }));
 const quantas = (l, cabe) => emFileiras(l, cabe).map((f) => f.fotos.length);
 
+test('foto em pé não vira tirinha ao lado de uma panorâmica', () => {
+  for (const cabe of [1.6, 3.4]) assert.deepEqual(quantas(fotos(5000, 667), cabe), [1, 1]);
+});
 test('as fileiras levam todas as fotos, na ordem do casal', () => {
   for (let n = 1; n <= maximoDeFotos; n++) for (const cabe of [1.6, 3.4]) for (const semente of [1, 2, 3]) {
     const l = fotos(...Array.from({ length: n }, (_, i) => [667, 1500, 1000, 750, 3500, 300][(i * semente + semente) % 6])), f = emFileiras(l, cabe);

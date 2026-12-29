@@ -22,6 +22,8 @@ public static class RotasDoAlbum
     /// <summary>A foto guardada neste computador tem outro caminho para quem não é do casal.</summary>
     internal static string ParaOConvidado(FotoDoAlbum f, Evento e) => f.Endereco.StartsWith("/e/") ? $"/c/{e.Endereco}/album/{f.Id}/foto{f.Endereco[f.Endereco.IndexOf('?')..]}" : f.Endereco;
 
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<(Guid Evento, Guid Foto), bool> Subindo = new();
+
     public static void MapAlbum(this WebApplication app)
     {
         var g = app.MapGroup("/e/{eventoId:guid}/album").RequireAuthorization().AddEndpointFilter<SomenteMembros>();
@@ -39,30 +41,37 @@ public static class RotasDoAlbum
             if (Imagem.Tipo(bytes) is null) return Erro(eventoId, "foto");
             if (await db.Album.AnyAsync(f => f.Id == id, ct)) return Salvo(eventoId);   // o mesmo envio, repetido
             if (await db.Album.CountAsync(ct) >= Maximo) return Erro(eventoId, "muitasfotos");
-            // A foto sobe antes de travar o casamento: o serviço de fora pode demorar, e os outros pedidos não esperam por ele.
-            // Daqui em diante não depende mais do navegador: se a pessoa fechar a página, a foto termina de entrar e aparece no painel.
-            if (await fotos.Tentar(eventoId, bytes, id, registro, CancellationToken.None, IFotos.Album) is not { } endereco)
+            // Um envio por vez para cada foto: se este falhar e limpar o arquivo, não leva embora o que a repetição acabou de gravar.
+            if (!Subindo.TryAdd((eventoId, id), true)) return Erro(eventoId, "fotofora");
+            try
             {
-                // Sem resposta, a foto pode ter chegado lá mesmo assim.
-                if (!await db.Album.AnyAsync(f => f.Id == id)) await fotos.TentarApagar(eventoId, id, IFotos.Album, registro);
-                return Erro(eventoId, "fotofora");
-            }
-            var sobra = "sumiu";
-            await using (var t = await db.Database.BeginTransactionAsync(CancellationToken.None))
-                if (await acesso.EsperarAVez())
+                if (await db.Album.AnyAsync(f => f.Id == id, ct)) return Salvo(eventoId);
+                // A foto sobe antes de travar o casamento: o serviço de fora pode demorar, e os outros pedidos não esperam por ele.
+                // Daqui em diante não depende mais do navegador: se a pessoa fechar a página, a foto termina de entrar e aparece no painel.
+                if (await fotos.Tentar(eventoId, bytes, id, registro, CancellationToken.None, IFotos.Album) is not { } endereco)
                 {
-                    if (await db.Album.AnyAsync(f => f.Id == id)) return Salvo(eventoId);
-                    sobra = !planos.TemAlbum(acesso.Evento!) ? "plano" : await db.Album.CountAsync() >= Maximo ? "muitasfotos" : "";
-                    if (sobra == "")
-                    {
-                        db.Add(new FotoDoAlbum { Id = id, Endereco = endereco, Proporcao = int.TryParse(campos["proporcao"], out var p) ? Math.Clamp(p, 100, 10_000) : 1000, Ordem = (await db.Album.MaxAsync(f => (int?)f.Ordem) ?? 0) + 1 });
-                        try { await db.SaveChangesAsync(CancellationToken.None); await t.CommitAsync(CancellationToken.None); return Salvo(eventoId); }
-                        catch (DbUpdateException) { sobra = "fotofora"; }
-                    }
+                    // Sem resposta, a foto pode ter chegado lá mesmo assim.
+                    await fotos.TentarApagar(eventoId, id, IFotos.Album, registro);
+                    return Erro(eventoId, "fotofora");
                 }
-            // Não entrou no convite: o arquivo que já subiu não pode ficar ocupando espaço.
-            await fotos.TentarApagar(eventoId, id, IFotos.Album, registro);
-            return sobra == "sumiu" ? Results.NotFound() : Erro(eventoId, sobra);
+                var sobra = "sumiu";
+                await using (var t = await db.Database.BeginTransactionAsync(CancellationToken.None))
+                    if (await acesso.EsperarAVez())
+                    {
+                        if (await db.Album.AnyAsync(f => f.Id == id)) return Salvo(eventoId);
+                        sobra = !planos.TemAlbum(acesso.Evento!) ? "plano" : await db.Album.CountAsync() >= Maximo ? "muitasfotos" : "";
+                        if (sobra == "")
+                        {
+                            db.Add(new FotoDoAlbum { Id = id, Endereco = endereco, Proporcao = int.TryParse(campos["proporcao"], out var p) ? Math.Clamp(p, 100, 10_000) : 1000, Ordem = (await db.Album.MaxAsync(f => (int?)f.Ordem) ?? 0) + 1 });
+                            try { await db.SaveChangesAsync(CancellationToken.None); await t.CommitAsync(CancellationToken.None); return Salvo(eventoId); }
+                            catch (DbUpdateException) { sobra = "fotofora"; }
+                        }
+                    }
+                // Não entrou no convite: o arquivo que já subiu não pode ficar ocupando espaço.
+                await fotos.TentarApagar(eventoId, id, IFotos.Album, registro);
+                return sobra == "sumiu" ? Results.NotFound() : Erro(eventoId, sobra);
+            }
+            finally { Subindo.TryRemove((eventoId, id), out _); }
         }).WithMetadata(new RequestSizeLimitAttribute(Imagem.Maximo + 1024 * 1024));
 
         g.MapPost("/{id:guid}/mover", async (Guid eventoId, Guid id, IFormCollection campos, AcessoAoEvento acesso, AppDb db) =>

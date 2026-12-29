@@ -69,7 +69,7 @@ const rotas = [
     if (!d.evento.membros.find((m) => m.id === id)?.podeTirar) falha(d.evento.membros.some((m) => m.criou) ? 'naopode' : 'semcriador');
     if (!c.senha) falha('senha');
     const membros = sem(d.evento.membros, id);
-    return { ...d, evento: { ...d.evento, membros, pessoas: membros.map((m) => m.nome) } };
+    return { ...d, buffet: null, evento: { ...d.evento, membros, pessoas: membros.map((m) => m.nome) } };   // a pessoa podia ter guardado o link do buffet
   }],
   [/^\/site$/, (d, c) => {
     // Só muda o campo que veio, como no servidor.
@@ -133,14 +133,15 @@ const rotas = [
   }) })],
   [/^\/convites\/([^/]+)\/mover$/, (d, c, id) => ({ ...d, convites: mover(d.convites, id, c.para) })],
   [/^\/convites\/([^/]+)\/excluir$/, (d, c, id) => (d.presentes.some((p) => p.promessas.some((x) => x.conviteId === id)) ? falha('promessa') : { ...d, convites: sem(d.convites, id) })],
-  [/^\/versoes$/, (d, c) => (d.versoes.length >= maximoDeVersoes ? falha('muitasversoes') : { ...d, versoes: [...d.versoes, { id: c.id ?? novoId(), nome: texto(c.nome), numero: 1, ...desenhoDe(d) }] })],
+  [/^\/versoes$/, (d, c) => (d.versoes.length >= maximoDeVersoes ? falha('muitasversoes') : !d.salao.some((p) => p.lugares > 0) ? falha('semsalao') : { ...d, versoes: [...d.versoes, { id: c.id ?? novoId(), nome: texto(c.nome), numero: 1, ...desenhoDe(d) }] })],
   [/^\/versoes\/([^/]+)$/, (d, c, id) => ({ ...d, versoes: trocar(d.versoes, id, (v) => (Number(c.numero) !== v.numero ? falha('versao') : { ...v, ...('nome' in c && { nome: texto(c.nome) }), ...('desenho' in c && { ...JSON.parse(c.desenho), numero: v.numero + 1 }) })) })],
   [/^\/versoes\/([^/]+)\/usar$/, (d, c, id) => {
     const v = d.versoes.find((x) => x.id === id) ?? falha('sumiu'); if (Number(c.numero) !== v.numero) falha('versao');
-    return { ...comVersao(d, v), evento: { ...d.evento, nomeDoSalao: v.nome }, versoes: trocar(d.versoes, id, () => ({ id, nome: d.evento.nomeDoSalao ?? 'Salão de antes', numero: v.numero + 1, ...desenhoDe(d) })) };
+    // Salão vazio não tem o que guardar: a versão usada sai da lista.
+    return { ...comVersao(d, v), evento: { ...d.evento, nomeDoSalao: v.nome }, versoes: !d.salao.length ? sem(d.versoes, id) : trocar(d.versoes, id, () => ({ id, nome: d.evento.nomeDoSalao ?? 'Salão de antes', numero: v.numero + 1, ...desenhoDe(d) })) };
   }],
   [/^\/versoes\/([^/]+)\/excluir$/, (d, c, id) => (d.versoes.some((v) => v.id === id && v.numero !== Number(c.numero)) ? falha('versao') : { ...d, versoes: sem(d.versoes, id) })],
-  [/^\/buffet$/, (d, c) => (c.link !== 'nao' && !d.evento.data ? falha('buffetsemdata') : { ...d, buffet: c.link === 'nao' ? null : 'exemplo' })],
+  [/^\/buffet$/, (d, c) => (c.link !== 'nao' && !d.evento.data ? falha('buffetsemdata') : c.link !== 'nao' && (Date.parse(d.hoje) - Date.parse(d.evento.data)) / 864e5 > 7 ? falha('buffetfim') : { ...d, buffet: c.link === 'nao' ? null : 'exemplo' })],
   [/^\/album$/, (d, c) => (d.album.length >= maximoDeFotos ? falha('muitasfotos') : { ...d, album: [...sem(d.album, c.id), { id: c.id ?? novoId(), foto: c.previa, proporcao: Number(c.proporcao) || 1000 }] })],
   [/^\/album\/([^/]+)\/mover$/, (d, c, id) => ({ ...d, album: mover(d.album, id, c.para) })],
   [/^\/album\/([^/]+)\/excluir$/, (d, c, id) => ({ ...d, album: sem(d.album, id) })],

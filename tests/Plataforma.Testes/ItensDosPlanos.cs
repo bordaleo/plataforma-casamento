@@ -170,7 +170,16 @@ public class ItensDosPlanos(SiteComPlanos site) : IClassFixture<SiteComPlanos>
 
         Assert.Equal("erro=texto", await Pede(n, $"{e}/versoes/{id}", new() { ["numero"] = "1", ["nome"] = " " }));
         Assert.Equal("aviso=salvo", await Pede(n, $"{e}/versoes/{id}", new() { ["numero"] = "1", ["nome"] = "Com tenda" }));
-        Assert.Equal("aviso=salvo", await Pede(n, e + "/salao/nome", new() { ["nome"] = "No jardim" }));
+        // Com a festa cheia, ids com acento cabem no envio e cresceriam ao gravar: o painel não conseguiria mais ler.
+        var gente = Enumerable.Range(0, 1500).Select(i => new Convidado { Nome = "P" + i }).ToList();
+        await site.NoBanco(async db => { db.AbrirEvento(Guid.Parse(e[3..])); db.Add(new Convite { Nome = "Todos", Codigo = Guid.NewGuid().ToString("N"), Convidados = gente }); return await db.SaveChangesAsync(); });
+        var ids = Enumerable.Range(10, 80).Select(i => new string('é', 38) + i).ToArray();
+        var cheio = Desenho(ids.Select(i => Mesa(i, lugares: 20)).ToArray(), gente.Select((g, i) => (g, i)).ToDictionary(x => x.g.Id.ToString(), x => $"{ids[x.i / 20]}:{x.i % 20}")).Replace("\\u00E9", "é", StringComparison.OrdinalIgnoreCase);
+        Assert.InRange(cheio.Length, 100_000, 200_000);
+        await Recusa("muitos", cheio);
+        Assert.Equal(1, Versao(await Json(n, "/api" + e)).GetProperty("numero").GetInt32());
+        for (var i = 0; i < 2; i++) Assert.Equal("aviso=salvo", await Pede(n, e + "/salao/nome", new() { ["nome"] = "No jardim", ["antes"] = "" }));   // repetir vale um
+        Assert.Equal("erro=versao", await Pede(n, e + "/salao/nome", new() { ["nome"] = "Na praia", ["antes"] = "" }));   // a tela via outro salão
         for (var i = 2; i <= RotasDasVersoes.Maximo; i++) Assert.Equal("aviso=salvo", await Pede(n, e + "/versoes", new() { ["nome"] = "V" + i }));
         Assert.Equal("erro=muitasversoes", await Pede(n, e + "/versoes", new() { ["nome"] = "Mais uma" }));
         var d = await Json(n, "/api" + e);

@@ -17,6 +17,9 @@ export function comVersao(d, v) {
   return { ...d, salao: v.pecas, convites: d.convites.map((c) => ({ ...c, pessoas: c.pessoas.map(senta) })) };
 }
 
+/** O número que a versão deve ter se, depois do que a pessoa via ao tocar, só esta tela mexeu nela. `meus` guarda de que número partiu cada envio daqui. */
+export function numeroEsperado(visto, meus) { let n = visto; while (meus.has(n)) n++; return n; }
+
 /** Quem confirmou e onde está, no mesmo texto que o servidor monta: se não bater, alguém confirmou depois que a tela leu. */
 export const confirmados = (d) => d.convites.flatMap((c) => c.pessoas).filter((p) => p.resposta === 'Vai' && p.mesaId).map((p) => `${p.id}=${p.mesaId}:${p.cadeira}`).sort().join(';');
 

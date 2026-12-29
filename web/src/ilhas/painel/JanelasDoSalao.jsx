@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { linkIncerto, mudarLink } from '../../lib/buffet.js';
 import { paraWhatsApp, semPrefixo } from '../../lib/festa.js';
 import { juntar } from '../../lib/frases.js';
 import { aoTrocar, confirmados, maximoDeVersoes, nomeDoSalao } from '../../lib/versoes.js';
@@ -41,7 +42,7 @@ export function UsarVersao({ d, v, agir, fechar, avisar, usou, vai }) {
 }
 
 export function NomeDaVersao({ d, v, agir, apagou, vai }) {
-  return <><Formulario botao="Salvar o nome" enviar={({ nome }) => (v ? agir(`/versoes/${v.id}`, { nome, numero: v.numero }) : agir('/salao/nome', { nome }))}><label>Nome<input name="nome" maxLength="40" defaultValue={v ? v.nome : d.evento.nomeDoSalao ?? ''} placeholder="No jardim" data-foco="" required /></label></Formulario>
+  return <><Formulario botao="Salvar o nome" enviar={({ nome }) => (v ? agir(`/versoes/${v.id}`, { nome, numero: v.numero }) : agir('/salao/nome', { nome, antes: d.evento.nomeDoSalao ?? '' }))}><label>Nome<input name="nome" maxLength="40" defaultValue={v ? v.nome : d.evento.nomeDoSalao ?? ''} placeholder="No jardim" data-foco="" required /></label></Formulario>
     {v && <Apagar pergunta="A que vale continua como está. Esta não volta." confirma="Apagar esta versão" agir={async () => { vai(true); try { await agir(`/versoes/${v.id}/excluir`, { numero: v.numero }); } catch (x) { vai(false); throw x; } apagou(); }}>Apagar esta versão</Apagar>}</>;
 }
 
@@ -49,19 +50,20 @@ export function NomeDaVersao({ d, v, agir, apagou, vai }) {
 export function LinkDoBuffet({ d, agir }) {
   const [copiou, setCopiou] = useState(false), [erro, setErro] = useState(''), [indo, setIndo] = useState(false), [feito, setFeito] = useState(''), ref = useRef(null), primeira = useRef(true);
   // O botão tocado some quando o link nasce, troca ou acaba: o foco vai para o próximo passo.
-  useEffect(() => { if (primeira.current) { primeira.current = false; return; } ref.current.querySelector('[data-foco]')?.focus(); }, [d.buffet]);
+  useEffect(() => { if (primeira.current) { primeira.current = false; return; } ref.current.querySelector('[data-foco]')?.focus(); }, [d.buffet, linkIncerto(d)]);
   const link = d.buffet && (d.exemplo ? `${location.origin}/buffet?exemplo` : `${location.origin}/buffet/${d.buffet}`);
   // O recado da tela fica atrás da janela: aqui ele aparece dentro dela.
-  const pedir = async (como, recado) => { setCopiou(false); setFeito(''); await agir('/buffet', { link: como }, { manter: true, recado: '' }); setFeito(recado); };
+  const pedir = async (como) => { setCopiou(false); setFeito(''); setFeito((await mudarLink(d, agir, como)).recado); };
   const recado = <p className="feito" role="status">{feito}</p>;
   const cuidado = <p className="miudo">O que alguém não come pode dizer algo sobre a saúde ou a religião dela. Mandem só a quem vai cuidar da comida.</p>;
+  if (linkIncerto(d)) return <div className="link-do-buffet" ref={ref}><p className="feito" role="status">{feito || 'O link mudou, mas a tela não atualizou. Recarreguem a página para ver o certo.'}</p><button type="button" className="botao" data-foco="" onClick={() => location.reload()}>Recarregar a página</button></div>;
   if (!link) return <div className="link-do-buffet" ref={ref}>{recado}<p>Uma página só para ler, com as mesas, os nomes e o que cada pessoa não come. Quando vocês mudam algo aqui, ela muda junto: ninguém trabalha com lista velha.</p>
     <p>O buffet não vê valores, presentes nem recados. O link vale até 7 dias depois da festa, e vocês desligam quando quiserem.</p>{cuidado}
     {erro && <p className="erro" role="alert">{erro}</p>}
-    <button type="button" className="botao" data-foco="" disabled={indo} onClick={async () => { setErro(''); setIndo(true); try { await pedir('sim', 'O link está pronto. Mandem ao buffet.'); } catch (x) { setErro(x.message); } setIndo(false); }}>{indo ? 'Criando' : 'Criar o link'}</button></div>;
+    <button type="button" className="botao" data-foco="" disabled={indo} onClick={async () => { setErro(''); setIndo(true); try { await pedir('sim'); } catch (x) { setErro(x.message); } setIndo(false); }}>{indo ? 'Criando' : 'Criar o link'}</button></div>;
   return <div className="link-do-buffet" ref={ref}>{recado}<p>Quem abre este link vê as mesas como estão agora, com o que cada pessoa não come.</p>
     <p className="link-pronto">{link.replace(/^https?:\/\//, '')}</p>
     <div className="botoes"><button type="button" className="botao" data-foco="" onClick={() => navigator.clipboard?.writeText(link).then(() => setCopiou(true), () => {})}>{copiou ? 'Copiado' : 'Copiar'}</button><a className="quieto" href={paraWhatsApp(`Oi! Aqui estão as mesas e as restrições de comida do casamento de ${semPrefixo(d.evento.nome)}. A página se atualiza sozinha: ${link}`)} target="_blank" rel="noreferrer">Mandar no WhatsApp</a><a className="quieto" href={link} target="_blank" rel="noreferrer">Ver a página</a></div>{cuidado}
-    <div className="fim-do-link"><Apagar pergunta="O link de agora para de abrir. Vocês mandam o novo ao buffet." confirma="Trocar" agir={() => pedir('novo', 'O link novo está pronto. Mandem este ao buffet.')}>Trocar o link</Apagar>
-      <Apagar pergunta="O buffet deixa de ver as mesas." confirma="Desligar" agir={() => pedir('nao', 'O link foi desligado. Ninguém mais abre a página.')}>Desligar</Apagar></div></div>;
+    <div className="fim-do-link"><Apagar pergunta="O link de agora para de abrir. Vocês mandam o novo ao buffet." confirma="Trocar" agir={() => pedir('novo')}>Trocar o link</Apagar>
+      <Apagar pergunta="O buffet deixa de ver as mesas." confirma="Desligar" agir={() => pedir('nao')}>Desligar</Apagar></div></div>;
 }

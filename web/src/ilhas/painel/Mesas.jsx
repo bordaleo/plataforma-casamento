@@ -6,7 +6,7 @@ import { erros } from '../../lib/erros.js';
 import { cabimento, criarFila, emPartes, escolhidos, girar, lerSalao, maisLugares, mesmos, mudarPeca, ondeSentar, sentarNaMesa as cadeirasPara, sentarQuemFalta, voltarPeca } from '../../lib/mesas.js';
 import { mesasNoExemplo } from '../../lib/painel-exemplo.js';
 import { temPlano } from '../../lib/planos.js';
-import { comVersao, desenhoDe } from '../../lib/versoes.js';
+import { comVersao, desenhoDe, numeroEsperado } from '../../lib/versoes.js';
 import { cabe, chaveDe, encaixar, montar, temLugares } from '../../lib/salao.js';
 import { Pt } from '../Marca.jsx';
 import Mapa from '../salao/Mapa.jsx';
@@ -51,18 +51,21 @@ export default function Mesas(p) {
   const v = d.versoes.find((x) => x.id === naTela[id]), mostra = useMemo(() => (v ? comVersao(d, v) : d), [d, v]);
   // Cada envio parte do desenho mais novo, mesmo quando a tela ainda não acompanhou o anterior.
   const ultimo = useRef(d), visto = useRef(d); if (visto.current !== d) visto.current = ultimo.current = d;
-  const agirNela = async (caminho, campos, opcoes) => {
+  const meus = useRef({}), agirNela = async (caminho, campos, opcoes) => {
     if (!temPlano(d, 'FestaCompleta')) throw Object.assign(new Error(erros.plano), { codigo: 'plano' });
     const antes = ultimo.current, tem = antes.versoes.find((x) => x.id === v.id); if (!tem) throw new Error(erros.sumiu);
+    // Toques em fila valem para o salão que a pessoa via. Se a outra mexeu no meio, este id pode até guardar outro salão.
+    const deste = meus.current[v.id] ??= new Set(); if (tem.numero !== numeroEsperado(v.numero, deste)) throw Object.assign(new Error(erros.versao), { codigo: 'versao' });
     const novo = desenhoDe(mesasNoExemplo(comVersao(antes, tem), caminho, campos ?? {}));
     if (!novo.pecas.length) throw new Error('Uma versão precisa de pelo menos uma peça. Para desistir dela, apaguem a versão.');
     const depois = await agir(`/versoes/${v.id}`, { numero: tem.numero, desenho: JSON.stringify(novo) }, opcoes);
+    deste.add(tem.numero);
     ultimo.current = depois ?? { ...antes, versoes: antes.versoes.map((x) => (x.id === v.id ? { ...x, ...novo, numero: x.numero + 1 } : x)) };
     return depois;
   };
   // Ao trocar de versão a tela é refeita: o foco volta ao botão da que abriu, e a fila anda até ele aparecer.
   const aberta = useRef(v?.id); useEffect(() => {
-    const b = document.querySelector('.versoes-fila [aria-pressed=true]'), f = b?.parentElement;
+    const b = document.querySelector('.versoes-fila [aria-pressed=true]') ?? document.querySelector('.uma-versao button'), f = b?.closest('.versoes-fila');
     if (f) { const x = b.getBoundingClientRect(), y = f.getBoundingClientRect(); f.scrollLeft += x.left + x.width / 2 - y.left - y.width / 2; }
     if (aberta.current !== v?.id) b?.focus({ preventScroll: true });
     aberta.current = v?.id;
