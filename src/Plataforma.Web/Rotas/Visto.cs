@@ -49,11 +49,29 @@ internal static class Visto
 
     /// <summary>O mesmo para um campo só: "de_x" é o que a tela mostrava em "x".</summary>
     internal static bool Mudou(IFormCollection campos, string campo, string? gravado, string? novo) =>
-        campos.ContainsKey("de_" + campo) && Formulario.Limpo(campos, "de_" + campo) != (gravado ?? "") && (novo ?? "") != (gravado ?? "")
-        && !SemResposta(campos).Any(x => x.ContainsKey(campo) && Formulario.Limpo(x, campo) == (gravado ?? ""));
+        campos.ContainsKey("de_" + campo) && Formulario.Limpo(campos, "de_" + campo) != (gravado ?? "") && (novo ?? "") != (gravado ?? "");
 
     /// <summary>Em dinheiro, vazio e zero são a mesma coisa, e 5000 é igual a 5.000,00.</summary>
     internal static bool Mudou(IFormCollection campos, string campo, decimal? gravado, decimal? novo) =>
-        campos.ContainsKey("de_" + campo) && (new Formulario(campos).ValorOpcional("de_" + campo) ?? 0) != (gravado ?? 0) && (novo ?? 0) != (gravado ?? 0)
-        && !SemResposta(campos).Any(x => x.ContainsKey(campo) && new Formulario(x) is var f && (f.ValorOpcional(campo) ?? 0) == (gravado ?? 0) && f.Ok);
+        campos.ContainsKey("de_" + campo) && (new Formulario(campos).ValorOpcional("de_" + campo) ?? 0) != (gravado ?? 0) && (novo ?? 0) != (gravado ?? 0);
+
+    /// <summary>
+    /// Verdade se o convite está inteiro como um dos envios sem resposta o deixaria. Um campo igual não prova nada: duas pessoas podem marcar "Vai",
+    /// e só uma ter escrito a alergia. Quem não aparece no envio entrou depois dele, e não conta.
+    /// </summary>
+    internal static bool EhMeu(IFormCollection campos, Convite c, bool doConvidado) => SemResposta(campos).Any(x =>
+        (doConvidado ? Ficaria(x, "recado") == (c.Recado ?? "") : Ficaria(x, "nome") == c.Nome)
+        && c.Convidados.Where(p => Diz(x, $"r_{p.Id}")).All(p => Ficaria(x, $"r_{p.Id}") is var r && r == p.Resposta.ToString()
+            && (doConvidado || Ficaria(x, $"p_{p.Id}") == p.Nome)
+            && (doConvidado && r != nameof(Resposta.Vai) ? "" : Ficaria(x, $"c_{p.Id}")) == (p.Restricao ?? "")));
+
+    /// <summary>O mesmo para a proposta de um fornecedor: preço e "por fora" juntos.</summary>
+    internal static bool EhMeu(IFormCollection campos, decimal? preco, decimal porFora) => SemResposta(campos).Any(x =>
+        new Formulario(x) is var f && Valor(x, f, "preco") == (preco ?? 0) && Valor(x, f, "porFora") == porFora && f.Ok);
+
+    private static bool Diz(IFormCollection x, string campo) => x.ContainsKey(campo) || x.ContainsKey("de_" + campo);
+    /// <summary>O campo que não foi no envio continuaria como a tela mostrava.</summary>
+    private static string Ficaria(IFormCollection x, string campo) => Formulario.Limpo(x, x.ContainsKey(campo) ? campo : "de_" + campo);
+    private static decimal Valor(IFormCollection x, Formulario f, string campo) =>
+        (x.ContainsKey(campo) ? campo : "de_" + campo) is var c && Formulario.Limpo(x, c) == "" ? 0 : f.Valor(c, aceitaZero: true);
 }

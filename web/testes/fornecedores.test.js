@@ -4,7 +4,7 @@ import { agirNoExemplo as agir } from '../src/lib/agir-no-exemplo.js';
 import { agora } from '../src/lib/agora.js';
 import { caminhoAte, contagemDoDia, sabadosAte } from '../src/lib/caminho.js';
 import { situacao } from '../src/lib/contas.js';
-import { efeito, escolher, falarCom, fotoDoItem, frasesDoEfeito, juntarRespostas, mudouNaProposta, pessoasNaConta, quemFaz, quemProcurar, recadoDaEscolha, roteiro, semResposta, tipoDe, tipos, totalDe } from '../src/lib/fornecedores.js';
+import { efeito, escolher, falarCom, fotoDoItem, frasesDoEfeito, juntarRespostas, mudouNaProposta, pessoasNaConta, propostaDe, quemFaz, quemProcurar, recadoDaEscolha, roteiro, semResposta, tipoDe, tipos, totalDe } from '../src/lib/fornecedores.js';
 import { retratoDe } from '../src/lib/pagamento.js';
 import { painelDeExemplo as doExemplo } from '../src/lib/painel-exemplo.js';
 /** O exemplo com o DJ ainda por contratar. */
@@ -121,8 +121,8 @@ test('quem já tem contrato não é mandado registrar de novo', () => {
 });
 test('um valor que não dá para ler vai ao servidor, em vez de sumir como se nada tivesse mudado', () => {
   const f = { preco: null, porFora: 0 };
-  for (const preco of ['5 mil', '4500.00', '4,500']) assert.deepEqual(mudouNaProposta(f, { preco, porFora: '' }), { preco, de_preco: '' });
-  assert.deepEqual(mudouNaProposta(f, { preco: '', porFora: '' }), {});
-  assert.deepEqual(mudouNaProposta({ preco: 300000, porFora: 5000 }, { preco: '3.000,00', porFora: '' }), { porFora: '', de_porFora: '50' });
-  assert.deepEqual(mudouNaProposta({ preco: 300000, porFora: 0 }, { preco: '', porFora: 'uns 50' }), { preco: '', de_preco: '3.000', porFora: 'uns 50', de_porFora: '0' });
+  for (const preco of ['5 mil', '4500.00', '4,500']) assert.deepEqual(mudouNaProposta(propostaDe(f), { preco, porFora: '' }), { preco, de_preco: '', de_porFora: '0' });
+  assert.deepEqual(mudouNaProposta(propostaDe(f), { preco: '', porFora: '' }), { de_preco: '', de_porFora: '0' });
+  assert.deepEqual(mudouNaProposta(propostaDe({ preco: 300000, porFora: 5000 }), { preco: '3.000,00', porFora: '' }), { de_preco: '3.000', porFora: '0', de_porFora: '50' });
+  assert.deepEqual(mudouNaProposta(propostaDe({ preco: 300000, porFora: 0 }), { preco: '', porFora: 'uns 50' }), { preco: '', de_preco: '3.000', porFora: 'uns 50', de_porFora: '0' });
 });

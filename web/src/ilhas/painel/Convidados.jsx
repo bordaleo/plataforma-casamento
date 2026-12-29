@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { abrirGrupos, avisoDeGrupos, contagem, lerLista, listaVazia, lugares, paraWhatsApp, primeiroNome, semPrefixo } from '../../lib/festa.js';
+import { conviteDe, oQueMudou } from '../../lib/reenvio.js';
 import { foraDoContrato, juntar } from '../../lib/frases.js';
 import { chaveDe } from '../../lib/salao.js';
 import { Pt, useVar } from '../Marca.jsx';
@@ -30,7 +31,7 @@ function comoEsta(pessoas) {
 function Convite({ d, c, novo, abrir, fazer }) {
   const pendentes = c.pessoas.filter((p) => p.resposta === 'Pendente'), sentados = pendentes.filter((p) => p.mesaId), so = c.pessoas.length === 1;
   // Vai só a resposta, com a que estava na tela: se o convidado respondeu neste instante, a dele não some.
-  const mudar = (l, era) => Object.fromEntries(l.flatMap(([p, r]) => [[`r_${p.id}`, r], [`de_r_${p.id}`, era]]));
+  const [id] = useState(() => crypto.randomUUID?.()), como = conviteDe(c), mudar = (l, era) => ({ id, ...oQueMudou(como, {}), ...Object.fromEntries(l.flatMap(([p, r]) => [[`r_${p.id}`, r], [`de_r_${p.id}`, era]])) });
   /** Quem não vai perde a cadeira. Desfazer devolve a resposta e, se ninguém sentou nela, a cadeira também. */
   const voltar = async (r) => {
     const levantou = r === 'NaoVai' && sentados.length > 0;

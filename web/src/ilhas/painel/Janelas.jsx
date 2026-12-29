@@ -4,6 +4,7 @@ import { conferirSaldo, lerReais, pagaPeloBanco, reais, taxaDoMes } from '../../
 import { avisoDeGrupos, contagem, ehComida, paraWhatsApp, umaPorLinha } from '../../lib/festa.js';
 import { dia, emReais, foraDoContrato } from '../../lib/frases.js';
 import { retratoDe, tituloDoPagamento } from '../../lib/pagamento.js';
+import { conviteDe, oQueMudou, reenvio } from '../../lib/reenvio.js';
 import { quemFaz } from '../../lib/fornecedores.js';
 import { ajustesDe, mexer } from '../../lib/site.js';
 import { proposta } from './Festa.jsx';
@@ -68,14 +69,14 @@ function Jantar({ d, s, agir, ir, abrir, pagar }) {
 function Convite({ d, c, agir }) {
   const lugar = d.convites.indexOf(c) + 1;
   // O convite como estava quando a janela abriu. Vai só o que mudou aqui, com o que aparecia antes: nada apaga uma resposta que chegou agora.
-  const [abriu] = useState(c), como = (p) => abriu.pessoas.find((x) => x.id === p.id) ?? p;
-  const era = Object.fromEntries([['nome', abriu.nome], ...c.pessoas.map(como).flatMap((p) => [[`p_${p.id}`, p.nome], [`r_${p.id}`, p.resposta], [`c_${p.id}`, p.restricao ?? '']])]);
-  const mudancas = (x) => Object.fromEntries(Object.entries(x).filter(([k, v]) => k in era && v.trim() !== era[k]).flatMap(([k, v]) => [[k, v], [`de_${k}`, era[k]]]));
+  // Quem entrou depois vale como entrou.
+  const [abriu] = useState(c), [vistos] = useState(() => new Map(c.pessoas.map((p) => [p.id, p]))), [deNovo] = useState(reenvio), como = (p) => vistos.get(p.id) ?? (vistos.set(p.id, p), p);
+  const era = conviteDe({ nome: abriu.nome, pessoas: c.pessoas.map(como) });
   const [novas, setNovas] = useState(''), grupos = avisoDeGrupos(novas);
   const [copiou, setCopiou] = useState(false), link = d.evento.publicado && linkDoConvite(d.evento, c);
   return (
     <>
-      <Formulario botao="Salvar" enviar={(x) => agir(`/convites/${c.id}`, { id: x.id, ...mudancas(x), novas: umaPorLinha(x.novas) })}>
+      <Formulario botao="Salvar" enviar={(x) => deNovo(era, (base, foram) => oQueMudou(base, x, foram), (campos) => agir(`/convites/${c.id}`, { id: x.id, ...campos, novas: umaPorLinha(x.novas) }))}>
         <label>Nome no convite<input name="nome" maxLength="80" defaultValue={abriu.nome} required /></label>
         {c.pessoas.map(como).map((p) => <fieldset key={p.id} className="gente"><legend>{p.nome}</legend><div className="lado-a-lado"><label>Nome<input name={`p_${p.id}`} maxLength="80" defaultValue={p.nome} /></label>
           <label>Resposta<select name={`r_${p.id}`} defaultValue={p.resposta}><option value="Pendente">Não respondeu</option><option value="Vai">Vai</option><option value="NaoVai">Não vai</option></select></label></div>

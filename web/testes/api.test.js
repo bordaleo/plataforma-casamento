@@ -25,14 +25,14 @@ test('o envio seguinte leva o que ficou sem resposta, para a pessoa não ter con
   await enviar('/e/1/orcamento/2', { id: 'outra', versao: 'v0', nome: 'E' });
   assert.deepEqual(chegou.slice(3).map((c) => 'semResposta' in c), [false, false]);
 });
-test('um campo que tinha ido e voltou a ser como era vai de novo, e outra janela não herda nada', async () => {
+test('outra janela não herda nada, e o que mandar é o formulário que diz', async () => {
   const chegou = []; let resposta = () => { throw new TypeError('caiu'); };
   globalThis.fetch = semToken((c) => { chegou.push(c); return resposta(); });
   await assert.rejects(enviar('/e/1/convites/9', { id: 'j2', nome: 'Avós', de_nome: 'Vó' }));
   resposta = salvou;
   await enviar('/e/1/convites/9', { id: 'j3', r_1: 'Vai', de_r_1: 'Pendente' });
-  await enviar('/e/1/convites/9', { id: 'j2', novas: '' });
-  assert.deepEqual([chegou[1].nome, chegou[2].nome, chegou[2].de_nome], [undefined, 'Vó', 'Vó']);
+  await enviar('/e/1/convites/9', { id: 'j2', de_nome: 'Vó', novas: '' });
+  assert.deepEqual([chegou[1].semResposta, 'nome' in chegou[2], JSON.parse(chegou[2].semResposta)[0].nome], [undefined, false, 'Avós']);
 });
 test('quando a outra pessoa gravou depois, a conta recomeça do que ela deixou', async () => {
   const chegou = []; let resposta = () => { throw new TypeError('caiu'); };

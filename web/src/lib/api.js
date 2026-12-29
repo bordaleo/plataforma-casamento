@@ -4,13 +4,6 @@ let token, dono;
 
 /** O que cada janela mandou e ficou sem resposta. A conexão pode ter caído depois de gravar: no envio seguinte isto vai junto, e o servidor sabe que quem mudou foi esta mesma pessoa. */
 const pendentes = new Map();
-/** O próximo envio da janela, com os que ficaram sem resposta. Um campo que tinha ido e voltou a ser como era vai de novo: aquele envio pode ter gravado. */
-export function comOsPendentes(campos, antes) {
-  if (!antes?.length) return campos;
-  const voltou = {};
-  for (const x of antes) for (const k of Object.keys(x)) { const c = k.startsWith('de_') && k.slice(3); if (c && c in x && !(c in campos)) Object.assign(voltou, { [c]: x[k], [k]: x[k] }); }
-  return { ...voltou, ...campos, semResposta: JSON.stringify(antes) };
-}
 const semAResposta = (texto) => Object.assign(new Error(texto), { semResposta: true });
 const deOutraPessoa = ['mudouaqui', 'mudouconvite', 'mudouproposta', 'mudoupagamento', 'jarespondido'];
 const compara = (campos) => campos.id && ('versao' in campos || 'ficou' in campos || Object.keys(campos).some((k) => k.startsWith('de_')));
@@ -30,7 +23,7 @@ export const saiuDaConta = (erro) => erro?.status === 404;
 export async function enviar(caminho, campos = {}) {
   const chave = `${caminho} ${campos.id}`, antes = pendentes.get(chave) ?? [];
   if (!antes.length && !compara(campos)) return mandar(caminho, campos);
-  const vai = comOsPendentes(campos, antes);
+  const vai = antes.length ? { ...campos, semResposta: JSON.stringify(antes) } : campos;   // o que mandar é o formulário que diz (reenvio.js): daqui não dá para saber se a pessoa desfez
   try { const r = await mandar(caminho, vai); pendentes.delete(chave); return r; }
   catch (x) {
     if (x.semResposta) { const { semResposta: _, ...foi } = vai; pendentes.set(chave, [...antes, foi].slice(-5)); }

@@ -276,6 +276,44 @@ public class DuasPessoas(Site site)
     }
 
     [Fact]
+    public async Task Um_campo_igual_nao_prova_que_a_resposta_e_da_mesma_pessoa()
+    {
+        foreach (var doCasal in new[] { false, true })
+        {
+            var (n, e, endereco) = await NoAr();
+            var c = await Primeiro(n, e, "convites");
+            var (publica, dita, osmar) = ($"/c/{endereco}/{S(c, "codigo")}/presenca", S(c.GetProperty("pessoas")[0], "id"), S(c.GetProperty("pessoas")[1], "id"));
+            // Este envio nunca chegou. Enquanto isso, Seu Osmar respondeu "Vai" no aparelho dele e escreveu a alergia.
+            Dictionary<string, string> perdido = new() { [$"r_{dita}"] = "Vai", [$"de_r_{dita}"] = "Pendente", [$"de_c_{dita}"] = "", [$"r_{osmar}"] = "Vai", [$"de_r_{osmar}"] = "Pendente", [$"de_c_{osmar}"] = "", ["de_recado"] = "", ["de_nome"] = S(c, "nome")!, [$"de_p_{dita}"] = S(c.GetProperty("pessoas")[0], "nome")!, [$"de_p_{osmar}"] = S(c.GetProperty("pessoas")[1], "nome")! };
+            await Manda(site.Abrir(), publica, Com(perdido, ($"c_{osmar}", "camarão, alergia grave")));
+            var (quem, rota) = doCasal ? (n, $"{e}/convites/{S(c, "id")}") : (site.Abrir(), publica);
+            Assert.Contains(doCasal ? "erro=mudouconvite" : "erro=jarespondido", await Manda(quem, rota, Depois(Com(perdido, ($"r_{osmar}", "NaoVai")), perdido)));
+            var p = (await Primeiro(n, e, "convites")).GetProperty("pessoas")[1];
+            Assert.Equal(("Vai", "camarão, alergia grave"), (S(p, "resposta"), S(p, "restricao")));
+            // Se o envio dela tivesse gravado tudo aquilo, seria a mesma pessoa mudando de ideia.
+            Assert.DoesNotContain("erro", await Manda(quem, rota, Depois(Com(perdido, ($"r_{osmar}", "NaoVai")), Com(perdido, ($"c_{osmar}", "camarão, alergia grave")))));
+        }
+    }
+
+    [Fact]
+    public async Task Preco_igual_e_por_fora_diferente_e_de_outra_pessoa()
+    {
+        var (n, e) = await site.Casal();
+        await Manda(n, e + "/fornecedores", new() { ["novoItem"] = "Bolo", ["tipo"] = "bolo", ["nome"] = "Lu", ["porPessoa"] = "nao" });
+        var rota = $"{e}/fornecedores/{S(await Primeiro(n, e, "fornecedores"), "id")}/proposta";
+        Dictionary<string, string> perdido = new() { ["preco"] = "5000", ["de_preco"] = "", ["de_porFora"] = "0" };
+        await Manda(n, rota, Com(perdido, ("porFora", "200")));
+        Assert.Contains("erro=mudouproposta", await Manda(n, rota, Depois(Com(perdido, ("preco", "4500")), perdido)));
+        Assert.Contains(Salvo, await Manda(n, rota, Depois(perdido, perdido)));   // o mesmo toque de novo não muda nada
+        var f = await Primeiro(n, e, "fornecedores");
+        Assert.Equal((500000, 20000), (f.GetProperty("preco").GetInt32(), f.GetProperty("porFora").GetInt32()));
+        // Gravou, a resposta caiu, e a pessoa mudou de ideia: o preço novo vale, sem acusar outra pessoa.
+        await Manda(n, rota, new() { ["preco"] = "5000", ["porFora"] = "0" });
+        Assert.Contains(Salvo, await Manda(n, rota, Depois(Com(perdido, ("preco", "3000"), ("de_preco", "3000")), Com(perdido, ("de_preco", "3000")))));
+        Assert.Equal(300000, (await Primeiro(n, e, "fornecedores")).GetProperty("preco").GetInt32());
+    }
+
+    [Fact]
     public async Task Nome_antigo_com_telefone_nao_trava_a_versao_do_salao()
     {
         var (n, e) = await site.Casal();

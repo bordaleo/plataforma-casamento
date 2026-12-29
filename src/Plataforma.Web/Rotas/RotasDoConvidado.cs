@@ -129,7 +129,7 @@ public static class RotasDoConvidado
             var f = new Formulario(campos);
             if (c.Convidados.Any(p => !campos.ContainsKey($"r_{p.Id}"))) return Voltar(pagina, "erro", "mudou");   // o casal pôs alguém no convite com a página aberta
             // Duas pessoas da família podem abrir o mesmo convite. Quem manda por último não apaga o que a outra escreveu: vê antes como ficou.
-            var outroMudou = false;
+            var (outroMudou, minha) = (false, Visto.EhMeu(campos, c, doConvidado: true));
             foreach (var p in c.Convidados)
             {
                 var r = f.Opcao<Resposta>($"r_{p.Id}");
@@ -152,7 +152,7 @@ public static class RotasDoConvidado
             }
             c.RespondidoEm = DateTime.UtcNow;
             if (!f.Ok) return Voltar(pagina, "erro", f.Erro!);
-            if (outroMudou) return Voltar(pagina, "erro", "jarespondido");
+            if (outroMudou && !minha) return Voltar(pagina, "erro", "jarespondido");
             await db.SaveChangesAsync();
             await t.CommitAsync();
             return Voltar(pagina, "aviso", "respondido");
