@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Numerics;
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
+using Plataforma.Nucleo;
 using Plataforma.Web.Dados;
 using Plataforma.Web.Dominio;
 using Plataforma.Web.Servicos;
@@ -112,6 +113,7 @@ public static class RotasDoSalao
                 if (n?.Tipo is null || !Enum.GetNames<TipoDePeca>().Contains(n.Tipo)) return Erro(eventoId, "texto");
                 var p = new Peca { Id = id, Tipo = Enum.Parse<TipoDePeca>(n.Tipo), Nome = (n.Nome ?? "").Replace("\0", "").Trim(), Lugares = n.Lugares, X = n.X, Y = n.Y, Giro = n.Giro, Ordem = ++ordem };
                 if (Conferir(p) is { } erro) return Erro(eventoId, erro);
+                if (Pix.EstaNoTexto(p.Nome)) return Erro(eventoId, "nomecomchave");   // o convidado lê o nome da mesa
                 db.Add(p);
                 id = Guid.CreateVersion7();
             }
@@ -127,9 +129,11 @@ public static class RotasDoSalao
             if (!await acesso.EsperarAVez()) return Results.NotFound();
             var p = await db.Pecas.FirstOrDefaultAsync(x => x.Id == id);
             if (p is null) return Results.NotFound();
+            var nome = p.Nome;
             if (campos.ContainsKey("nome")) p.Nome = Formulario.Limpo(campos, "nome");
             (p.Lugares, p.X, p.Y, p.Giro) = (Numero(campos, "lugares", p.Lugares), Numero(campos, "x", p.X), Numero(campos, "y", p.Y), Numero(campos, "giro", p.Giro));
             if (Conferir(p) is { } erro) return Erro(eventoId, erro);
+            if (p.Nome != nome && Pix.EstaNoTexto(p.Nome)) return Erro(eventoId, "nomecomchave");
             // Mesa menor: quem estava nas últimas cadeiras passa para uma livre da mesma mesa. Só levanta quem não couber.
             var sentados = await db.Convidados.Where(x => x.MesaId == id).OrderBy(x => x.Cadeira).ToListAsync();
             var livres = new Queue<int>(Enumerable.Range(0, p.Lugares).Where(c => sentados.All(x => x.Cadeira != c)));

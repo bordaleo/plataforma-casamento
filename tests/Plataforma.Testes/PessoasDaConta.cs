@@ -101,6 +101,8 @@ public class PessoasDaConta(Site site)
         await dona.Enviar("/conta/esqueci", new() { ["email"] = email });
         var link = Regex.Match((await site.EmailsPara(email, 2))[^1], @"/nova-senha\?u=(\S+)&t=(\S+)");
         Assert.Contains("aviso=senha-trocada", (await dona.Enviar("/conta/nova-senha", new() { ["u"] = link.Groups[1].Value, ["t"] = link.Groups[2].Value, ["senha"] = "outra frase boa" })).Destino);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await Mandar(dona, $"{e}/pessoas/{dele}/tirar", new() { ["senha"] = "outra frase boa" })).StatusCode);   // a entrada antiga caiu, até para ela
+        await dona.Enviar("/conta/entrar", new() { ["email"] = email, ["senha"] = "outra frase boa" });
         Assert.Contains("aviso=salvo", await Tirar(dona, e, dele, "outra frase boa"));
     }
 

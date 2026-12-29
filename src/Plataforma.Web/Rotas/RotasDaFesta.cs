@@ -14,7 +14,7 @@ namespace Plataforma.Web.Rotas;
 /// <summary>O que o casal muda em Convidados, Nosso site e Presentes.</summary>
 public static partial class RotasDaFesta
 {
-    private const int MaximoDeConvidados = 1000;
+    private const int MaximoDeConvidados = 1000, MaximoDeEnderecos = 10;
 
     [GeneratedRegex("^[a-z0-9](?:[a-z0-9-]{1,38})[a-z0-9]$")]
     private static partial Regex EnderecoAceito();
@@ -22,7 +22,16 @@ public static partial class RotasDaFesta
     private static string Cortar(string nome, int maximo) => nome.Length <= maximo ? nome : nome[..(char.IsHighSurrogate(nome[maximo - 1]) ? maximo - 1 : maximo)].TrimEnd();
 
     /// <summary>"Dita, Chico" vira um convite para "Dita e Chico".</summary>
-    private static string NomeDoConvite(string[] pessoas) => Cortar(pessoas.Length < 2 ? pessoas[0] : $"{string.Join(", ", pessoas[..^1])} e {pessoas[^1]}", 80);
+    internal static string NomeDoConvite(string[] pessoas)
+    {
+        static string Juntar(string[] l) => l.Length < 2 ? l[0] : $"{string.Join(", ", l[..^1])} e {l[^1]}";
+        // É o nome que o convidado lê em "Para ...". Se não couber, encurta cada um; ninguém some no meio da frase.
+        if (Juntar(pessoas) is { Length: <= 80 } inteiro) return inteiro;
+        string[] curtos = [.. pessoas.Select(RotasDoConvidado.PrimeiroNome)];
+        for (var n = curtos.Length; n > 0; n--)
+            if (Juntar(n == curtos.Length ? curtos : [.. curtos[..n], $"mais {curtos.Length - n}"]) is { Length: <= 80 } cabe) return cabe;
+        return Cortar(pessoas[0], 80);
+    }
 
     public static void MapFesta(this WebApplication app)
     {
@@ -31,7 +40,7 @@ public static partial class RotasDaFesta
         static IResult Erro(Guid eventoId, string erro) => Voltar($"/e/{eventoId}", "erro", erro);
 
         // Cada linha é um convite; vírgulas separam as pessoas do mesmo convite.
-        g.MapPost("/convites", async (Guid eventoId, IFormCollection campos, AppDb db) =>
+        g.MapPost("/convites", async (Guid eventoId, IFormCollection campos, AcessoAoEvento acesso, AppDb db) =>
         {
             var f = new Formulario(campos);
             if (campos["lista"].ToString().Length > 60_000) return Erro(eventoId, "muitos");
@@ -39,6 +48,10 @@ public static partial class RotasDaFesta
                 .Select(n => Cortar(n, 80)).ToArray()).Where(l => l.Length > 0).ToList();
             if (!f.Ok || linhas.Count == 0) return Erro(eventoId, "texto");
             if (linhas.Any(l => l.Length > 20)) return Erro(eventoId, "pessoas");
+            if (linhas.Any(l => l.Any(Pix.EstaNoTexto))) return Erro(eventoId, "nomecomchave");
+            // Uma lista por vez: duas enviadas juntas não passam do limite.
+            await using var t = await db.Database.BeginTransactionAsync();
+            if (!await acesso.EsperarAVez()) return Results.NotFound();
             var id = IdDoEnvio(campos);
             if (await db.Convites.AsNoTracking().FirstOrDefaultAsync(c => c.Id == id) is { } ja)
             {
@@ -57,10 +70,12 @@ public static partial class RotasDaFesta
             }
             try { await db.SaveChangesAsync(); }
             catch (DbUpdateException) { return Results.Conflict(); }
+            await t.CommitAsync();
             return Salvo(eventoId);
         });
 
-        // p_{id} muda o nome (vazio tira a pessoa), r_{id} anota a resposta dada por telefone, "novas" acrescenta uma por linha.
+        // p_{id} muda o nome (vazio tira a pessoa), r_{id} anota a resposta dada por telefone, c_{id} o que não come, "novas" acrescenta uma por linha.
+        // Só vem o que o casal mudou. "de_" na frente de um campo é o que a tela mostrava: se já é outra coisa, o casal vê antes de trocar.
         g.MapPost("/convites/{id:guid}", async (Guid eventoId, Guid id, IFormCollection campos, AcessoAoEvento acesso, AppDb db) =>
         {
             await using var t = await db.Database.BeginTransactionAsync();
@@ -68,15 +83,37 @@ public static partial class RotasDaFesta
             var c = await db.Convites.Include(x => x.Convidados).FirstOrDefaultAsync(x => x.Id == id);
             if (c is null) return Results.NotFound();
             var f = new Formulario(campos);
-            c.Nome = f.Texto("nome", 80);
+            var outroMudou = false;
+            void Chave(string? antes, string novo) { if (novo != antes && Pix.EstaNoTexto(novo)) f.Falhou("nomecomchave"); }
+            if (campos.ContainsKey("nome"))
+            {
+                var nome = f.Texto("nome", 80);
+                Chave(c.Nome, nome);
+                outroMudou |= Visto.Mudou(campos, "nome", c.Nome, nome);
+                c.Nome = nome;
+            }
             foreach (var p in c.Convidados.ToList())
             {
-                if (!campos.ContainsKey($"p_{p.Id}")) continue;
-                if (f.TextoOpcional($"p_{p.Id}", 80) is not { } nome) { c.Convidados.Remove(p); db.Remove(p); continue; }
-                p.Nome = nome;
-                // Só vem o que o casal mudou: a resposta que o convidado mandou com a janela aberta não se perde.
-                if (campos.ContainsKey($"r_{p.Id}")) p.Responder(f.Opcao<Resposta>($"r_{p.Id}"));
-                if (campos.ContainsKey($"c_{p.Id}")) p.Restricao = f.TextoOpcional($"c_{p.Id}", 120);
+                if (campos.ContainsKey($"p_{p.Id}"))
+                {
+                    var nome = f.TextoOpcional($"p_{p.Id}", 80);
+                    outroMudou |= Visto.Mudou(campos, $"p_{p.Id}", p.Nome, nome);
+                    if (nome is null) { c.Convidados.Remove(p); db.Remove(p); continue; }
+                    Chave(p.Nome, nome);
+                    p.Nome = nome;
+                }
+                if (campos.ContainsKey($"r_{p.Id}"))
+                {
+                    var resposta = f.Opcao<Resposta>($"r_{p.Id}");
+                    outroMudou |= Visto.Mudou(campos, $"r_{p.Id}", p.Resposta.ToString(), resposta.ToString());
+                    p.Responder(resposta);
+                }
+                if (campos.ContainsKey($"c_{p.Id}"))
+                {
+                    var restricao = f.TextoOpcional($"c_{p.Id}", 120);
+                    outroMudou |= Visto.Mudou(campos, $"c_{p.Id}", p.Restricao, restricao);
+                    p.Restricao = restricao;
+                }
             }
             var ordem = c.Convidados.Select(p => p.Ordem).DefaultIfEmpty(-1).Max();
             var novas = (f.TextoOpcional("novas", 2000) ?? "").Split('\n', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
@@ -87,18 +124,35 @@ public static partial class RotasDaFesta
                 if (!entrou.SequenceEqual(novas.Select(n => Cortar(n, 80)))) return Erro(eventoId, "repetido");
                 novas = [];
             }
+            if (novas.Any(Pix.EstaNoTexto)) f.Falhou("nomecomchave");
             foreach (var n in novas) { var nova = new Convidado { Id = idDaNova, EventoId = eventoId, Nome = Cortar(n, 80), Ordem = ++ordem, ConviteId = id }; db.Add(nova); idDaNova = Guid.CreateVersion7(); }
             if (!f.Ok) return Erro(eventoId, f.Erro!);
+            if (outroMudou) return Erro(eventoId, "mudouconvite");
             if (c.Convidados.Count is 0 or > 20) return Erro(eventoId, "pessoas");
-            if (await db.Convidados.CountAsync() + novas.Length > MaximoDeConvidados) return Erro(eventoId, "muitos");
+            if (novas.Length > 0 && await db.Convidados.CountAsync() + novas.Length > MaximoDeConvidados) return Erro(eventoId, "muitos");
             try { await db.SaveChangesAsync(); }
             catch (DbUpdateException) { return Results.Conflict(); }
             await t.CommitAsync();
             return Salvo(eventoId);
         });
 
-        g.MapPost("/convites/{id:guid}/mover", async (Guid eventoId, Guid id, IFormCollection campos, AppDb db) =>
+        // O link caiu em mãos erradas: nasce outro, e o antigo para na hora. A resposta e os presentes deste convite continuam.
+        g.MapPost("/convites/{id:guid}/link", async (Guid eventoId, Guid id, IFormCollection campos, AcessoAoEvento acesso, AppDb db) =>
         {
+            await using var t = await db.Database.BeginTransactionAsync();
+            if (!await acesso.EsperarAVez()) return Results.NotFound();
+            if (await db.Convites.FirstOrDefaultAsync(x => x.Id == id) is not { } c) return Results.NotFound();
+            // O mesmo toque repetido, ou o da outra pessoa ao mesmo tempo, não troca duas vezes: o link que ela já mandou continua valendo.
+            if (campos["codigo"] == c.Codigo) c.Codigo = NovoSegredo();
+            await db.SaveChangesAsync();
+            await t.CommitAsync();
+            return Salvo(eventoId);
+        });
+
+        g.MapPost("/convites/{id:guid}/mover", async (Guid eventoId, Guid id, IFormCollection campos, AcessoAoEvento acesso, AppDb db) =>
+        {
+            await using var t = await db.Database.BeginTransactionAsync();
+            if (!await acesso.EsperarAVez()) return Results.NotFound();
             var l = await db.Convites.OrderBy(x => x.Ordem).ThenBy(x => x.Id).ToListAsync();
             var de = l.FindIndex(x => x.Id == id);
             if (de < 0) return Results.NotFound();
@@ -107,6 +161,7 @@ public static partial class RotasDaFesta
             l.Insert(int.TryParse(campos["para"], out var lugar) ? Math.Clamp(lugar, 1, l.Count + 1) - 1 : Math.Max(0, de - 1), c);
             for (var n = 0; n < l.Count; n++) l[n].Ordem = n + 1;
             await db.SaveChangesAsync();
+            await t.CommitAsync();
             return Salvo(eventoId);
         });
 
@@ -163,6 +218,8 @@ public static partial class RotasDaFesta
             if (!f.Ok) return Erro(eventoId, f.Erro!);
             if (e.Publicado && e.Data is null) return Erro(eventoId, "semdata");
             if (e.ConfirmarAte > e.Data) return Erro(eventoId, "prazodepois");
+            // Cada endereço que esteve no ar fica reservado para sempre. Voltar a um que já é do casal continua valendo.
+            if (antigo is not null && e.Endereco != antigo && !e.EnderecosAntigos.Contains(e.Endereco!) && e.EnderecosAntigos.Append(antigo).Distinct().Count() >= MaximoDeEnderecos) return Erro(eventoId, "muitosenderecos");
             if (await db.Eventos.AnyAsync(x => x.Id != e.Id && x.EnderecosAntigos.Contains(e.Endereco!))) return Erro(eventoId, "enderecousado");
             // Endereço que já esteve no ar fica do casal para sempre, mesmo que o site saia do ar antes da troca.
             if (antigo is not null) e.EnderecosAntigos = [.. e.EnderecosAntigos.Append(antigo).Distinct()];

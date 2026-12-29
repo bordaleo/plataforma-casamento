@@ -2,10 +2,11 @@ using System.Net;
 
 namespace Plataforma.Web.Servicos;
 
-/// <summary>Conta tentativas por conta, na memória. O que já venceu sai quando a lista cresce.</summary>
+/// <summary>Conta tentativas por conta, na memória. O que já venceu sai de hora em hora: endereço de rede e e-mail não ficam além do que precisam.</summary>
 public abstract class LimitePorConta(TimeProvider tempo, int maximo, TimeSpan janela)
 {
     private readonly Dictionary<string, (int Quantas, DateTimeOffset Ate)> contas = [];
+    private DateTimeOffset faxina;
 
     /// <summary>Gasta uma vez. Falso quando não sobra nenhuma até a janela acabar.</summary>
     public bool Pode(string usuarioId)
@@ -15,7 +16,11 @@ public abstract class LimitePorConta(TimeProvider tempo, int maximo, TimeSpan ja
             var (quantas, ate) = contas.GetValueOrDefault(usuarioId);
             if (ate <= tempo.GetUtcNow()) (quantas, ate) = (0, tempo.GetUtcNow() + janela);
             if (quantas >= maximo) return false;
-            if (contas.Count >= 10_000) foreach (var velha in contas.Where(c => c.Value.Ate <= tempo.GetUtcNow()).Select(c => c.Key).ToList()) contas.Remove(velha);
+            if (faxina <= tempo.GetUtcNow())
+            {
+                faxina = tempo.GetUtcNow().AddHours(1);
+                foreach (var velha in contas.Where(c => c.Value.Ate <= tempo.GetUtcNow()).Select(c => c.Key).ToList()) contas.Remove(velha);
+            }
             contas[usuarioId] = (quantas + 1, ate);
             return true;
         }
@@ -79,6 +84,12 @@ public class LimiteDeCodigosPorDia(TimeProvider tempo, IConfiguration config) : 
 
 /// <summary>Chutes por conta, e só por ela: errar em uma conta não pode travar o código certo de outra.</summary>
 public class LimiteDeTentativasDoCodigo(TimeProvider tempo) : LimitePorConta(tempo, 10, TimeSpan.FromHours(1));
+
+/// <summary>Chutes para a mesma caixa de e-mail vindos da mesma rede em um dia, mesmo que a conta seja apagada e criada de novo.</summary>
+public class LimiteDeTentativasPorCaixa(TimeProvider tempo) : LimitePorConta(tempo, 30, TimeSpan.FromDays(1));
+
+/// <summary>Quantas vezes por dia alguém entra em um casamento pelo link, pelo casamento e por quem entra. Cada entrada e cada saída manda e-mail.</summary>
+public class LimiteDeEntradas(TimeProvider tempo) : LimitePorConta(tempo, 6, TimeSpan.FromDays(1));
 
 /// <summary>O último e-mail de quem apaga a conta, pela caixa de e-mail: criar e apagar de novo não vira um jeito de encher a caixa de ninguém.</summary>
 public class LimiteDeContaApagada(TimeProvider tempo) : LimitePorConta(tempo, 3, TimeSpan.FromDays(1));

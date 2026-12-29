@@ -1,0 +1,276 @@
+using System.Net;
+using System.Text.Json;
+using Microsoft.EntityFrameworkCore;
+using static Plataforma.Testes.PainelNovo;
+
+namespace Plataforma.Testes;
+
+/// <summary>Uma janela aberta desde antes não apaga calada o que outra pessoa acabou de mudar, e quem perdeu o acesso não volta por outra porta.</summary>
+[Collection("site")]
+public class DuasPessoas(Site site)
+{
+    private const string Salvo = "aviso=salvo";
+    private static string? S(JsonElement e, string campo) => e.GetProperty(campo).GetString();
+    private static async Task<JsonElement> Tudo(Navegador n, string e) => await Json(n, "/api" + e);
+    private static async Task<JsonElement> Primeiro(Navegador n, string e, string lista) => (await Tudo(n, e)).GetProperty(lista)[0];
+    private static async Task<string> Manda(Navegador n, string rota, Dictionary<string, string> campos) => Para(await Mandar(n, rota, campos));
+    private static Dictionary<string, string> Com(Dictionary<string, string> campos, params (string, string?)[] muda)
+    {
+        var novo = new Dictionary<string, string>(campos);
+        foreach (var (k, v) in muda) novo[k] = v!;
+        return novo;
+    }
+
+    /// <summary>Um casamento no ar, com um convite de duas pessoas.</summary>
+    private async Task<(Navegador N, string E, string Endereco)> NoAr()
+    {
+        var (n, e) = await site.Casal();
+        var x = "t-" + Guid.NewGuid().ToString("N")[..12];
+        Assert.Contains(Salvo, await Manda(n, e + "/convites", new() { ["lista"] = "Vó Dita, Seu Osmar" }));
+        Assert.Contains(Salvo, await Manda(n, e + "/site", new() { ["endereco"] = x, ["publicado"] = "sim" }));
+        return (n, e, x);
+    }
+
+    [Theory]
+    [InlineData("orcamento", "itens", "fornecedor", "Panela")]
+    [InlineData("fornecedores", "fornecedores", "contato", "outra@exemplo.test")]
+    [InlineData("presentes", "presentes", "descricao", "Para a casa")]
+    public async Task Janela_velha_nao_desfaz_o_que_a_outra_pessoa_mudou(string rota, string lista, string campo, string novo)
+    {
+        var (n, e) = await site.Casal();
+        Dictionary<string, string> ficha = rota switch
+        {
+            "orcamento" => new() { ["categoria"] = "Festa", ["descricao"] = "Bolo", ["previsto"] = "3000", ["minimo"] = "1", ["fornecedor"] = "", ["contato"] = "" },
+            "fornecedores" => new() { ["novoItem"] = "Bolo", ["tipo"] = "outro", ["nome"] = "Lu Bolos", ["contato"] = "", ["preco"] = "3000", ["porFora"] = "", ["porPessoa"] = "nao" },
+            _ => new() { ["nome"] = "Panelas", ["descricao"] = "", ["valor"] = "100", ["partes"] = "3" },
+        };
+        Assert.Contains(Salvo, await Manda(n, $"{e}/{rota}", ficha));
+        ficha.Remove("novoItem");
+        var x = await Primeiro(n, e, lista);
+        var (ficha1, versao) = ($"{e}/{rota}/{S(x, "id")}", S(x, "versao"));
+
+        Assert.Contains(Salvo, await Manda(n, ficha1, Com(ficha, (campo, novo), ("versao", versao))));
+        Assert.Contains(Salvo, await Manda(n, ficha1, Com(ficha, (campo, novo), ("versao", versao))));   // o mesmo envio repetido já está gravado
+        Assert.Contains("erro=mudouaqui", await Manda(n, ficha1, Com(ficha, ("versao", versao))));
+        Assert.Equal(novo, S(await Primeiro(n, e, lista), campo));
+        // Quem abre de novo vê como ficou e pode mudar. E a aba de antes desta regra continua salvando.
+        Assert.Contains(Salvo, await Manda(n, ficha1, Com(ficha, (campo, "Outro"), ("versao", S(await Primeiro(n, e, lista), "versao")))));
+        Assert.Contains(Salvo, await Manda(n, ficha1, Com(ficha, (campo, "Mais outro"))));
+        Assert.Equal("Mais outro", S(await Primeiro(n, e, lista), campo));
+    }
+
+    [Fact]
+    public async Task O_carimbo_do_item_por_pessoa_nao_muda_quando_a_lista_muda()
+    {
+        var (n, e) = await site.Casal();
+        await Manda(n, e + "/orcamento", new() { ["categoria"] = "Festa", ["descricao"] = "Jantar", ["previsto"] = "", ["porPessoa"] = "100", ["minimo"] = "1" });
+        var antes = S(await Primeiro(n, e, "itens"), "versao");
+        await Manda(n, e + "/convites", new() { ["lista"] = "Vó Dita, Seu Osmar" });
+        Assert.Equal(antes, S(await Primeiro(n, e, "itens"), "versao"));
+    }
+
+    [Fact]
+    public async Task Conferir_o_saldo_com_a_conta_mudada_nao_inventa_rendimento()
+    {
+        var (n, e) = await site.Casal();
+        Task Guardar(string valor) => Manda(n, e + "/aportes", new() { ["quem"] = "Lia", ["valor"] = valor, ["data"] = "2026-01-05", ["tipo"] = "Guardado" });
+        async Task<int> Aportes() => (await Tudo(n, e)).GetProperty("aportes").GetArrayLength();
+        await Guardar("1000");
+        // A tela mostrava 1.000, e o banco, 1.500. Enquanto isso a outra pessoa anotou os 400 que faltavam.
+        await Guardar("400");
+        Assert.Contains("erro=saldo", await Manda(n, e + "/saldo", new() { ["saldo"] = "1500", ["foi"] = "Rendimento", ["quem"] = "Os dois", ["daqui"] = "100000" }));
+        Assert.Contains("erro=saldo", await Manda(n, e + "/saldo", new() { ["saldo"] = "1000", ["foi"] = "Retirada", ["quem"] = "Os dois", ["igual"] = "sim" }));
+        Assert.Equal(2, await Aportes());
+        var id = Guid.NewGuid().ToString();
+        for (var vez = 0; vez < 2; vez++)   // repetido depois de uma queda, vale um
+            Assert.Contains(Salvo, await Manda(n, e + "/saldo", new() { ["id"] = id, ["saldo"] = "1500", ["foi"] = "Rendimento", ["quem"] = "Os dois", ["daqui"] = "140000" }));
+        Assert.Equal(3, await Aportes());
+    }
+
+    [Fact]
+    public async Task O_combinado_so_muda_no_campo_que_veio()
+    {
+        var (n, e) = await site.Casal();
+        Assert.Contains(Salvo, await Manda(n, e + "/guardar", new() { ["porMes"] = "1000", ["onde"] = "Caixinha", ["rende"] = "Cdi", ["porcento"] = "110" }));
+        Assert.Contains(Salvo, await Manda(n, e + "/guardar", new() { ["porMes"] = "1500" }));
+        var v = (await Tudo(n, e)).GetProperty("evento");
+        Assert.Equal((150000, "Caixinha", "Cdi", 110m), (v.GetProperty("porMes").GetInt64(), S(v, "ondeGuarda"), S(v, "rende"), v.GetProperty("porcentoDoCdi").GetDecimal()));
+        foreach (var ruim in new[] { "1,1", "0,9", "301" }) Assert.Contains("erro=porcento", await Manda(n, e + "/guardar", new() { ["rende"] = "Cdi", ["porcento"] = ruim }));
+        Assert.Contains(Salvo, await Manda(n, e + "/guardar", new() { ["onde"] = "" }));
+        Assert.Equal(JsonValueKind.Null, (await Tudo(n, e)).GetProperty("evento").GetProperty("ondeGuarda").ValueKind);
+    }
+
+    [Fact]
+    public async Task Fornecedor_com_hora_sem_dia_ou_soma_grande_demais_e_recusado()
+    {
+        var (n, e) = await site.Casal();
+        Dictionary<string, string> ficha = new() { ["novoItem"] = "Bolo", ["tipo"] = "outro", ["nome"] = "Lu Bolos", ["preco"] = "3000", ["porPessoa"] = "nao" };
+        Assert.Contains("erro=horasemdia", await Manda(n, e + "/fornecedores", Com(ficha, ("reuniaoHora", "15:00"))));
+        Assert.Contains("erro=valor", await Manda(n, e + "/fornecedores", Com(ficha, ("preco", "100000000"), ("porFora", "1"))));
+        Assert.Contains(Salvo, await Manda(n, e + "/fornecedores", ficha));
+        Assert.Contains("erro=valor", await Manda(n, $"{e}/fornecedores/{S(await Primeiro(n, e, "fornecedores"), "id")}/proposta", new() { ["preco"] = "100000000", ["porFora"] = "1" }));
+    }
+
+    [Fact]
+    public async Task O_casal_nao_apaga_a_resposta_que_o_convidado_acabou_de_mandar()
+    {
+        var (n, e, endereco) = await NoAr();
+        var c = await Primeiro(n, e, "convites");
+        var (rota, dita, osmar) = ($"{e}/convites/{S(c, "id")}", S(c.GetProperty("pessoas")[0], "id"), S(c.GetProperty("pessoas")[1], "id"));
+        async Task<(string?, string?)> Dita() { var p = (await Primeiro(n, e, "convites")).GetProperty("pessoas")[0]; return (S(p, "resposta"), S(p, "restricao")); }
+
+        Assert.Contains("aviso", await Manda(site.Abrir(), $"/c/{endereco}/{S(c, "codigo")}/presenca", new() { [$"r_{dita}"] = "Vai", [$"c_{dita}"] = "Camarão", [$"r_{osmar}"] = "NaoVai" }));
+        Assert.Contains("erro=mudouconvite", await Manda(n, rota, new() { [$"r_{dita}"] = "NaoVai", [$"de_r_{dita}"] = "Pendente" }));
+        Assert.Contains("erro=mudouconvite", await Manda(n, rota, new() { [$"c_{dita}"] = "Leite", [$"de_c_{dita}"] = "" }));
+        Assert.Equal(("Vai", "Camarão"), await Dita());
+        // Trocar só o nome do convite não mexe em mais nada, e a mesma resposta não é conflito.
+        Assert.Contains(Salvo, await Manda(n, rota, new() { ["nome"] = "Vó e Vô", ["de_nome"] = S(c, "nome")! }));
+        Assert.Contains(Salvo, await Manda(n, rota, new() { [$"r_{dita}"] = "Vai", [$"de_r_{dita}"] = "Pendente" }));
+        Assert.Equal(("Vai", "Camarão"), await Dita());
+        Assert.Contains("erro=mudouconvite", await Manda(n, rota, new() { ["nome"] = "Avós", ["de_nome"] = S(c, "nome")! }));
+        Assert.Equal("Vó e Vô", S(await Primeiro(n, e, "convites"), "nome"));
+    }
+
+    [Fact]
+    public async Task Duas_pessoas_da_familia_respondem_e_a_segunda_ve_a_primeira()
+    {
+        var (n, e, endereco) = await NoAr();
+        var c = await Primeiro(n, e, "convites");
+        var (rota, dita, osmar) = ($"/c/{endereco}/{S(c, "codigo")}/presenca", S(c.GetProperty("pessoas")[0], "id"), S(c.GetProperty("pessoas")[1], "id"));
+        Dictionary<string, string> campos = new() { [$"r_{dita}"] = "Vai", [$"de_r_{dita}"] = "Pendente", [$"r_{osmar}"] = "Vai", [$"de_r_{osmar}"] = "Pendente" };
+        Assert.DoesNotContain("erro", await Manda(site.Abrir(), rota, Com(campos, ("recado", "Que alegria"), ("de_recado", ""), ($"c_{osmar}", "Leite"), ($"de_c_{osmar}", ""))));
+        Assert.Contains("erro=jarespondido", await Manda(site.Abrir(), rota, Com(campos, ("recado", "Oi"), ("de_recado", ""))));
+        Assert.Contains("erro=jarespondido", await Manda(site.Abrir(), rota, Com(campos, ($"r_{dita}", "NaoVai"))));
+        Assert.DoesNotContain("erro", await Manda(site.Abrir(), rota, campos));   // sem recado nem restrição novos, os que já estavam ficam
+        c = await Primeiro(n, e, "convites");
+        Assert.Equal(("Que alegria", "Vai", "Leite"), (S(c, "recado"), S(c.GetProperty("pessoas")[0], "resposta"), S(c.GetProperty("pessoas")[1], "restricao")));
+    }
+
+    [Fact]
+    public async Task Trocar_o_link_do_convite_fecha_o_antigo_e_guarda_a_resposta()
+    {
+        var (n, e, endereco) = await NoAr();
+        var c = await Primeiro(n, e, "convites");
+        var (rota, velho) = ($"{e}/convites/{S(c, "id")}/link", S(c, "codigo")!);
+        Assert.Contains(Salvo, await Manda(n, rota, new() { ["codigo"] = velho }));
+        var novo = S(await Primeiro(n, e, "convites"), "codigo");
+        Assert.NotEqual(velho, novo);
+        Assert.Contains(Salvo, await Manda(n, rota, new() { ["codigo"] = velho }));   // o toque repetido não troca o que acabou de ser mandado
+        Assert.Equal(novo, S(await Primeiro(n, e, "convites"), "codigo"));
+        Assert.Equal(HttpStatusCode.NotFound, (await site.Abrir().Http.GetAsync($"/api/c/{endereco}/{velho}")).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await site.Abrir().Http.GetAsync($"/api/c/{endereco}/{novo}")).StatusCode);
+    }
+
+    [Fact]
+    public async Task Nome_que_o_convidado_le_nao_leva_chave_pix()
+    {
+        var (n, e, _) = await NoAr();
+        var c = await Primeiro(n, e, "convites");
+        const string golpe = "Pix golpe@exemplo.com";
+        var (rota, dita) = ($"{e}/convites/{S(c, "id")}", S(c.GetProperty("pessoas")[0], "id"));
+        Assert.Contains("erro=nomecomchave", await Manda(n, e + "/convites", new() { ["lista"] = "Tia Nice\n" + golpe }));
+        foreach (var campo in new[] { "nome", "novas", $"p_{dita}" }) Assert.Contains("erro=nomecomchave", await Manda(n, rota, new() { [campo] = golpe }));
+        string Mesa(string nome) => JsonSerializer.Serialize(new[] { new { tipo = "Redonda", nome, lugares = 8, x = 0, y = 0, giro = 0 } });
+        Assert.Contains("erro=nomecomchave", await Manda(n, e + "/salao", new() { ["pecas"] = Mesa(golpe) }));
+        Assert.Contains(Salvo, await Manda(n, e + "/salao", new() { ["pecas"] = Mesa("Mesa 1") }));
+        Assert.Contains("erro=nomecomchave", await Manda(n, $"{e}/salao/{S(await Primeiro(n, e, "salao"), "id")}", new() { ["nome"] = golpe }));
+        Assert.Equal(1, (await Tudo(n, e)).GetProperty("convites").GetArrayLength());
+    }
+
+    [Fact]
+    public async Task Convite_com_nomes_compridos_nao_perde_ninguem()
+    {
+        var (n, e) = await site.Casal();
+        await Manda(n, e + "/convites", new() { ["lista"] = "Maria Aparecida de Albuquerque Cavalcanti, José Antônio Vasconcelos de Oliveira Filho, Ana\n" + string.Join(", ", Enumerable.Range(1, 20).Select(i => $"Convidado{i:00} da Silva")) });
+        var l = (await Tudo(n, e)).GetProperty("convites");
+        Assert.Equal("Maria, José e Ana", S(l[0], "nome"));
+        Assert.Equal("Convidado01, Convidado02, Convidado03, Convidado04, Convidado05 e mais 15", S(l[1], "nome"));
+    }
+
+    [Fact]
+    public async Task Senha_trocada_derruba_a_outra_sessao_na_hora_e_o_link_guardado()
+    {
+        var (n, e) = await site.Casal();
+        var link = S((await Tudo(n, e)).GetProperty("evento"), "convite");
+        var email = await site.NoBanco(async db => { var id = Guid.Parse(e.Split('/')[2]); return await db.Eventos.IgnoreQueryFilters().Where(x => x.Id == id).Select(x => x.Membros[0].Usuario!.Email!).SingleAsync(); });
+        var outra = site.Abrir();
+        await Manda(outra, "/conta/entrar", new() { ["email"] = email, ["senha"] = "uma frase boa" });
+        Assert.Equal(HttpStatusCode.OK, (await outra.Http.GetAsync("/api" + e)).StatusCode);
+
+        await Manda(site.Abrir(), "/conta/esqueci", new() { ["email"] = email });
+        var endereco = System.Text.RegularExpressions.Regex.Match((await site.EmailsPara(email)).Last(), @"/nova-senha\?u=(\S+)&t=(\S+)");
+        Assert.Contains("senha-trocada", await Manda(site.Abrir(), "/conta/nova-senha", new() { ["u"] = endereco.Groups[1].Value, ["t"] = endereco.Groups[2].Value, ["senha"] = "outra frase boa" }));
+
+        Assert.Equal(HttpStatusCode.Unauthorized, (await outra.Http.GetAsync("/api" + e)).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await Mandar(outra, e + "/convite/novo", [])).StatusCode);
+        var estranho = site.Abrir();
+        await estranho.CriarConta("Estranho");
+        Assert.Contains("erro=link", await Manda(estranho, "/convite/" + link, []));
+        var dona = site.Abrir();
+        await Manda(dona, "/conta/entrar", new() { ["email"] = email, ["senha"] = "outra frase boa" });
+        Assert.Equal(HttpStatusCode.OK, (await dona.Http.GetAsync("/api" + e)).StatusCode);
+    }
+
+    [Fact]
+    public async Task Entrar_e_sair_sem_parar_tem_limite()
+    {
+        var (n, e) = await site.Casal("Dona");
+        var par = site.Abrir();
+        await par.CriarConta("Par");
+        var dele = S(await Json(par, "/api/eu"), "id");
+        for (var vez = 0; vez < 6; vez++)
+        {
+            Assert.DoesNotContain("erro", await Manda(par, "/convite/" + S((await Tudo(n, e)).GetProperty("evento"), "convite"), []));
+            Assert.Contains(Salvo, await Manda(n, $"{e}/pessoas/{dele}/tirar", new() { ["senha"] = "uma frase boa" }));
+            await Manda(n, e + "/convite/novo", []);
+        }
+        var link = "/convite/" + S((await Tudo(n, e)).GetProperty("evento"), "convite");
+        Assert.Contains("erro=muitasentradas", await Manda(par, link, []));
+        Assert.Equal(HttpStatusCode.OK, (await par.Http.GetAsync("/api" + link)).StatusCode);   // a recusa não gasta o link
+    }
+
+    [Fact]
+    public async Task Enderecos_e_casamentos_de_uma_conta_tem_limite()
+    {
+        var (n, e, primeiro) = await NoAr();
+        string Novo() => "t-" + Guid.NewGuid().ToString("N")[..12];
+        for (var vez = 0; vez < 9; vez++) Assert.Contains(Salvo, await Manda(n, e + "/site", new() { ["endereco"] = Novo() }));
+        Assert.Contains("erro=muitosenderecos", await Manda(n, e + "/site", new() { ["endereco"] = Novo() }));
+        Assert.Contains(Salvo, await Manda(n, e + "/site", new() { ["endereco"] = primeiro }));   // voltar a um que já é deles vale
+
+        var (m, _) = await site.Casal();
+        for (var vez = 1; vez < 20; vez++) Assert.DoesNotContain("erro", await Manda(m, "/eventos", new() { ["nome"] = "Outra", ["tipo"] = "Casamento" }));
+        Assert.Contains("erro=muitoscasamentos", await Manda(m, "/eventos", new() { ["nome"] = "Mais uma", ["tipo"] = "Casamento" }));
+    }
+
+    [Theory]
+    [InlineData("/painel", "/painel")]
+    [InlineData("/\u00a0/outro", "/eventos")]
+    [InlineData("/painel\u2028x", "/eventos")]
+    public async Task O_destino_depois_de_entrar_so_aceita_endereco_simples(string voltar, string vai)
+    {
+        var n = site.Abrir();
+        var email = await n.CriarConta("Lia");
+        Assert.StartsWith(vai, await Manda(site.Abrir(), "/conta/entrar", new() { ["email"] = email, ["senha"] = "uma frase boa", ["voltar"] = voltar }));
+    }
+
+    [Fact]
+    public async Task Apagar_a_conta_e_criar_de_novo_nao_devolve_os_chutes_do_codigo()
+    {
+        var email = $"{Guid.NewGuid():N}@exemplo.test";
+        var chutes = 0;
+        for (var conta = 0; conta < 4; conta++)
+        {
+            var n = site.Abrir();
+            await Manda(n, "/conta/criar", new() { ["nome"] = "Lia", ["email"] = email, ["senha"] = "uma frase boa" });
+            var certo = (await site.Codigos(email, conta + 1))[^1];
+            for (var i = 0; i < 10; i++)
+            {
+                var r = await Manda(n, "/conta/confirmar", new() { ["codigo"] = certo == "000000" ? "111111" : "000000" });
+                if (r.EndsWith("erro=codigo")) chutes++; else Assert.Contains("erro=codigotravado", r);
+            }
+            await site.NoBanco(db => db.Users.Where(u => u.Email == email).ExecuteDeleteAsync());
+        }
+        Assert.Equal(30, chutes);
+    }
+}

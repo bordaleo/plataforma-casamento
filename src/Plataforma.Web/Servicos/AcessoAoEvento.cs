@@ -1,4 +1,5 @@
 using System.Security.Claims;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Plataforma.Web.Dados;
 using Plataforma.Web.Dominio;
@@ -10,6 +11,8 @@ namespace Plataforma.Web.Servicos;
 public class AcessoAoEvento(AppDb db)
 {
     public Evento? Evento { get; private set; }
+    /// <summary>A senha foi trocada depois desta entrada: quem está com ela não vê nem muda mais nada.</summary>
+    public bool Saiu { get; private set; }
     private string? usuarioId;
 
     public async Task<Evento?> Abrir(Guid eventoId, ClaimsPrincipal pessoa)
@@ -19,6 +22,8 @@ public class AcessoAoEvento(AppDb db)
         var evento = await db.Eventos.Include(e => e.Membros).ThenInclude(m => m.Usuario)
             .FirstOrDefaultAsync(e => e.Id == eventoId && e.Membros.Any(m => m.UsuarioId == usuarioId));
         if (evento is null) return null;
+        // O cookie leva alguns minutos para cair. Nesse tempo daria para criar um link e continuar na conta por outra porta.
+        if (evento.Membros.First(m => m.UsuarioId == usuarioId).Usuario!.SecurityStamp != pessoa.FindFirstValue(new ClaimsIdentityOptions().SecurityStampClaimType)) { Saiu = true; return null; }
         db.AbrirEvento(evento.Id);
         return Evento = evento;
     }
@@ -42,9 +47,9 @@ public class SomenteMembros : IEndpointFilter
     public async ValueTask<object?> InvokeAsync(EndpointFilterInvocationContext c, EndpointFilterDelegate proximo)
     {
         var http = c.HttpContext;
-        if (!Guid.TryParse(http.GetRouteValue("eventoId")?.ToString(), out var id)
-            || await http.RequestServices.GetRequiredService<AcessoAoEvento>().Abrir(id, http.User) is null)
-            return Results.NotFound();
+        var acesso = http.RequestServices.GetRequiredService<AcessoAoEvento>();
+        if (!Guid.TryParse(http.GetRouteValue("eventoId")?.ToString(), out var id) || await acesso.Abrir(id, http.User) is null)
+            return acesso.Saiu ? Results.Unauthorized() : Results.NotFound();
         return await proximo(c);
     }
 }

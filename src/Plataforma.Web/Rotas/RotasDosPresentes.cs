@@ -107,9 +107,10 @@ public static partial class RotasDosPresentes
             await Travar(db, id);
             var p = await db.Presentes.Include(x => x.Promessas).FirstOrDefaultAsync(x => x.Id == id);
             if (p is null) return Results.NotFound();
-            var f = new Formulario(campos);
+            var (f, gravado) = (new Formulario(campos), Visto.De(p));
             Ler(f, campos, p, relogio.Hoje);
             if (!f.Ok) return Erro(eventoId, f.Erro!);
+            if (Visto.Mudou(campos, gravado, Visto.De(p))) return Erro(eventoId, "mudouaqui");
             if (p.Partes < p.Promessas.Sum(x => x.Partes)) return Erro(eventoId, "partes");
             await db.SaveChangesAsync();
             await t.CommitAsync();

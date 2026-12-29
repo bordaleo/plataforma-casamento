@@ -66,6 +66,8 @@ builder.Services.AddSingleton<LimiteDeCodigosPorRedeNoDia>();
 builder.Services.AddSingleton<LimiteDeCodigosPorDia>();
 builder.Services.AddSingleton<LimiteDeSenhaPorRede>();
 builder.Services.AddSingleton<LimiteDeTentativasDoCodigo>();
+builder.Services.AddSingleton<LimiteDeTentativasPorCaixa>();
+builder.Services.AddSingleton<LimiteDeEntradas>();
 builder.Services.AddScoped<Codigos>();
 builder.Services.AddSingleton<Correio>();
 builder.Services.AddSingleton<FaxinaDeFotos>();

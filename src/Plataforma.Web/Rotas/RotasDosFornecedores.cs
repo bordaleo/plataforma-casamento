@@ -49,9 +49,11 @@ public static class RotasDosFornecedores
         (x.Preco, x.PorPessoa, x.PorFora) = (f.ValorOpcional("preco"), campos["porPessoa"] == "sim", f.Valor("porFora", aceitaZero: true));
         x.ReuniaoDia = f.DataOpcional("reuniaoDia");
         var hora = Formulario.Limpo(campos, "reuniaoHora");
-        if (hora == "" || x.ReuniaoDia is null) x.ReuniaoHora = null;
+        if (hora == "") x.ReuniaoHora = null;
+        else if (x.ReuniaoDia is null) f.Falhou("horasemdia");
         else if (TimeOnly.TryParseExact(hora, "HH:mm", out var h)) x.ReuniaoHora = h;
         else f.Falhou("hora");
+        if (x.Preco + x.PorFora > Dinheiro.Maximo) f.Falhou("valor");   // a soma vira o valor do item, que tem o mesmo teto
         var cnpj = Formulario.Limpo(campos, "cnpj");
         x.Cnpj = cnpj == "" ? null : EmpresaPorCnpj.Limpar(cnpj);
         if (cnpj != "" && x.Cnpj is null) f.Falhou("cnpj");
@@ -96,27 +98,36 @@ public static class RotasDosFornecedores
             return Salvo(eventoId);
         });
 
-        g.MapPost("/{id:guid}", async (Guid eventoId, Guid id, IFormCollection campos, AppDb db) =>
+        g.MapPost("/{id:guid}", async (Guid eventoId, Guid id, IFormCollection campos, AcessoAoEvento acesso, AppDb db) =>
         {
+            await using var t = await db.Database.BeginTransactionAsync();
+            if (!await acesso.EsperarAVez()) return Results.NotFound();
             if (await db.Fornecedores.Include(x => x.Item).FirstOrDefaultAsync(x => x.Id == id) is not { } x) return Results.NotFound();
-            var (f, antes) = (new Formulario(campos), (x.Preco, x.PorPessoa, x.PorFora));
+            var (f, antes, gravado) = (new Formulario(campos), (x.Preco, x.PorPessoa, x.PorFora), Visto.De(x));
             Preencher(f, campos, x);
             if (!f.Ok) return Erro(eventoId, f.Erro!);
+            if (Visto.Mudou(campos, gravado, Visto.De(x))) return Erro(eventoId, "mudouaqui");
             // Só uma proposta nova mexe na festa: corrigir o telefone não desfaz um valor que o casal mudou à mão.
             if (x.Situacao == SituacaoDoFornecedor.Escolhido && antes != (x.Preco, x.PorPessoa, x.PorFora)) await Aplicar(db, x, x.Item!);
             await db.SaveChangesAsync();
+            await t.CommitAsync();
             return Salvo(eventoId);
         });
 
         // Durante a reunião muda só o preço: o resto da ficha, que a outra pessoa pode estar corrigindo, fica como está.
-        g.MapPost("/{id:guid}/proposta", async (Guid eventoId, Guid id, IFormCollection campos, AppDb db) =>
+        g.MapPost("/{id:guid}/proposta", async (Guid eventoId, Guid id, IFormCollection campos, AcessoAoEvento acesso, AppDb db) =>
         {
+            await using var t = await db.Database.BeginTransactionAsync();
+            if (!await acesso.EsperarAVez()) return Results.NotFound();
             if (await db.Fornecedores.Include(x => x.Item).FirstOrDefaultAsync(x => x.Id == id) is not { } x) return Results.NotFound();
             var (f, antes) = (new Formulario(campos), (x.Preco, x.PorFora));
-            (x.Preco, x.PorFora) = (f.ValorOpcional("preco"), f.Valor("porFora", aceitaZero: true));
+            if (campos.ContainsKey("preco")) x.Preco = f.ValorOpcional("preco");
+            if (campos.ContainsKey("porFora")) x.PorFora = f.Valor("porFora", aceitaZero: true);
+            if (x.Preco + x.PorFora > Dinheiro.Maximo) f.Falhou("valor");
             if (!f.Ok) return Erro(eventoId, f.Erro!);
             if (x.Situacao == SituacaoDoFornecedor.Escolhido && antes != (x.Preco, x.PorFora)) await Aplicar(db, x, x.Item!);
             await db.SaveChangesAsync();
+            await t.CommitAsync();
             return Salvo(eventoId);
         });
 

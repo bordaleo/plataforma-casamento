@@ -142,11 +142,11 @@ public static class Painel
                 Aportes = aportes.Select(a => new { a.Id, Tipo = a.Tipo.ToString(), a.Quem, Valor = Centavos(a.Valor), a.Data, a.Nota, Presente = dePresente.Contains(a.Id) }),
                 Itens = itens.Select(i => new
                 {
-                    i.Id, Nome = i.Descricao, i.Categoria, i.Fornecedor, i.Contato, Previsto = Centavos(i.PorPessoa is { } cada ? lista.Length > 0 ? cada * lista.Length + i.Fixo : 0 : i.Previsto), PorPessoa = i.PorPessoa is { } pp ? Centavos(pp) : (long?)null, Fixo = Centavos(i.Fixo),
+                    i.Id, Versao = Visto.De(i), Nome = i.Descricao, i.Categoria, i.Fornecedor, i.Contato, Previsto = Centavos(i.PorPessoa is { } cada ? lista.Length > 0 ? cada * lista.Length + i.Fixo : 0 : i.Previsto), PorPessoa = i.PorPessoa is { } pp ? Centavos(pp) : (long?)null, Fixo = Centavos(i.Fixo),
                     Contratado = i.Contratado is { } c ? Centavos(c) : (long?)null, Contratadas = i is { PorPessoa: not null, Contratado: not null } ? i.Unidades : null, Unidades = i.PorPessoa is null ? i.Unidades : lista.Length > 0 ? lista.Length : null, Minimo = i.MinimoDeUnidades, Forma = i.Forma?.ToString(), AVista = i.AVista is { } av ? Centavos(av) : (long?)null, Nomes = i.PorPessoa is null ? [.. i.Nomes] : lista,
                     Parcelas = i.Parcelas.OrderBy(p => p.Numero).Select(p => new { p.Id, p.Numero, Valor = Centavos(p.Valor), p.Vencimento, p.PagoEm, p.PorFora }),
                 }),
-                Fornecedores = fornecedores.Select(f => new { f.Id, f.ItemId, f.Tipo, f.Nome, f.Contato, f.Cnpj, Preco = f.Preco is { } preco ? Centavos(preco) : (long?)null, f.PorPessoa, PorFora = Centavos(f.PorFora), Situacao = f.Situacao.ToString(), f.ReuniaoDia, ReuniaoHora = f.ReuniaoHora?.ToString("HH:mm"), f.Nota, Respostas = RotasDosFornecedores.Ler(f.Respostas) }),
+                Fornecedores = fornecedores.Select(f => new { f.Id, Versao = Visto.De(f), f.ItemId, f.Tipo, f.Nome, f.Contato, f.Cnpj, Preco = f.Preco is { } preco ? Centavos(preco) : (long?)null, f.PorPessoa, PorFora = Centavos(f.PorFora), Situacao = f.Situacao.ToString(), f.ReuniaoDia, ReuniaoHora = f.ReuniaoHora?.ToString("HH:mm"), f.Nota, Respostas = RotasDosFornecedores.Ler(f.Respostas) }),
                 Convites = convites.Select(c => new
                 {
                     c.Id, c.Nome, c.Codigo, c.Recado, c.RespondidoEm,
@@ -155,7 +155,7 @@ public static class Painel
                 Salao = pecas,
                 Presentes = presentes.Select(p => new
                 {
-                    p.Id, p.Nome, p.Descricao, Valor = Centavos(p.Valor), p.Partes, p.Foto, p.ValorLivre, p.Link, Loja = RotasDosPresentes.Loja(p),
+                    p.Id, Versao = Visto.De(p), p.Nome, p.Descricao, Valor = Centavos(p.Valor), p.Partes, p.Foto, p.ValorLivre, p.Link, Loja = RotasDosPresentes.Loja(p),
                     Promessas = p.Promessas.OrderBy(x => x.Mes).ThenBy(x => x.Id).Select(x => new { x.Id, x.ConviteId, x.Partes, Valor = Centavos(x.Valor), x.Mes, x.Recado, x.Codigo, x.CriadaEm, x.AvisadaEm, x.NaoAchadaEm, x.RecebidaEm }),
                 }),
             });

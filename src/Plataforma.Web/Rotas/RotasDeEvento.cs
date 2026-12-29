@@ -28,10 +28,10 @@ public static class RotasDeEvento
         var lista = new List<(Guid?, decimal, DateOnly, bool, bool, DateOnly?)>();
         foreach (var p in lidas)
         {
-            if (p is null || p.Centavos is <= 0 or > 100_000_000_000 || !Datas.Ler(p.Vence, out var vence)) return null;
+            if (p is null || p.Centavos <= 0 || p.Centavos > Dinheiro.Maximo * 100 || !Datas.Ler(p.Vence, out var vence)) return null;
             lista.Add((p.Id, p.Centavos / 100m, vence, p.Pago, p.PorFora, p.Pago && Datas.Ler(p.PagoEm, out var quando) ? quando : null));
         }
-        return lista.Sum(p => p.Item2) <= 1_000_000_000 ? lista : null;
+        return lista.Sum(p => p.Item2) <= Dinheiro.Maximo ? lista : null;
     }
 
     /// <summary>
@@ -51,6 +51,8 @@ public static class RotasDeEvento
 
     /// <summary>A conta trazida do site só completa o que não chegou: o que já está aqui pode ter sido mudado pelo casal.</summary>
     private static bool SoSeFaltar(IFormCollection campos) => campos["soSeFaltar"] == "sim";
+
+    private const int MaximoDeCasamentos = 20;
 
     private static void LerUnidades(Formulario f, ItemOrcamento i)
     {
@@ -85,6 +87,7 @@ public static class RotasDeEvento
                 await db.SaveChangesAsync();
                 return Results.LocalRedirect($"/e/{id}");
             }
+            if (await db.Membros.CountAsync(m => m.UsuarioId == quem) >= MaximoDeCasamentos) return Voltar("/eventos/novo", "erro", "muitoscasamentos");
             evento.Membros.Add(new() { UsuarioId = quem, Papel = Papel.Casal });
             db.Eventos.Add(evento);
             try { await db.SaveChangesAsync(); }
@@ -92,7 +95,7 @@ public static class RotasDeEvento
             return Results.LocalRedirect($"/e/{evento.Id}");
         }).RequireAuthorization();
 
-        app.MapPost("/convite/{codigo}", async (string codigo, IFormCollection _, HttpContext http, AppDb db, Correio correio, IOptions<Marca> marca, UserManager<Usuario> usuarios) =>
+        app.MapPost("/convite/{codigo}", async (string codigo, IFormCollection _, HttpContext http, AppDb db, Correio correio, IOptions<Marca> marca, UserManager<Usuario> usuarios, LimiteDeEntradas entradas) =>
         {
             var usuarioId = http.User.Id()!;
             if (await usuarios.FaltaConfirmar(http.User) is { } falta) return falta;
@@ -102,6 +105,9 @@ public static class RotasDeEvento
             if (evento is null) return Voltar("/eventos", "erro", "link");
             if (await db.Membros.AnyAsync(m => m.EventoId == evento.Id && m.UsuarioId == usuarioId))
                 return Results.LocalRedirect($"/e/{evento.Id}");
+            // Cada entrada e cada saída manda e-mail. Entrar e sair sem parar gastaria a cota do site inteiro.
+            if (!entradas.Pode(evento.Id.ToString())) return Voltar("/eventos", "erro", "muitasentradas");
+            if (!entradas.Pode(usuarioId)) { entradas.Devolver(evento.Id.ToString()); return Voltar("/eventos", "erro", "muitasentradas"); }
             var gastou = await db.Eventos.Where(e => e.Id == evento.Id && e.CodigoConvite == codigo)
                 .ExecuteUpdateAsync(s => s.SetProperty(e => e.CodigoConvite, (string?)null));
             if (gastou == 0) return Voltar("/eventos", "erro", "link");
@@ -198,7 +204,8 @@ public static class RotasDeEvento
                 $"Oi.\n\n{quem} não faz mais parte da conta do casamento e não vê nem muda mais nada."
                 + (pixDela ? $"\n\nAtenção: a chave Pix que recebe os presentes agora foi posta por essa pessoa. Abram o {marca.Value.Nome}, confiram a chave em Presentes e, se não for de vocês, tirem." : "")
                 + (tinhaBuffet ? "\n\nO link do buffet também foi desligado, porque essa pessoa podia ter guardado. Criem outro em Mesas e mandem ao buffet." : "")
-                + "\n\nO link de convite antigo não vale mais. Para chamar outra pessoa, criem um novo em Ajustes.");
+                + "\n\nO link de convite antigo não vale mais. Para chamar outra pessoa, criem um novo em Ajustes."
+                + "\n\nOs links que vocês mandaram aos convidados continuam valendo. Se essa pessoa guardou algum, abram o convite em Convidados e toquem em Trocar o link.");
             return Voltar(pagina, "aviso", "salvo");
         }).RequireRateLimiting("conta");
 
@@ -223,16 +230,24 @@ public static class RotasDeEvento
         g.MapPost("/guardar", async (Guid eventoId, IFormCollection campos, AcessoAoEvento acesso, AppDb db) =>
         {
             var f = new Formulario(campos);
-            var (porMes, onde, rende) = (f.Valor("porMes", aceitaZero: true), f.TextoOpcional("onde", 60), f.Opcao<Rende>("rende"));
+            // Só muda o campo que veio: combinar o valor do mês não desfaz o lugar que a outra pessoa acabou de anotar.
+            bool Veio(string nome) => campos.ContainsKey(nome);
+            var (porMes, onde, rende) = (f.Valor("porMes", aceitaZero: true), f.TextoOpcional("onde", 60), Veio("rende") ? f.Opcao<Rende>("rende") : Rende.NaoInformado);
             if (!f.Ok) return Voltar($"/e/{eventoId}", "erro", f.Erro!);
             var porcento = rende == Rende.Cdi ? f.Valor("porcento") : 100;
-            if (!f.Ok || porcento > 300) return Voltar($"/e/{eventoId}", "erro", "porcento");
+            // Menos de 10% é quem pensou em fração: "1,1" no lugar de 110.
+            if (!f.Ok || porcento is < 10 or > 300) return Voltar($"/e/{eventoId}", "erro", "porcento");
             await using var t = await db.Database.BeginTransactionAsync();
             if (!await acesso.EsperarAVez()) return Results.NotFound();
             var e = acesso.Evento!;
             // A conta montada no site só traz o valor por mês, e só quando o casal ainda não pôs um aqui.
             if (campos["soSeFaltar"] == "sim") e.PorMes = e.PorMes > 0 ? e.PorMes : porMes;
-            else (e.PorMes, e.OndeGuarda, e.Rende, e.PorcentoDoCdi) = (porMes, onde, rende, porcento);
+            else
+            {
+                if (Veio("porMes")) e.PorMes = porMes;
+                if (Veio("onde")) e.OndeGuarda = onde;
+                if (Veio("rende")) (e.Rende, e.PorcentoDoCdi) = (rende, porcento);
+            }
             await db.SaveChangesAsync();
             await t.CommitAsync();
             return Voltar($"/e/{eventoId}", "aviso", "salvo");
@@ -253,6 +268,9 @@ public static class RotasDeEvento
             // O mesmo envio repetido com o mesmo saldo não muda nada; com o saldo corrigido, acerta o que já tinha entrado.
             var ja = await db.Aportes.FirstOrDefaultAsync(a => a.Id == id);
             var mudou = saldo - antes + (ja?.Valor ?? 0);
+            // A outra pessoa mexeu na conta com a janela aberta: a diferença que quem confere viu já é outra, e viraria um rendimento que não existe.
+            if (ja is null && (campos.ContainsKey("daqui") && campos["daqui"] != Painel.Centavos(antes).ToString(System.Globalization.CultureInfo.InvariantCulture) || campos["igual"] == "sim" && saldo != antes))
+                return Voltar($"/e/{eventoId}", "erro", "saldo");
             if (saldo != antes || ja is not null && campos["igual"] != "sim")   // repetido com outra origem ("guardamos", e não "rendeu"): vale a última
             {
                 bool Combina(TipoAporte t) => mudou == 0 || mudou < 0 == (t == TipoAporte.Retirada);
@@ -306,15 +324,19 @@ public static class RotasDeEvento
 
         g.MapPost("/orcamento/{id:guid}", async (Guid eventoId, Guid id, IFormCollection campos, AppDb db) =>
         {
+            await using var t = await db.Database.BeginTransactionAsync();
+            await db.Database.ExecuteSqlAsync($"select 1 from \"Itens\" where \"Id\" = {id} for update");
             var i = await db.Itens.FirstOrDefaultAsync(x => x.Id == id);
             if (i is null) return Results.NotFound();
-            var f = new Formulario(campos);
+            var (f, gravado) = (new Formulario(campos), Visto.De(i));
             (i.Categoria, i.Descricao, i.Fornecedor, i.Contato, i.Previsto) = (f.Texto("categoria", 60), f.Texto("descricao", 120),
                 f.TextoOpcional("fornecedor", 120), f.TextoOpcional("contato", 120), f.Valor("previsto", aceitaZero: true));
             LerUnidades(f, i);
             var pagina = $"/e/{eventoId}/orcamento/{id}";
             if (!f.Ok) return Voltar(pagina, "erro", f.Erro!);
+            if (Visto.Mudou(campos, gravado, Visto.De(i))) return Voltar(pagina, "erro", "mudouaqui");
             await db.SaveChangesAsync();
+            await t.CommitAsync();
             return Voltar(pagina, "aviso", "salvo");
         });
 
@@ -394,8 +416,10 @@ public static class RotasDeEvento
             return Voltar(pagina, "aviso", "salvo");
         });
 
-        g.MapPost("/orcamento/{id:guid}/mover", async (Guid eventoId, Guid id, IFormCollection campos, AppDb db) =>
+        g.MapPost("/orcamento/{id:guid}/mover", async (Guid eventoId, Guid id, IFormCollection campos, AcessoAoEvento acesso, AppDb db) =>
         {
+            await using var t = await db.Database.BeginTransactionAsync();
+            if (!await acesso.EsperarAVez()) return Results.NotFound();
             var itens = await db.Itens.OrderBy(x => x.Ordem).ThenBy(x => x.Id).ToListAsync();
             var de = itens.FindIndex(x => x.Id == id);
             if (de < 0) return Results.NotFound();
@@ -404,7 +428,9 @@ public static class RotasDeEvento
             // Um número é o lugar pedido; sem ele, sobe ou desce um.
             itens.Insert(int.TryParse(campos["para"], out var lugar) ? Math.Clamp(lugar, 1, itens.Count + 1) - 1 : Math.Clamp(de + (campos["para"] == "cima" ? -1 : 1), 0, itens.Count), i);
             for (var n = 0; n < itens.Count; n++) itens[n].Ordem = n + 1;
-            await db.SaveChangesAsync();
+            try { await db.SaveChangesAsync(); }
+            catch (DbUpdateConcurrencyException) { return Results.Conflict(); }   // um item saiu da festa neste instante
+            await t.CommitAsync();
             return Results.LocalRedirect($"/e/{eventoId}/orcamento#i-{id}");
         });
 

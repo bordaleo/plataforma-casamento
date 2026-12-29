@@ -12,7 +12,7 @@ namespace Plataforma.Web.Servicos;
 /// hora e do carimbo de segurança da conta, que só o servidor conhece. Deixa de valer com o tempo ou quando um dos dois muda.
 /// </summary>
 public class Codigos(UserManager<Usuario> usuarios, Correio correio, LimiteDeCodigos envios, LimiteDeCodigosPorRede porRede,
-    LimiteDeCodigosPorRedeNoDia porRedeNoDia, LimiteDeCodigosPorDia porDia, LimiteDeTentativasDoCodigo tentativas, TimeProvider tempo, IOptions<Marca> marca)
+    LimiteDeCodigosPorRedeNoDia porRedeNoDia, LimiteDeCodigosPorDia porDia, LimiteDeTentativasDoCodigo tentativas, LimiteDeTentativasPorCaixa porCaixa, TimeProvider tempo, IOptions<Marca> marca)
 {
     // Vale de 30 a 40 minutos. O código padrão do Identity morre em 6, e há caixas que seguram por mais que isso a primeira mensagem de um remetente novo.
     private const int Passo = 10 * 60, Anteriores = 3;
@@ -43,10 +43,10 @@ public class Codigos(UserManager<Usuario> usuarios, Correio correio, LimiteDeCod
         return "semvaga";
     }
 
-    /// <summary>Nada saiu: a vez volta para todos.</summary>
-    public void Devolver(string usuarioId, string email, string rede)
+    /// <summary>Nada saiu: a vez volta para todos. Com `aContaPaga`, só a de quem pediu não volta.</summary>
+    public void Devolver(string usuarioId, string email, string rede, bool aContaPaga = false)
     {
-        envios.DevolverOsDois(usuarioId, email);
+        if (aContaPaga) envios.Devolver(LimitePorConta.Caixa(email)); else envios.DevolverOsDois(usuarioId, email);
         porRede.Devolver(rede);
         porRedeNoDia.Devolver(rede);
         porDia.Devolver("todos");
@@ -65,8 +65,10 @@ public class Codigos(UserManager<Usuario> usuarios, Correio correio, LimiteDeCod
     }
 
     /// <summary>Confere o código e confirma o e-mail. Nulo se deu certo.</summary>
-    public async Task<string?> Erro(Usuario u, string codigo)
+    public async Task<string?> Erro(Usuario u, string codigo, HttpContext http)
     {
+        // Pela caixa e pela rede juntas: apagar a conta e criar de novo não devolve os chutes, e um estranho de outra rede não trava o dono.
+        if (!porCaixa.Pode($"{LimitePorConta.Caixa(u.Email!)}|{Rede.De(http)}")) return "codigotravado";
         if (!tentativas.Pode(u.Id)) return "codigotravado";   // gasta a vez antes de conferir
         var digitado = Encoding.ASCII.GetBytes(string.Concat(codigo.Where(char.IsAsciiDigit)));
         var confere = false;

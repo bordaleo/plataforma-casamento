@@ -126,15 +126,31 @@ public static class RotasDoConvidado
             if (!Aberto(e, relogio.Hoje)) return Voltar(pagina, "erro", "prazo");
             var f = new Formulario(campos);
             if (c.Convidados.Any(p => !campos.ContainsKey($"r_{p.Id}"))) return Voltar(pagina, "erro", "mudou");   // o casal pôs alguém no convite com a página aberta
+            // Duas pessoas da família podem abrir o mesmo convite. Quem manda por último não apaga o que a outra escreveu: vê antes como ficou.
+            var outroMudou = false;
             foreach (var p in c.Convidados)
             {
                 var r = f.Opcao<Resposta>($"r_{p.Id}");
                 if (r == Resposta.Pendente) return Voltar(pagina, "erro", "resposta");
+                outroMudou |= Visto.Mudou(campos, $"r_{p.Id}", p.Resposta.ToString(), r.ToString());
                 p.Responder(r);
-                p.Restricao = r == Resposta.Vai ? f.TextoOpcional($"c_{p.Id}", 120) : null;
+                if (r != Resposta.Vai) p.Restricao = null;
+                else if (campos.ContainsKey($"c_{p.Id}"))
+                {
+                    var restricao = f.TextoOpcional($"c_{p.Id}", 120);
+                    outroMudou |= Visto.Mudou(campos, $"c_{p.Id}", p.Restricao, restricao);
+                    p.Restricao = restricao;
+                }
             }
-            (c.Recado, c.RespondidoEm) = (f.TextoOpcional("recado", 500), DateTime.UtcNow);
+            if (campos.ContainsKey("recado"))
+            {
+                var recado = f.TextoOpcional("recado", 500);
+                outroMudou |= Visto.Mudou(campos, "recado", c.Recado, recado);
+                c.Recado = recado;
+            }
+            c.RespondidoEm = DateTime.UtcNow;
             if (!f.Ok) return Voltar(pagina, "erro", f.Erro!);
+            if (outroMudou) return Voltar(pagina, "erro", "jarespondido");
             await db.SaveChangesAsync();
             await t.CommitAsync();
             return Voltar(pagina, "aviso", "respondido");

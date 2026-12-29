@@ -258,9 +258,14 @@ public class ConfirmarEmail(Site site)
         for (var espera = 0; espera < 200 && servico.Falhou < 13; espera++) await Task.Delay(20);
         await Task.Delay(50);
         servico.NoAr = true;
-        for (var i = 0; i < 12; i++) Assert.Contains("erro=emailusado", await Manda(n, "/conta/email", new() { ["email"] = ocupado }));
-        for (var i = 0; i < 2; i++) Assert.Contains("aviso=codigo", await Manda(n, "/conta/codigo", []));
-        Assert.Contains("erro=semvaga", await Manda(n, "/conta/codigo", []));   // o que saiu continua contando
+        // Perguntar por endereços dos outros gasta a vez de quem pergunta: senão daria para descobrir, um a um, quem tem conta aqui.
+        for (var i = 0; i < 5; i++) Assert.Contains("erro=emailusado", await Manda(n, "/conta/email", new() { ["email"] = ocupado }));
+        Assert.Contains("erro=codigosdemais", await Manda(n, "/conta/email", new() { ["email"] = ocupado }));
+        // A vez da rede volta: outra pessoa no mesmo Wi-Fi não paga por isso.
+        var vizinha = Da(outro, "200.2.2.2");
+        Assert.Equal("codigo", await Criar(vizinha));
+        Assert.Contains("aviso=codigo", await Manda(vizinha, "/conta/codigo", []));
+        Assert.Contains("erro=semvaga", await Manda(vizinha, "/conta/codigo", []));   // o que saiu continua contando
     }
 
     private class CorreioFora : IEnviaEmail

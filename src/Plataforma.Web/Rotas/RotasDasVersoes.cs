@@ -1,5 +1,6 @@
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
+using Plataforma.Nucleo;
 using Plataforma.Web.Dados;
 using Plataforma.Web.Dominio;
 using Plataforma.Web.Servicos;
@@ -43,6 +44,7 @@ public static class RotasDasVersoes
             if (n is not { Id: { Length: > 0 and <= 40 } id, Tipo: { } tipo } || id.Contains(':') || !Enum.GetNames<TipoDePeca>().Contains(tipo)) return (null, "texto");
             var p = new Peca { Tipo = Enum.Parse<TipoDePeca>(tipo), Nome = (n.Nome ?? "").Replace("\0", "").Trim(), Lugares = n.Lugares, X = n.X, Y = n.Y, Giro = n.Giro };
             if (RotasDoSalao.Conferir(p) is { } erro) return (null, erro);
+            if (Pix.EstaNoTexto(p.Nome)) return (null, "nomecomchave");   // quando a versão passar a valer, o convidado lê
             if (!cabem.TryAdd(id, p.Lugares)) return (null, "texto");
             certas.Add(new(id, tipo, p.Nome, p.Lugares, p.X, p.Y, p.Giro));
         }

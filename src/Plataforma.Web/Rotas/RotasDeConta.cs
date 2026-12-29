@@ -46,7 +46,7 @@ public static class RotasDeConta
         {
             if (await usuarios.Eu(http.User) is not { } eu) return Results.Unauthorized();
             var voltar = campos["voltar"].ToString();
-            if (!eu.EmailConfirmed && await codigos.Erro(eu, campos["codigo"].ToString()) is { } erro)
+            if (!eu.EmailConfirmed && await codigos.Erro(eu, campos["codigo"].ToString(), http) is { } erro)
                 return Voltar(QueryHelpers.AddQueryString("/confirmar-email", "voltar", voltar), "erro", erro);
             return Results.LocalRedirect(Destino(voltar));
         }).RequireAuthorization();
@@ -76,7 +76,7 @@ public static class RotasDeConta
             catch (DbUpdateException) { r = IdentityResult.Failed(); }
             if (!r.Succeeded)
             {
-                codigos.Devolver(eu.Id, email, Rede.De(http));   // nada saiu para ninguém
+                codigos.Devolver(eu.Id, email, Rede.De(http), aContaPaga: true);   // nada saiu para ninguém, mas perguntar por muitos endereços tem limite
                 return Voltar(pagina, "erro", "emailusado");
             }
             await login.RefreshSignInAsync(eu);
@@ -87,8 +87,10 @@ public static class RotasDeConta
         g.MapPost("/entrar", async (IFormCollection campos, SignInManager<Usuario> login) =>
         {
             var voltar = campos["voltar"].ToString();
-            var r = await login.PasswordSignInAsync(Formulario.Limpo(campos, "email"), campos["senha"].ToString(),
-                isPersistent: true, lockoutOnFailure: true);
+            var (email, senha) = (Formulario.Limpo(campos, "email"), campos["senha"].ToString());
+            // Sem conta, gasta o mesmo tempo: a demora da resposta não conta a ninguém quais e-mails têm cadastro.
+            if (await login.UserManager.FindByNameAsync(email) is null) login.UserManager.PasswordHasher.VerifyHashedPassword(new() { Nome = "" }, SenhaDeNinguem.Value, senha);
+            var r = await login.PasswordSignInAsync(email, senha, isPersistent: true, lockoutOnFailure: true);
             return r.Succeeded
                 ? Results.LocalRedirect(Destino(voltar))
                 : Voltar(QueryHelpers.AddQueryString("/entrar", "voltar", voltar), "erro", "login");
@@ -120,7 +122,7 @@ public static class RotasDeConta
             return Voltar("/entrar", "aviso", "email-enviado"); // mesma resposta, exista a conta ou não
         });
 
-        g.MapPost("/nova-senha", async (IFormCollection campos, UserManager<Usuario> usuarios, LimiteDaConfirmacao confirmacao) =>
+        g.MapPost("/nova-senha", async (IFormCollection campos, AppDb db, UserManager<Usuario> usuarios, LimiteDaConfirmacao confirmacao) =>
         {
             var usuario = await usuarios.FindByIdAsync(Formulario.Limpo(campos, "u"));
             string token;
@@ -134,9 +136,13 @@ public static class RotasDeConta
             await usuarios.SetLockoutEndDateAsync(usuario, null);
             await usuarios.ResetAccessFailedCountAsync(usuario);
             confirmacao.Zerar(usuario.Id);
+            // Quem estava dentro com a senha antiga podia ter guardado o link que põe outra pessoa na conta.
+            await db.Eventos.Where(e => e.Membros.Any(m => m.UsuarioId == usuario.Id)).ExecuteUpdateAsync(s => s.SetProperty(e => e.CodigoConvite, (string?)null));
             return Voltar("/entrar", "aviso", "senha-trocada");
         });
     }
+
+    private static readonly Lazy<string> SenhaDeNinguem = new(() => new PasswordHasher<Usuario>().HashPassword(new() { Nome = "" }, Guid.NewGuid().ToString()));
 
     /// <summary>Pede a senha de novo antes do que é grave. Os erros daqui e os da entrada não se misturam. Nulo se confere.</summary>
     internal static async Task<string?> ErroDaSenha(UserManager<Usuario> usuarios, LimiteDaConfirmacao limite, Usuario eu, IFormCollection campos)
@@ -162,7 +168,7 @@ public static class RotasDeConta
 
     /// <summary>Só aceita caminhos deste site, para um link não levar a pessoa a outro lugar depois do login.</summary>
     public static string Destino(string? voltar) =>
-        voltar is { Length: > 1 } && voltar[0] == '/' && voltar[1] is not ('/' or '\\') && !voltar.Any(char.IsControl) ? voltar : "/eventos";
+        voltar is { Length: > 1 } && voltar[0] == '/' && voltar[1] is not ('/' or '\\') && voltar.All(c => c is > ' ' and < (char)127) ? voltar : "/eventos";
 
     public static IResult Voltar(string caminho, string tipo, string codigo) =>
         Results.LocalRedirect(QueryHelpers.AddQueryString(caminho, tipo, codigo));
