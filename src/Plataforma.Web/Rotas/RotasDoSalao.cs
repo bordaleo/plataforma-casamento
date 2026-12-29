@@ -14,7 +14,7 @@ namespace Plataforma.Web.Rotas;
 /// <summary>O mapa de mesas: o casal monta o salão e diz quem senta onde.</summary>
 public static class RotasDoSalao
 {
-    private const int MaximoDePecas = 80;
+    internal const int MaximoDePecas = 80;
 
     internal record PecaNaTela(Guid Id, string Tipo, string Nome, int Lugares, decimal X, decimal Y, int Giro);
     private record PecaNova(string? Tipo, string? Nome, int Lugares, decimal X, decimal Y, int Giro);
@@ -22,10 +22,10 @@ public static class RotasDoSalao
     internal static async Task<PecaNaTela[]> Pecas(AppDb db) =>
         [.. (await db.Pecas.AsNoTracking().OrderBy(p => p.Ordem).ThenBy(p => p.Id).ToListAsync()).Select(p => new PecaNaTela(p.Id, p.Tipo.ToString(), p.Nome, p.Lugares, p.X, p.Y, p.Giro))];
 
-    private static bool TemLugares(TipoDePeca tipo) => tipo is TipoDePeca.Redonda or TipoDePeca.Retangular;
+    internal static bool TemLugares(TipoDePeca tipo) => tipo is TipoDePeca.Redonda or TipoDePeca.Retangular;
 
     /// <summary>Arruma o que dá para arrumar e devolve o código do primeiro erro.</summary>
-    private static string? Conferir(Peca p)
+    internal static string? Conferir(Peca p)
     {
         (p.X, p.Y) = (Math.Round(p.X, 2), Math.Round(p.Y, 2));
         if (!TemLugares(p.Tipo)) p.Lugares = 0;

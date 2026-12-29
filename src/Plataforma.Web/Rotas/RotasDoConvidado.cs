@@ -80,13 +80,14 @@ public static class RotasDoConvidado
             var convite = codigo is null ? null : await Achar(db, codigo);
             if (codigo is not null && convite is null) return Results.NotFound();
             var presentes = await db.Presentes.AsNoTracking().Include(p => p.Promessas).OrderBy(p => p.Ordem).ThenBy(p => p.Id).ToListAsync();
+            var album = planos.TemAlbum(e) ? await RotasDoAlbum.Fotos(db, f => RotasDoAlbum.ParaOConvidado(f, e)) : [];
             var conta = convite is null ? null : (await pix.Ler()).Vale;   // a chave só sai para quem tem o link de um convite
             var pecas = convite is null || !planos.TemLugares(e) ? [] : await RotasDoSalao.Pecas(db);
             var ocupadas = pecas.Any(p => p.Lugares > 0) ? await db.Convidados.AsNoTracking().Where(p => p.ConviteId != convite!.Id && p.MesaId != null).ToListAsync() : null;
             return Results.Json(new
             {
                 relogio.Hoje, Aberto = Aberto(e, relogio.Hoje),
-                Casamento = new { e.Nome, e.Data, Hora = e.Hora?.ToString("HH:mm"), e.Local, e.EnderecoDoLocal, e.Traje, e.Recado, e.ConfirmarAte, Visual = planos.Visual(e), Assinatura = planos.Assina(e), Foto = Foto(e), e.Publicado },
+                Casamento = new { e.Nome, e.Data, Hora = e.Hora?.ToString("HH:mm"), e.Local, e.EnderecoDoLocal, e.Traje, e.Recado, e.ConfirmarAte, Visual = planos.Visual(e), Assinatura = planos.Assina(e), Foto = Foto(e), Album = album.Select(f => f.Foto), e.Publicado },
                 Presentes = presentes.Select(p => new { p.Id, p.Nome, p.Descricao, Valor = Painel.Centavos(p.Valor), p.Partes, p.ValorLivre, Foto = p.Foto?.StartsWith("/e/") == true ? $"/c/{e.Endereco}/presentes/{p.Id}/foto{p.Foto[p.Foto.IndexOf('?')..]}" : p.Foto, Loja = RotasDosPresentes.Loja(p), Livres = p.Partes - p.Promessas.Sum(x => x.Partes) }),
                 Convite = convite is null ? null : new
                 {

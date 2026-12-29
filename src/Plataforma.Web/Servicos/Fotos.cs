@@ -4,21 +4,32 @@ using System.Text.Json;
 
 namespace Plataforma.Web.Servicos;
 
-/// <summary>Guarda a foto do evento ou de um presente dele. Uma de cada: a nova substitui a anterior.</summary>
+/// <summary>Guarda a capa do evento, a foto de um presente dele ou uma do álbum. Uma de cada: a nova substitui a anterior.</summary>
 public interface IFotos
 {
     /// <returns>O endereço da foto, para usar na página.</returns>
-    /// <remarks>O lugar leva sempre o evento: o id do presente vem do navegador e poderia ser o de outro casal.</remarks>
-    Task<string> Guardar(Guid eventoId, byte[] foto, Guid? presenteId = null, CancellationToken ct = default);
+    /// <remarks>O lugar leva sempre o evento: o id vem do navegador e poderia ser o de outro casal. O grupo separa o álbum dos presentes.</remarks>
+    Task<string> Guardar(Guid eventoId, byte[] foto, Guid? id = null, CancellationToken ct = default, string grupo = Presentes);
+    Task Apagar(Guid eventoId, Guid id, string grupo, CancellationToken ct = default);
+
+    const string Presentes = "presentes", Album = "album";
+    static string Nome(Guid eventoId, Guid? id, string grupo) => id is { } i ? grupo == Presentes ? $"{eventoId:N}-{i:N}" : $"{eventoId:N}-{grupo}-{i:N}" : eventoId.ToString("N");
 }
 
 public static class GuardarFoto
 {
     /// <summary>Nulo se o serviço de fotos falhou, demorou ou não está configurado. O motivo vai para o registro.</summary>
-    public static async Task<string?> Tentar(this IFotos fotos, Guid eventoId, byte[] foto, Guid? presenteId, ILogger registro, CancellationToken ct)
+    public static async Task<string?> Tentar(this IFotos fotos, Guid eventoId, byte[] foto, Guid? id, ILogger registro, CancellationToken ct, string grupo = IFotos.Presentes)
     {
-        try { return await fotos.Guardar(eventoId, foto, presenteId, ct); }
+        try { return await fotos.Guardar(eventoId, foto, id, ct, grupo); }
         catch (Exception x) when (!ct.IsCancellationRequested) { registro.LogError(x, "Foto não guardada: {Motivo}", x.Message); return null; }
+    }
+
+    /// <summary>A foto já saiu do convite: se o arquivo não puder ser apagado agora, isso não vira erro para o casal.</summary>
+    public static async Task TentarApagar(this IFotos fotos, Guid eventoId, Guid id, string grupo, ILogger registro)
+    {
+        try { await fotos.Apagar(eventoId, id, grupo); }
+        catch (Exception x) { registro.LogError(x, "Arquivo de foto não apagado: {Motivo}", x.Message); }
     }
 }
 
@@ -39,19 +50,25 @@ public static class Imagem
 /// <summary>Modo simulado: guarda neste computador. Só quem participa do evento consegue abrir.</summary>
 public class FotosEmPasta(IConfiguration config, IHostEnvironment ambiente) : IFotos
 {
-    private string Caminho(Guid eventoId, Guid? presenteId) =>
-        Path.Combine(Path.GetFullPath(config["Fotos:Pasta"] ?? "../../.local/fotos", ambiente.ContentRootPath), presenteId is { } p ? $"{eventoId:N}-{p:N}" : eventoId.ToString("N"));
+    private string Caminho(Guid eventoId, Guid? id, string grupo) =>
+        Path.Combine(Path.GetFullPath(config["Fotos:Pasta"] ?? "../../.local/fotos", ambiente.ContentRootPath), IFotos.Nome(eventoId, id, grupo));
 
-    public async Task<string> Guardar(Guid eventoId, byte[] foto, Guid? presenteId = null, CancellationToken ct = default)
+    public async Task<string> Guardar(Guid eventoId, byte[] foto, Guid? id = null, CancellationToken ct = default, string grupo = IFotos.Presentes)
     {
-        var caminho = Caminho(eventoId, presenteId);
+        var caminho = Caminho(eventoId, id, grupo);
         Directory.CreateDirectory(Path.GetDirectoryName(caminho)!);
         await File.WriteAllBytesAsync(caminho, foto, ct);
-        return $"/e/{eventoId}{(presenteId is { } p ? $"/presentes/{p}" : "")}/foto?v={Convert.ToHexStringLower(SHA256.HashData(foto))[..12]}";
+        return $"/e/{eventoId}{(id is { } i ? $"/{grupo}/{i}" : "")}/foto?v={Convert.ToHexStringLower(SHA256.HashData(foto))[..12]}";
     }
 
-    public async Task<byte[]?> Ler(Guid eventoId, Guid? presenteId, CancellationToken ct) =>
-        File.Exists(Caminho(eventoId, presenteId)) ? await File.ReadAllBytesAsync(Caminho(eventoId, presenteId), ct) : null;
+    public async Task<byte[]?> Ler(Guid eventoId, Guid? id, CancellationToken ct, string grupo = IFotos.Presentes) =>
+        File.Exists(Caminho(eventoId, id, grupo)) ? await File.ReadAllBytesAsync(Caminho(eventoId, id, grupo), ct) : null;
+
+    public Task Apagar(Guid eventoId, Guid id, string grupo, CancellationToken ct = default)
+    {
+        File.Delete(Caminho(eventoId, id, grupo));
+        return Task.CompletedTask;
+    }
 }
 
 /// <summary>Cloudinary. Só entra em uso com Fotos:Provedor = "cloudinary" e chaves próprias deste projeto.</summary>
@@ -59,16 +76,24 @@ public class FotosCloudinary(HttpClient http, IConfiguration config, TimeProvide
 {
     public const string Pasta = "casamento";   // separada de qualquer outro projeto
 
-    public async Task<string> Guardar(Guid eventoId, byte[] foto, Guid? presenteId = null, CancellationToken ct = default)
+    public async Task<string> Guardar(Guid eventoId, byte[] foto, Guid? id = null, CancellationToken ct = default, string grupo = IFotos.Presentes)
+    {
+        using var json = await Pedir("upload", new() { ["public_id"] = $"{Pasta}/{IFotos.Nome(eventoId, id, grupo)}", ["transformation"] = "c_limit,w_1600,h_1600,q_auto" }, foto, ct);   // grava já reduzida
+        return json.RootElement.GetProperty("secure_url").GetString()!;
+    }
+
+    /// <summary>"invalidate" pede para as cópias espalhadas pela rede saírem também. Isso pode demorar: a tela não promete que some na hora.</summary>
+    public async Task Apagar(Guid eventoId, Guid id, string grupo, CancellationToken ct = default) =>
+        (await Pedir("destroy", new() { ["public_id"] = $"{Pasta}/{IFotos.Nome(eventoId, id, grupo)}", ["invalidate"] = "true" }, null, ct)).Dispose();
+
+    private async Task<JsonDocument> Pedir(string acao, Dictionary<string, string> pedido, byte[]? foto, CancellationToken ct)
     {
         foreach (var nome in new[] { "Cloudinary:Nuvem", "Cloudinary:Chave", "Cloudinary:Segredo" })
             if (string.IsNullOrWhiteSpace(config[nome])) throw new InvalidOperationException("Falta " + Configuracao.NoServidor(nome));
-        var campos = new SortedDictionary<string, string>(StringComparer.Ordinal)
+        var campos = new SortedDictionary<string, string>(pedido, StringComparer.Ordinal)
         {
             ["type"] = "authenticated",   // só abre com endereço assinado
-            ["public_id"] = presenteId is { } p ? $"{Pasta}/{eventoId:N}-{p:N}" : $"{Pasta}/{eventoId:N}",
             ["timestamp"] = tempo.GetUtcNow().ToUnixTimeSeconds().ToString(),
-            ["transformation"] = "c_limit,w_1600,h_1600,q_auto",   // grava já reduzida
         };
         var texto = string.Join('&', campos.Select(c => $"{c.Key}={c.Value}")) + config["Cloudinary:Segredo"];
         campos["signature"] = Convert.ToHexStringLower(SHA1.HashData(Encoding.UTF8.GetBytes(texto)));
@@ -76,10 +101,9 @@ public class FotosCloudinary(HttpClient http, IConfiguration config, TimeProvide
 
         using var corpo = new MultipartFormDataContent();
         foreach (var (nome, valor) in campos) corpo.Add(new StringContent(valor), nome);
-        corpo.Add(new ByteArrayContent(foto), "file", "foto");
-        using var resposta = await http.PostAsync($"https://api.cloudinary.com/v1_1/{config["Cloudinary:Nuvem"]}/image/upload", corpo, ct);
+        if (foto is not null) corpo.Add(new ByteArrayContent(foto), "file", "foto");
+        using var resposta = await http.PostAsync($"https://api.cloudinary.com/v1_1/{config["Cloudinary:Nuvem"]}/image/{acao}", corpo, ct);
         resposta.EnsureSuccessStatusCode();
-        using var json = await JsonDocument.ParseAsync(await resposta.Content.ReadAsStreamAsync(ct), cancellationToken: ct);
-        return json.RootElement.GetProperty("secure_url").GetString()!;
+        return await JsonDocument.ParseAsync(await resposta.Content.ReadAsStreamAsync(ct), cancellationToken: ct);
     }
 }

@@ -64,6 +64,10 @@ public class Evento
     public bool EscolherLugar { get; set; }
     /// <summary>Se um convidado vê, nas outras cadeiras, o primeiro nome de quem já confirmou.</summary>
     public bool MostrarNomes { get; set; }
+    /// <summary>Como o casal chama a versão do salão que vale. As outras ficam em VersaoDoSalao.</summary>
+    public string? NomeDoSalao { get; set; }
+    /// <summary>Parte final do link do buffet: /buffet/codigo. Nulo, o link não existe.</summary>
+    public string? CodigoDoBuffet { get; set; }
     /// <summary>Código de uso único para o parceiro entrar. Fica nulo depois de usado.</summary>
     public string? CodigoConvite { get; set; }
     public DateTime CriadoEm { get; set; } = DateTime.UtcNow;
@@ -232,6 +236,31 @@ public class Peca : IDoEvento
     public decimal X { get; set; }
     public decimal Y { get; set; }
     public int Giro { get; set; }
+    public int Ordem { get; set; }
+}
+
+/// <summary>
+/// Um salão guardado à parte, para experimentar: mesas e lugares em JSON (RotasDasVersoes.Desenho).
+/// O que vale para o convidado e o buffet é sempre o que está em Peca e Convidado: mexer aqui não muda nada para eles.
+/// </summary>
+public class VersaoDoSalao : IDoEvento
+{
+    public Guid Id { get; set; } = Guid.CreateVersion7();
+    public Guid EventoId { get; set; }
+    public required string Nome { get; set; }
+    public required string Desenho { get; set; }
+    /// <summary>Sobe a cada gravação: quem estava vendo uma versão antiga não passa por cima da outra pessoa.</summary>
+    public int Numero { get; set; } = 1;
+    public DateTime CriadaEm { get; set; } = DateTime.UtcNow;
+}
+
+/// <summary>Uma foto a mais do convite, além da capa.</summary>
+public class FotoDoAlbum : IDoEvento
+{
+    public Guid Id { get; set; } = Guid.CreateVersion7();
+    public Guid EventoId { get; set; }
+    /// <summary>Endereço dado por IFotos.</summary>
+    public required string Endereco { get; set; }
     public int Ordem { get; set; }
 }
 

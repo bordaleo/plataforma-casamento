@@ -22,6 +22,8 @@ public class AppDb(DbContextOptions<AppDb> opcoes) : IdentityUserContext<Usuario
     public DbSet<Convite> Convites => Set<Convite>();
     public DbSet<Convidado> Convidados => Set<Convidado>();
     public DbSet<Peca> Pecas => Set<Peca>();
+    public DbSet<VersaoDoSalao> Versoes => Set<VersaoDoSalao>();
+    public DbSet<FotoDoAlbum> Album => Set<FotoDoAlbum>();
     public DbSet<Presente> Presentes => Set<Presente>();
     public DbSet<Promessa> Promessas => Set<Promessa>();
     public DbSet<ContaPix> ContasPix => Set<ContaPix>();
@@ -70,6 +72,9 @@ public class AppDb(DbContextOptions<AppDb> opcoes) : IdentityUserContext<Usuario
             e.Property(x => x.Recado).HasMaxLength(1000);
             e.Property(x => x.Visual).HasMaxLength(200);
             e.Property(x => x.CaraDoPainel).HasMaxLength(200);
+            e.Property(x => x.NomeDoSalao).HasMaxLength(40);
+            e.Property(x => x.CodigoDoBuffet).HasMaxLength(64);
+            e.HasIndex(x => x.CodigoDoBuffet).IsUnique();
         });
         m.Entity<Membro>(e =>
         {
@@ -145,6 +150,16 @@ public class AppDb(DbContextOptions<AppDb> opcoes) : IdentityUserContext<Usuario
             DoEvento(e);
             e.Property(x => x.Nome).HasMaxLength(40);
             e.ToTable(t => t.HasCheckConstraint("CK_Pecas_Lugares", "case when \"Tipo\" in ('Redonda', 'Retangular') then \"Lugares\" between 1 and 20 else \"Lugares\" = 0 end"));
+        });
+        m.Entity<VersaoDoSalao>(e =>
+        {
+            DoEvento(e);
+            e.Property(x => x.Nome).HasMaxLength(40);
+        });
+        m.Entity<FotoDoAlbum>(e =>
+        {
+            DoEvento(e);
+            e.Property(x => x.Endereco).HasMaxLength(300);
         });
         m.Entity<Presente>(e =>
         {

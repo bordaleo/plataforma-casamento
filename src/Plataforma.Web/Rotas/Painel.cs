@@ -31,7 +31,7 @@ public static class Painel
                 if (!HttpMethods.IsGet(http.Request.Method) && !HttpMethods.IsHead(http.Request.Method)) return proximo();
                 // Endereços da versão antiga levam ao painel novo.
                 var partes = p.Split('/', StringSplitOptions.RemoveEmptyEntries);
-                if (partes is ["eventos", ..] || partes is ["e", _, ..] && partes is not [_, _, "foto"] and not [_, _, "presentes", _, "foto"] and not [_, _, "fornecedores", _, "reuniao.ics"])
+                if (partes is ["eventos", ..] || partes is ["e", _, ..] && partes is not [_, _, "foto"] and not [_, _, "presentes" or "album", _, "foto"] and not [_, _, "fornecedores", _, "reuniao.ics"])
                 {
                     var evento = partes is ["e", var g, ..] && Guid.TryParse(g, out var id) ? $"?e={id}" : "";
                     var entrou = evento != "" && http.Request.Query["aviso"] == "entrou" ? "&aviso=entrou" : "";
@@ -40,6 +40,7 @@ public static class Painel
                 }
                 if (p is "/casamento" or "/casamento.html") { http.Request.Path = "/casamento"; return proximo(); }   // o servidor preenche o título e a foto
                 if (partes is ["convite", _]) p = "/convite";
+                if (partes is ["buffet", _]) p = "/buffet";
                 var pagina = p == "/" ? "/index.html" : p + ".html";
                 if (!Path.HasExtension(p) && arquivos.GetFileInfo(pagina).Exists)
                 {
@@ -125,12 +126,17 @@ public static class Painel
             var dePresente = presentes.SelectMany(p => p.Promessas).Where(p => p.AporteId is not null).Select(p => p.AporteId!.Value).ToHashSet();
             var itens = await db.Itens.AsNoTracking().Include(i => i.Parcelas).OrderBy(i => i.Ordem).ThenBy(i => i.Id).ToListAsync();
             var fornecedores = await db.Fornecedores.AsNoTracking().OrderBy(f => f.CriadoEm).ThenBy(f => f.Id).ToListAsync();
+            var versoes = await db.Versoes.AsNoTracking().OrderBy(v => v.CriadaEm).ThenBy(v => v.Id).ToListAsync();
             return Results.Json(new
             {
                 relogio.Hoje,
+                // As fotos e as versões aparecem aqui mesmo sem o plano: são do casal, e ele pode ver e tirar. O convite é que não as mostra.
+                Album = await RotasDoAlbum.Fotos(db, f => f.Endereco),
+                Versoes = versoes.Select(v => { var x = RotasDasVersoes.Ler(v.Desenho)!; return new { v.Id, v.Nome, v.Numero, x.Pecas, x.Lugares }; }),
+                Buffet = RotasDoBuffet.Aberto(e, planos, relogio.Hoje) ? e.CodigoDoBuffet : null,
                 Taxas = taxas.Atuais,
                 Planos = RotasDosPlanos.Resumo(planos),
-                Evento = new { e.Id, e.Nome, e.Data, Meta = Centavos(e.Meta), PorMes = Centavos(e.PorMes), e.OndeGuarda, Rende = e.Rende.ToString(), e.PorcentoDoCdi, e.ConferidoEm, e.Foto, e.Endereco, e.Publicado, Hora = e.Hora?.ToString("HH:mm"), e.Local, e.EnderecoDoLocal, e.Traje, e.Recado, e.ComoPresentear, Visual = planos.Visual(e), Cara = planos.Cara(e), Plano = planos.De(e).ToString(), Assinatura = planos.Assina(e), Pix = Pix(vale), PixNovo = Pix(espera), JaTevePix = jaTevePix, e.ConfirmarAte, e.EscolherLugar, e.MostrarNomes, Convite = e.CodigoConvite, Pessoas = e.Membros.OrderBy(m => m.Usuario!.Nome).ThenBy(m => m.UsuarioId).Select(m => m.Usuario!.Nome),
+                Evento = new { e.Id, e.Nome, e.Data, Meta = Centavos(e.Meta), PorMes = Centavos(e.PorMes), e.OndeGuarda, Rende = e.Rende.ToString(), e.PorcentoDoCdi, e.ConferidoEm, e.Foto, e.Endereco, e.Publicado, Hora = e.Hora?.ToString("HH:mm"), e.Local, e.EnderecoDoLocal, e.Traje, e.Recado, e.ComoPresentear, Visual = planos.Visual(e), Cara = planos.Cara(e), Plano = planos.De(e).ToString(), Assinatura = planos.Assina(e), e.NomeDoSalao, Pix = Pix(vale), PixNovo = Pix(espera), JaTevePix = jaTevePix, e.ConfirmarAte, e.EscolherLugar, e.MostrarNomes, Convite = e.CodigoConvite, Pessoas = e.Membros.OrderBy(m => m.Usuario!.Nome).ThenBy(m => m.UsuarioId).Select(m => m.Usuario!.Nome),
                     Membros = e.Membros.OrderBy(m => m.EntrouEm).ThenBy(m => m.UsuarioId).Select(m => new { Id = m.UsuarioId, m.Usuario!.Nome, Criou = m == e.QuemCriou(), PodeTirar = e.PodeTirar(eu, m), Eu = m == eu }) },
                 Aportes = aportes.Select(a => new { a.Id, Tipo = a.Tipo.ToString(), a.Quem, Valor = Centavos(a.Valor), a.Data, a.Nota, Presente = dePresente.Contains(a.Id) }),
                 Itens = itens.Select(i => new

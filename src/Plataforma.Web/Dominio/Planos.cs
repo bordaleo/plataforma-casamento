@@ -45,6 +45,11 @@ public class Planos(IConfiguration config, IHostEnvironment ambiente)
     /// <summary>O convidado acha a mesa dele no mapa e, se o casal deixar, escolhe a cadeira.</summary>
     public bool TemLugares(Evento e) => Tem(e, Plano.FestaCompleta);
 
+    /// <summary>As fotos do convite, além da capa.</summary>
+    public bool TemAlbum(Evento e) => Tem(e, Plano.Cerimonia);
+    public bool TemVersoes(Evento e) => Tem(e, Plano.FestaCompleta);
+    public bool TemBuffet(Evento e) => Tem(e, Plano.FestaCompleta);
+
     // O que vale agora, para o convidado e para o painel.
     public string? Visual(Evento e) => TemVisual(e, e.Visual) ? e.Visual : null;
     public string? Cara(Evento e) => TemCara(e) ? e.CaraDoPainel : null;

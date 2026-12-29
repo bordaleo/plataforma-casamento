@@ -1,0 +1,97 @@
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
+using Plataforma.Web.Dados;
+using Plataforma.Web.Dominio;
+using Plataforma.Web.Servicos;
+using static Plataforma.Web.Rotas.RotasDaFesta;
+using static Plataforma.Web.Rotas.RotasDeConta;
+using static Plataforma.Web.Rotas.RotasDeEvento;
+
+namespace Plataforma.Web.Rotas;
+
+/// <summary>As fotos do convite, além da capa. Foto é o que mais pesa no custo: a quantidade tem limite, e o tamanho também.</summary>
+public static class RotasDoAlbum
+{
+    public const int Maximo = 12;
+
+    internal record NaTela(Guid Id, string Foto);
+
+    internal static async Task<NaTela[]> Fotos(AppDb db, Func<FotoDoAlbum, string> endereco) =>
+        [.. (await db.Album.AsNoTracking().OrderBy(f => f.Ordem).ThenBy(f => f.Id).ToListAsync()).Select(f => new NaTela(f.Id, endereco(f)))];
+
+    /// <summary>A foto guardada neste computador tem outro caminho para quem não é do casal.</summary>
+    internal static string ParaOConvidado(FotoDoAlbum f, Evento e) => f.Endereco.StartsWith("/e/") ? $"/c/{e.Endereco}/album/{f.Id}/foto{f.Endereco[f.Endereco.IndexOf('?')..]}" : f.Endereco;
+
+    public static void MapAlbum(this WebApplication app)
+    {
+        var g = app.MapGroup("/e/{eventoId:guid}/album").RequireAuthorization().AddEndpointFilter<SomenteMembros>();
+        static IResult Salvo(Guid eventoId) => Voltar($"/e/{eventoId}", "aviso", "salvo");
+        static IResult Erro(Guid eventoId, string erro) => Voltar($"/e/{eventoId}", "erro", erro);
+
+        g.MapPost("", async (Guid eventoId, IFormCollection campos, AcessoAoEvento acesso, AppDb db, Planos planos, IFotos fotos, ILogger<IFotos> registro, CancellationToken ct) =>
+        {
+            if (!planos.TemAlbum(acesso.Evento!)) return Erro(eventoId, "plano");
+            var arquivo = campos.Files["foto"];
+            if (arquivo is null or { Length: 0 or > Imagem.Maximo }) return Erro(eventoId, "foto");
+            using var memoria = new MemoryStream();
+            await arquivo.CopyToAsync(memoria, ct);
+            var (bytes, id) = (memoria.ToArray(), IdDoEnvio(campos));
+            if (Imagem.Tipo(bytes) is null) return Erro(eventoId, "foto");
+            if (await db.Album.AnyAsync(f => f.Id == id, ct)) return Salvo(eventoId);   // o mesmo envio, repetido
+            if (await db.Album.CountAsync(ct) >= Maximo) return Erro(eventoId, "muitasfotos");
+            // A foto sobe antes de travar o casamento: o serviço de fora pode demorar, e os outros pedidos não esperam por ele.
+            if (await fotos.Tentar(eventoId, bytes, id, registro, ct, IFotos.Album) is not { } endereco) return Erro(eventoId, "fotofora");
+            var sobra = "sumiu";
+            await using (var t = await db.Database.BeginTransactionAsync(CancellationToken.None))
+                if (await acesso.EsperarAVez())
+                {
+                    if (await db.Album.AnyAsync(f => f.Id == id)) return Salvo(eventoId);
+                    sobra = !planos.TemAlbum(acesso.Evento!) ? "plano" : await db.Album.CountAsync() >= Maximo ? "muitasfotos" : "";
+                    if (sobra == "")
+                    {
+                        db.Add(new FotoDoAlbum { Id = id, Endereco = endereco, Ordem = (await db.Album.MaxAsync(f => (int?)f.Ordem) ?? 0) + 1 });
+                        try { await db.SaveChangesAsync(CancellationToken.None); await t.CommitAsync(CancellationToken.None); return Salvo(eventoId); }
+                        catch (DbUpdateException) { sobra = "fotofora"; }
+                    }
+                }
+            // Não entrou no convite: o arquivo que já subiu não pode ficar ocupando espaço.
+            await fotos.TentarApagar(eventoId, id, IFotos.Album, registro);
+            return sobra == "sumiu" ? Results.NotFound() : Erro(eventoId, sobra);
+        }).WithMetadata(new RequestSizeLimitAttribute(Imagem.Maximo + 1024 * 1024));
+
+        g.MapPost("/{id:guid}/mover", async (Guid eventoId, Guid id, IFormCollection campos, AcessoAoEvento acesso, AppDb db) =>
+        {
+            await using var t = await db.Database.BeginTransactionAsync();
+            if (!await acesso.EsperarAVez()) return Results.NotFound();
+            var l = await db.Album.OrderBy(x => x.Ordem).ThenBy(x => x.Id).ToListAsync();
+            if (l.Find(x => x.Id == id) is not { } f) return Results.NotFound();
+            if (!int.TryParse(campos["para"], out var lugar)) return Erro(eventoId, "quantidade");
+            l.Remove(f);
+            l.Insert(Math.Clamp(lugar, 1, l.Count + 1) - 1, f);
+            for (var n = 0; n < l.Count; n++) l[n].Ordem = n + 1;
+            await db.SaveChangesAsync();
+            await t.CommitAsync();
+            return Salvo(eventoId);
+        });
+
+        // Tirar vale em qualquer plano: a foto é do casal.
+        g.MapPost("/{id:guid}/excluir", async (Guid eventoId, Guid id, IFormCollection _, AppDb db, IFotos fotos, ILogger<IFotos> registro) =>
+        {
+            if (await db.Album.Where(f => f.Id == id).ExecuteDeleteAsync() == 0) return Results.NotFound();
+            await fotos.TentarApagar(eventoId, id, IFotos.Album, registro);
+            return Salvo(eventoId);
+        });
+
+        static async Task<IResult> Entregar(Guid id, HttpContext http, AppDb db, IFotos fotos, CancellationToken ct)
+        {
+            // A busca passa pelo filtro do evento: a foto de outro casal não existe aqui.
+            if (await db.Album.Where(f => f.Id == id).Select(f => (Guid?)f.EventoId).FirstOrDefaultAsync(ct) is not { } dono || fotos is not FotosEmPasta pasta
+                || await pasta.Ler(dono, id, ct, IFotos.Album) is not { } bytes || Imagem.Tipo(bytes) is not { } tipo) return Results.NotFound();
+            http.Response.Headers.CacheControl = "private, max-age=3600";
+            return Results.Bytes(bytes, tipo);
+        }
+        g.MapGet("/{id:guid}/foto", (Guid eventoId, Guid id, HttpContext http, AppDb db, IFotos fotos, CancellationToken ct) => Entregar(id, http, db, fotos, ct));
+        app.MapGet("/c/{endereco}/album/{id:guid}/foto", async (string endereco, Guid id, HttpContext http, AppDb db, Planos planos, IFotos fotos, CancellationToken ct) =>
+            await RotasDoConvidado.Abrir(db, http, endereco) is { } e && planos.TemAlbum(e) ? await Entregar(id, http, db, fotos, ct) : Results.NotFound());
+    }
+}

@@ -67,6 +67,14 @@ public class FotosEEmails(Site site)
         Assert.Contains("signature", falso.Corpo);
         Assert.Contains("authenticated", falso.Corpo);
         Assert.DoesNotContain("segredo-falso", falso.Corpo);
+
+        // Tirar uma foto do álbum apaga o arquivo certo, e a do presente de mesmo número continua.
+        var foto = Guid.NewGuid();
+        await fotos.Apagar(id, foto, IFotos.Album);
+        Assert.Equal("https://api.cloudinary.com/v1_1/nuvem/image/destroy", falso.Endereco);
+        Assert.Contains($"casamento/{id:N}-album-{foto:N}", falso.Corpo);
+        Assert.Contains("authenticated", falso.Corpo);
+        Assert.DoesNotContain("segredo-falso", falso.Corpo);
     }
 
     [Fact]
