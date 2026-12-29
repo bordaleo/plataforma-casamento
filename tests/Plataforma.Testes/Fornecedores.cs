@@ -109,10 +109,40 @@ public class Fornecedores(Site site)
         Dictionary<string, string> Envio(string de) { var c = Plano(2000, 0, 1, "2089-01-31"); (c["fornecedor"], c["de_preco"], c["de_porFora"]) = (dj, de, "0"); return c; }
         Assert.Contains("erro=propostamudou", Para(await Mandar(n, $"{e}/orcamento/{som}/contrato", Envio("1.800"))));
         Assert.Equal(System.Net.HttpStatusCode.NotFound, (await Mandar(n, $"{e}/orcamento/{foto}/contrato", Envio("2.000"))).StatusCode);
+        var porPessoa = Envio("2.000"); porPessoa["de_porPessoa"] = "sim";
+        Assert.Contains("erro=propostamudou", Para(await Mandar(n, $"{e}/orcamento/{som}/contrato", porPessoa)));
         foreach (var nome in new[] { "Som", "Foto" }) { var i = await Item(n, e, nome); Assert.Equal((JsonValueKind.Null, 90_000), (i.GetProperty("contratado").ValueKind, i.GetProperty("previsto").GetInt64())); }
         Assert.NotEqual("Escolhido", S(await Um(n, e, "DJ Léo"), "situacao"));
         Assert.Contains("aviso=salvo", Para(await Mandar(n, $"{e}/orcamento/{som}/contrato", Envio("2.000"))));
         Assert.Equal((200_000, "Escolhido"), ((await Item(n, e, "Som")).GetProperty("contratado").GetInt64(), S(await Um(n, e, "DJ Léo"), "situacao")));
+    }
+
+    [Theory]
+    [InlineData("mudou")]
+    [InlineData("sumiu")]
+    public async Task Contrato_que_gravou_sem_resposta_nao_depende_mais_da_proposta(string oQue)
+    {
+        var (n, e) = await site.Casal("Dona");
+        Para(await Mandar(n, e + "/orcamento", new() { ["categoria"] = "Festa", ["descricao"] = "Som", ["previsto"] = "900" }));
+        var som = S(await Item(n, e, "Som"), "id");
+        Para(await Mandar(n, e + "/fornecedores", Campos("DJ Léo", "2.000", item: som)));
+        var (dj, rota) = (S(await Um(n, e, "DJ Léo"), "id"), $"{e}/orcamento/{som}/contrato");
+        Dictionary<string, string> Envio(int valor)
+        {
+            var c = Plano(valor, 0, 1, "2089-01-31");
+            (c["antes"], c["ficou"]) = ("", $"{valor * 100}|||;{valor * 100},2089-01-31,,");
+            (c["fornecedor"], c["de_preco"], c["de_porFora"], c["de_porPessoa"]) = (dj, "2.000", "0", "nao");
+            return c;
+        }
+        Assert.Contains("aviso=salvo", Para(await Mandar(n, rota, Envio(2000))));   // gravou, e a resposta se perdeu
+        if (oQue == "mudou") Para(await Mandar(n, $"{e}/fornecedores/{dj}/proposta", new() { ["preco"] = "2.500" }));
+        else Para(await Mandar(n, $"{e}/fornecedores/{dj}/excluir", []));
+        // Sem dizer do envio perdido, continua sendo um conflito. Dizendo, a correção vale.
+        var corrige = Envio(1900);
+        Assert.Contains("erro=mudoupagamento", Para(await Mandar(n, rota, corrige)));
+        corrige["semResposta"] = JsonSerializer.Serialize(new[] { Envio(2000) });
+        Assert.Contains("aviso=salvo", Para(await Mandar(n, rota, corrige)));
+        Assert.Equal(190_000, (await Item(n, e, "Som")).GetProperty("contratado").GetInt64());
     }
 
     [Fact]

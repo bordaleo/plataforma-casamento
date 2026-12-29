@@ -85,7 +85,7 @@ export default function Mesas(p) {
 }
 
 function Salao({ d, s, agir, fazer, abrir, ir, avisar, versao, seletor }) {
-  const [foco, setFoco] = useState(null), [marcados, setQuem] = useState(null), [arrumar, setArrumar] = useState(false), [pondo, setPondo] = useState([]), [busca, setBusca] = useState(''), [todosNomes, setTodosNomes] = useState(false), [separados, setSeparados] = useState([]), mapa = useRef(null), maquete = useRef(null), envio = useRef({}), lado = useRef(null), barra = useRef(null), [fila] = useState(criarFila), quemAgora = useRef(null), indo = useRef(new Set()), ficaramFora = useRef([]);
+  const [foco, setFoco] = useState(null), [marcados, setQuem] = useState(null), [arrumar, setArrumar] = useState(false), [porMesa, setPorMesa] = useState(null), [pondo, setPondo] = useState([]), [busca, setBusca] = useState(''), [todosNomes, setTodosNomes] = useState(false), [separados, setSeparados] = useState([]), mapa = useRef(null), maquete = useRef(null), envio = useRef({}), lado = useRef(null), barra = useRef(null), [fila] = useState(criarFila), quemAgora = useRef(null), indo = useRef(new Set()), ficaramFora = useRef([]);
   useFoco(lado);
   // A fila guarda o estado mais novo; cada envio é calculado com ele na hora em que sai.
   fila.ver(d); const mandar = (caminho, campos, opcoes) => fila.mandar(fazer, caminho, campos, opcoes);
@@ -242,7 +242,7 @@ function Salao({ d, s, agir, fazer, abrir, ir, avisar, versao, seletor }) {
               {filaEmPe()}</div>}
         </aside>
       </div>
-      {!arrumar && <details className="recolhido mesa-por-mesa" open={!faltam || undefined}><summary>Ver mesa por mesa</summary><ul>{pecas.filter(temLugares).map((m) => { const gente = s0.gente(m.id).map((o) => o.pessoa), livres = m.lugares - gente.length, c = cabem.get(m.id);
+      {!arrumar && <details className="recolhido mesa-por-mesa" open={porMesa ?? !faltam}><summary onClick={(e) => { e.preventDefault(); setPorMesa(!(porMesa ?? !faltam)); }}>Ver mesa por mesa</summary><ul>{pecas.filter(temLugares).map((m) => { const gente = s0.gente(m.id).map((o) => o.pessoa), livres = m.lugares - gente.length, c = cabem.get(m.id);
         return <li key={m.id} data-mesa={m.id} data-alvo={levando?.alvo?.mesaId === m.id ? '' : undefined}><header><h3>{m.nome}</h3><span>{livres ? `${livres} ${livres === 1 ? 'livre' : 'livres'}` : 'Cheia'}</span></header><div className="na-mesa">{gente.map((p) => nomeSolto(p))}</div>
           {quem ? c?.cabem === 'parte' ? <p>{c.texto}.</p> : c?.cabem === 'todos' && <button type="button" className="botao" onClick={() => sentarNaMesa(quem, m.id)}>Sentar aqui</button> : <button type="button" className="elo" onClick={() => { setFoco(m.id); mapa.current.scrollIntoView({ block: 'start' }); }}>Ver no salão</button>}
           {um && <details className="qual-cadeira"><summary>{livres ? 'Escolher a cadeira' : 'Trocar com alguém daqui'}</summary><ol>{Array.from({ length: m.lugares }, (_, k) => { const p = ocupadas.get(chaveDe(m.id, k))?.pessoa; return <li key={k}><button type="button" disabled={p?.id === um} onClick={() => sentar(um, m.id, k)}>{k + 1}<span>{p?.nome ?? 'livre'}</span></button></li>; })}</ol></details>}</li>; })}</ul></details>}

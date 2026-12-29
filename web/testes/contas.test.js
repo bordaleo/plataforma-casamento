@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { conferirSaldo, fluxo, pagaPeloBanco, lerReais, pontuar, maiorQueCabe, pagamentos, parcelar, podemosFechar, seFosseHoje, situacao, mesesRestantes, historico, projetar, taxaDoMes } from '../src/lib/contas.js';
+import { conferirSaldo, fluxo, pagaPeloBanco, lerEditando, lerReais, temPontoDaPessoa, maiorQueCabe, pagamentos, parcelar, podemosFechar, seFosseHoje, situacao, mesesRestantes, historico, projetar, taxaDoMes } from '../src/lib/contas.js';
 import { casal, itens, parcelasDoCartorio, ritmo } from '../src/lib/exemplo.js';
 import { agirNoExemplo } from '../src/lib/agir-no-exemplo.js';
 import { painelDeExemplo } from '../src/lib/painel-exemplo.js';
@@ -209,8 +209,19 @@ test('dividir em mais vezes nunca passa das 24 que a tela oferece', () => {
   }
 });
 
-test('mais um algarismo em um valor com pontos refaz os pontos', () => {
-  for (const [texto, antes, fica] of [['7.4000', '7.400', '74.000'], ['7.40', '7.400', '740'], ['74.0000', '74.000', '740.000'], ['17.400', '7.400', '17.400'], ['7.4000,50', '7.400,50', '74.000,50'], ['1.000.0000', '1.000.000', '10.000.000'], ['7.5', '7', '7.5'], ['7.400a', '7.400', '7.400a'], ['', '7.400', ''], ['.400', '7.400', '400'], ['0.500', '1.500', '500']]) assert.equal(pontuar(texto, antes), fica, `${antes} > ${texto}`);
+test('mexer em um valor com pontos vale pelos algarismos, sem tocar no texto', () => {
+  // Cada linha: o texto depois de cada tecla, começando pelo que a tela mostrava, e o valor em reais no fim.
+  for (const [passos, vale] of [
+    [['7.000', '.000', '8.000'], 8000], [['10.000', '0.000', '20.000'], 20000], [['20.500', '0.500', '30.500'], 30500], [['7.000', '.000'], 0],
+    [['7.400', '7.4000'], 74000], [['7.400', '7.40', '7.4', '7.'], 7], [['7.400', '7.40', '7.4', '7.45', '7.450'], 7450], [['7.400', '7400', '400'], 400],
+    [['7.400', '17.400'], 17400], [['1.000.000', '1.000.0000'], 10000000], [['7.400,50', '7.4000,50'], 74000.5], [['7.400', '7.400,', '7.400,5'], 7400.5],
+    [['7.400', '5', '5.', '5.0', '5.00', '5.000', '5.0000'], 50000],
+    [['7.400', '5', '50', '500', '5000', '5000.', '5000.5', '5000.50'], null], [['7', '7.', '7.5'], null], [['7.400', '7.400.', '7.400.5'], null], [['7.400', '7..400'], null], [['7.400', '7.400a'], null], [['7.400', ''], null],
+  ]) {
+    let dela = false; for (let n = 1; n < passos.length; n++) dela = temPontoDaPessoa(passos[n], passos[n - 1], dela);
+    assert.equal(lerEditando(passos.at(-1), dela), vale == null ? null : vale * 100, passos.join(' > '));
+  }
+  for (const [colado, vale] of [['5000.50', null], ['7.40', null], ['7.5', null], ['5.000', 500000], ['5000', 500000], ['5.000,50', 500050]]) assert.equal(lerEditando(colado, temPontoDaPessoa(colado, '7.400', false, true)), vale, `colar ${colado}`);
 });
 test('o que haverá no banco no dia parte do que há hoje, e não do que já foi pago', () => {
   const d = { hoje: '2026-06-10', evento: { meta: 0, data: '2027-07-10', porMes: 50000, rende: 'NaoRende' }, aportes: [{ quem: 'A', valor: 1000000, data: '2026-01-10', tipo: 'Inicial' }], itens: [{ id: 'j', nome: 'Jantar', previsto: 0, contratado: 600000, nomes: [], minimo: 1, parcelas: [{ id: 'p', numero: 1, valor: 600000, vencimento: '2026-06-01', pagoEm: '2026-06-01' }] }] };

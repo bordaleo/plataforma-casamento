@@ -13,11 +13,24 @@ export function lerReais(texto) {
   return Number.isSafeInteger(c) ? c : null;
 }
 
-/** Quem mexe em "7.400" escreve um algarismo a mais ou a menos, e não os pontos: "7.4000" vira "74.000". Só refaz os pontos de um texto que já os tinha no lugar. */
-export function pontuar(texto, antes) {
+/**
+ * Quem mexe em "7.400" escreve ou apaga algarismos, e não os pontos: no meio da edição, "7.4000" é 74.000 e ".000" ainda espera o primeiro algarismo.
+ * Isso só vale enquanto os pontos são os que a tela pôs. O ponto que a pessoa escreveu ou colou pode ser de centavos ("5000.50"), e aí vale a regra de sempre.
+ */
+export const lerEditando = (texto, pontoDaPessoa) => {
   const [inteiro, ...resto] = texto.split(',');
-  if (!/^\d{1,3}(\.\d{3})+$/.test(String(antes).split(',')[0]) || !/^[\d.]*\d[\d.]*$/.test(inteiro)) return texto;
-  return [inteiro.replaceAll('.', '').replace(/^0+(?=\d)/, '').replace(/\B(?=(\d{3})+$)/g, '.'), ...resto].join(',');
+  return lerReais(!pontoDaPessoa && /^[\d.]*\d[\d.]*$/.test(inteiro) ? [inteiro.replaceAll('.', ''), ...resto].join(',') : texto);
+};
+
+/** Verdade se há no texto um ponto que a pessoa escreveu ou colou. Com todos os pontos no lugar certo, tanto faz quem os pôs. `antes` é o texto de antes desta tecla. */
+export function temPontoDaPessoa(texto, antes, jaTinha, colou) {
+  if (!texto.includes('.') || /^\d{1,3}(\.\d{3})+(,\d*)?$/.test(texto)) return false;
+  if (jaTinha || colou) return true;
+  let i = 0, f = 0;
+  const cabe = Math.min(texto.length, antes.length);
+  while (i < cabe && texto[i] === antes[i]) i++;
+  while (f < cabe - i && texto.at(-1 - f) === antes.at(-1 - f)) f++;
+  return texto.slice(i, texto.length - f).includes('.');
 }
 
 /**

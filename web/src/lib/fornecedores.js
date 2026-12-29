@@ -43,7 +43,7 @@ export function escolher(d, f) {
   return aplicar({ ...d, fornecedores: d.fornecedores.map((x) => (x.id === f.id ? { ...x, situacao: 'Escolhido' } : x.itemId === f.itemId && x.situacao === 'Escolhido' ? { ...x, situacao: 'Conversando' } : x)) }, f);
 }
 /** Fechar a partir de uma proposta: a janela já conta o item como ele fica com ela, e o servidor escolhe e registra no mesmo envio. O preço que a tela mostrava vai junto. */
-export const daProposta = (f) => ({ fornecedor: f.id, de_preco: emReais(f.preco), de_porFora: emReais(f.porFora) });
+export const daProposta = (f) => ({ fornecedor: f.id, de_preco: emReais(f.preco), de_porFora: emReais(f.porFora), de_porPessoa: f.porPessoa ? 'sim' : 'nao' });
 /** A proposta vira o valor do item. Sem lista, o preço por pessoa não troca um total que já existe. */
 export const aplicar = (d, f) => comLista({ ...d, itens: d.itens.map((i) => {
   if (i.id !== f.itemId || i.contratado != null || f.preco == null) return i;

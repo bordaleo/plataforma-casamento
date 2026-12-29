@@ -389,10 +389,12 @@ public static class RotasDeEvento
             // A outra pessoa mudou qualquer coisa deste pagamento enquanto esta janela estava aberta: nada se perde calado.
             // "ficou" é o retrato que cada envio deixaria: se um deles gravou e a resposta se perdeu, quem mudou foi esta mesma janela.
             if (campos["antes"].ToString() != RetratoDe(i) && !Visto.SemResposta(campos).Any(x => x["ficou"].ToString() is { Length: > 0 } ficou && ficou == RetratoDe(i))) return Voltar(pagina, "erro", "mudoupagamento");
-            if (daProposta)
+            // Com contrato, a proposta já entrou por um envio desta janela cuja resposta se perdeu: o que mudou nela depois não desfaz o que foi assinado.
+            if (daProposta && i.Contratado is null)
             {
                 if (await db.Fornecedores.FirstOrDefaultAsync(x => x.Id == deQuem && x.ItemId == id) is not { } dela) return Results.NotFound();
-                if (Visto.Mudou(campos, "preco", dela.Preco, -1m) || Visto.Mudou(campos, "porFora", dela.PorFora, -1m)) return Voltar(pagina, "erro", "propostamudou");
+                if (Visto.Mudou(campos, "preco", dela.Preco, -1m) || Visto.Mudou(campos, "porFora", dela.PorFora, -1m)
+                    || campos.ContainsKey("de_porPessoa") && (campos["de_porPessoa"] == "sim") != dela.PorPessoa) return Voltar(pagina, "erro", "propostamudou");
                 await RotasDosFornecedores.Escolher(db, dela, i);
             }
             var pagasEm = i.Parcelas.Where(p => p.PagoEm is not null).ToDictionary(p => p.Id, p => p.PagoEm!.Value);
