@@ -24,6 +24,8 @@ export function Parcelas({ lista, hoje, marcar, nome }) {
 function Plano({ d, s, item, nome, plano, agir }) {
   // O pagamento como estava quando a janela abriu: se a outra pessoa mexer nele, o servidor recusa em vez de apagar o que ela fez.
   const novo = !item, porPessoa = item?.porPessoa > 0, [p, setP] = useState(() => comPlano(abrirPlano(item, d.hoje), d.hoje, plano)), c = calcularPlano(p, d.hoje), por = (x) => setP((a) => ({ ...a, ...x }));
+  // Quem já tinha anotado isto vê o que anotou; em um pagamento novo, é opcional e fica recolhido.
+  const [maisAberto] = useState(() => !!p.forma || p.juros !== 'nao');
   const [comoAbriu] = useState(() => rascunhoDe(abrirPlano(item, d.hoje), d.hoje)), temFeitas = c.feitas.length > 0, marcou = c.faltam.some((x) => x.pagoEm);
 
   // A conta inteira com este pagamento dentro, antes de salvar.
@@ -62,9 +64,11 @@ function Plano({ d, s, item, nome, plano, agir }) {
       <div className="lado-a-lado"><label>{temFeitas ? 'Vencimento da próxima' : 'Vencimento da primeira'}<input type="date" value={p.primeira} onChange={(e) => por({ primeira: e.target.value })} required /><small>As outras vencem no mesmo dia dos meses seguintes.</small></label>
         {(!temFeitas || c.entrada > 0) && <Valor titulo="Entrada" dica="Deixem em branco se não houve." value={p.entrada} onChange={(e) => por({ entrada: e.target.value })} placeholder="0" />}</div>
       {c.entrada > 0 && <label>Dia da entrada<input type="date" value={p.entradaEm} onChange={(e) => por({ entradaEm: e.target.value })} required /></label>}</>}
+    <details className="mais-do-pagamento" open={maisAberto}><summary>{c.comJuros ? 'Por onde e se tem juros' : 'Por onde pagam'}</summary><div>
     <Fichas titulo="Por onde?" nome="forma" valor={p.forma} mudar={(v) => por({ forma: v })} opcoes={Object.entries(formas).map(([k, f]) => [k, f.nome])} />
     {c.comJuros && <><Fichas titulo="Tem juros?" nome="juros" valor={p.juros} mudar={(v) => por({ juros: v })} opcoes={[['nao', 'Sem juros'], ['sim', 'Com juros']]} />
       {p.juros === 'sim' && <><Valor titulo="Quanto custaria tudo à vista?" dica="Com ele, a gente calcula os juros." value={p.aVista} onChange={(e) => por({ aVista: e.target.value })} placeholder="1.350" />{c.jurosSemPreco && <p className="miudo" role="status">Sem esse preço, os juros não ficam anotados. O resto do pagamento é salvo do mesmo jeito.</p>}{c.juros?.aMais > 0 && <p className="aviso" role="status">Parcelado, vocês pagam <strong>{reais(c.juros.aMais)} a mais</strong>: {c.juros.porcento.toLocaleString('pt-BR')}% no total{c.juros.aoMes != null && <>, ou cerca de <strong>{c.juros.aoMes.toLocaleString('pt-BR', { maximumFractionDigits: 1 })}% ao mês</strong></>}.{c.juros.aoMes != null && <small>Contando a entrada no dia da compra ou, sem entrada, a primeira parcela um mês depois.</small>}</p>}</>}</>}
+    </div></details>
     {p.modo === 'parcelas' && c.faltam.length > 0 && <fieldset className="escolhas"><legend>{temFeitas ? 'Pagaram mais alguma?' : 'Quais já foram pagas?'}</legend><p className="miudo">{!p.marcas && marcou ? 'As que já venceram vieram marcadas. Toquem para mudar.' : 'Toquem em cada parcela que vocês já pagaram.'}</p>
       <Parcelas lista={c.faltam} hoje={d.hoje} marcar={(x, _, sim) => setP((a) => marcarParcela(a, d.hoje, x.chave, sim))} />
       {p.ajustes ? <><ol className="uma-a-uma">{p.ajustes.map((a, k) => <li key={a.chave}><span>{k + 1}ª</span><span className="com-cifra">R$<input inputMode="decimal" aria-label={`Valor da ${k + 1}ª parcela`} value={a.valor} onChange={(e) => setP((x) => ajustarParcela(x, a.chave, 'valor', e.target.value))} required /></span><input type="date" aria-label={`Vencimento da ${k + 1}ª parcela`} value={a.vencimento} onChange={(e) => setP((x) => ajustarParcela(x, a.chave, 'vencimento', e.target.value))} required />
