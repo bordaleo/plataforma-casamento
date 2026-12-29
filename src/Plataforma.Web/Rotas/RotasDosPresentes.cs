@@ -140,11 +140,15 @@ public static partial class RotasDosPresentes
             await arquivo.CopyToAsync(memoria, ct);
             var bytes = memoria.ToArray();
             if (Imagem.Tipo(bytes) is null) return Erro(eventoId, "foto");
-            if (await fotos.Tentar(eventoId, bytes, id, registro, ct) is not { } foto) return Erro(eventoId, "fotofora");
-            p.Foto = foto;
-            try { await db.SaveChangesAsync(CancellationToken.None); }
-            catch (DbUpdateConcurrencyException) { await faxina.Limpar(db, fotos, eventoId, id, IFotos.Presentes); return Results.NotFound(); }   // o presente saiu enquanto a foto subia
-            return Salvo(eventoId);
+            // A mesma trava do álbum: a faxina pode estar apagando a foto antiga de um presente que voltou com o mesmo número.
+            return (await RotasDoAlbum.UmaPorVez(eventoId, id, async () =>
+            {
+                if (await fotos.Tentar(eventoId, bytes, id, registro, ct) is not { } foto) return Erro(eventoId, "fotofora");
+                p.Foto = foto;
+                try { await db.SaveChangesAsync(CancellationToken.None); }
+                catch (DbUpdateConcurrencyException) { await faxina.Limpar(db, fotos, eventoId, id, IFotos.Presentes); return Results.NotFound(); }   // o presente saiu enquanto a foto subia
+                return Salvo(eventoId);
+            })).Valor ?? Erro(eventoId, "fotoocupada");
         }).WithMetadata(new RequestSizeLimitAttribute(Imagem.Maximo + 1024 * 1024));
 
         static async Task<IResult> Entregar(Guid id, HttpContext http, AppDb db, IFotos fotos, CancellationToken ct)

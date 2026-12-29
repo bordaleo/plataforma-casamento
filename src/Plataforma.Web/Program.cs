@@ -70,6 +70,7 @@ builder.Services.AddScoped<Codigos>();
 builder.Services.AddSingleton<Correio>();
 builder.Services.AddSingleton<FaxinaDeFotos>();
 builder.Services.AddHostedService(s => s.GetRequiredService<FaxinaDeFotos>());
+builder.Services.AddSingleton<LimiteDeContaApagada>();
 builder.Services.AddSingleton<LimiteDeContato>();
 builder.Services.AddSingleton<LimiteDeContatoPorDia>();
 builder.Services.AddSingleton<LimiteDeContatoPorRedeNoDia>();

@@ -114,7 +114,7 @@ public static class RotasDoConvidado
             return Results.File(System.Text.Encoding.UTF8.GetBytes(ics), "text/calendar; charset=utf-8", "presente.ics");
         }).RequireRateLimiting("convidado");
 
-        var g = app.MapGroup("/c/{endereco}/{codigo}").RequireRateLimiting("convidado");
+        var g = app.MapGroup("/c/{endereco}/{codigo}").RequireRateLimiting("convidado").AddEndpointFilter<TentarDeNovo>();
 
         g.MapPost("/presenca", async (string endereco, string codigo, IFormCollection campos, HttpContext http, AppDb db, Relogio relogio) =>
         {
@@ -190,7 +190,7 @@ public static class RotasDoConvidado
             if (ja is not null) (ja.Partes, ja.Valor, ja.Mes, ja.Recado) = (partes, valor, mes, recado);
             else db.Add(new Promessa { Id = envio, PresenteId = id, ConviteId = c.Id, Partes = partes, Valor = valor, Mes = mes, Recado = recado });
             try { await db.SaveChangesAsync(); }
-            catch (DbUpdateException) { return Results.Conflict(); }
+            catch (DbUpdateException x) when (!TentarDeNovo.Foi(x, Npgsql.PostgresErrorCodes.ForeignKeyViolation)) { return Results.Conflict(); }   // o que saiu enquanto isso é visto na nova tentativa
             await t.CommitAsync();
             return Voltar(pagina, "aviso", "prometido");
         });

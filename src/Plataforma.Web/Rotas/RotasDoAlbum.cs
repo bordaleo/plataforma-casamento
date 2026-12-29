@@ -25,7 +25,7 @@ public static class RotasDoAlbum
     private static readonly System.Collections.Concurrent.ConcurrentDictionary<(Guid Evento, Guid Foto), bool> Mexendo = new();
 
     /// <summary>Uma mudança por vez para cada foto, contando a faxina. `Feito` é falso se alguém já está mexendo nela.</summary>
-    internal static async Task<(bool Feito, T? Valor)> UmaPorVez<T>(Guid eventoId, Guid? id, Func<Task<T>> f)
+    public static async Task<(bool Feito, T? Valor)> UmaPorVez<T>(Guid eventoId, Guid? id, Func<Task<T>> f)
     {
         var chave = (eventoId, id ?? Guid.Empty);
         if (!Mexendo.TryAdd(chave, true)) return (false, default);
@@ -63,8 +63,10 @@ public static class RotasDoAlbum
                     await faxina.Limpar(db, fotos, eventoId, id, IFotos.Album);
                     return Erro(eventoId, "fotofora");
                 }
-                var sobra = "sumiu";
-                await using (var t = await db.Database.BeginTransactionAsync(CancellationToken.None))
+                var (sobra, confirmando) = ("sumiu", false);
+                try
+                {
+                    await using var t = await db.Database.BeginTransactionAsync(CancellationToken.None);
                     if (await acesso.EsperarAVez())
                     {
                         if (await db.Album.AnyAsync(f => f.Id == id)) return Salvo(eventoId);
@@ -72,10 +74,13 @@ public static class RotasDoAlbum
                         if (sobra == "")
                         {
                             db.Add(new FotoDoAlbum { Id = id, Endereco = endereco, Proporcao = int.TryParse(campos["proporcao"], out var p) ? Math.Clamp(p, 100, 10_000) : 1000, Ordem = (await db.Album.MaxAsync(f => (int?)f.Ordem) ?? 0) + 1 });
-                            try { await db.SaveChangesAsync(CancellationToken.None); await t.CommitAsync(CancellationToken.None); return Salvo(eventoId); }
+                            try { await db.SaveChangesAsync(CancellationToken.None); confirmando = true; await t.CommitAsync(CancellationToken.None); return Salvo(eventoId); }
                             catch (DbUpdateException) { sobra = "fotofora"; }
                         }
                     }
+                }
+                // O banco caiu no meio. Se foi ao confirmar, a foto pode ter entrado, e aí o arquivo fica.
+                catch (Exception x) when (!confirmando) { registro.LogError(x, "A foto subiu e não entrou: {Motivo}", x.Message); sobra = "fotofora"; }
                 // Não entrou no convite: o arquivo que já subiu não pode ficar ocupando espaço.
                 await faxina.Limpar(db, fotos, eventoId, id, IFotos.Album);
                 return sobra == "sumiu" ? Results.NotFound() : Erro(eventoId, sobra);

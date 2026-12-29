@@ -113,7 +113,7 @@ public static class RotasDeEvento
             await db.Entry(evento).Collection(e => e.Membros).Query().Include(m => m.Usuario).LoadAsync();
             correio.MandarATodos(evento.Membros.Where(m => m.UsuarioId != usuarioId).Select(m => m.Usuario!.Email), "Alguém entrou na conta de vocês", $"Oi.\n\n{quem} entrou agora na conta do casamento pelo link de convite e pode ver e mudar tudo.\n\nSe não era para entrar, abram o {marca.Value.Nome}, vão em Ajustes e tirem essa pessoa. Quem pode fazer isso é {evento.QuemTira()}. Depois confiram a chave Pix em Presentes. Trocar a senha só resolve se alguém entrou com a conta de um de vocês.");
             return Voltar($"/e/{evento.Id}", "aviso", "entrou");
-        }).RequireAuthorization().RequireRateLimiting("conta");
+        }).RequireAuthorization().RequireRateLimiting("conta").AddEndpointFilter<TentarDeNovo>();
 
         var g = app.MapGroup("/e/{eventoId:guid}").RequireAuthorization().AddEndpointFilter<SomenteMembros>();
 

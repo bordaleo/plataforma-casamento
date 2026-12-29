@@ -25,9 +25,15 @@ public class FaxinaDeFotos(IServiceScopeFactory escopos, TimeProvider tempo, ILo
         db.ChangeTracker.Clear();   // uma gravação que falhou não vai junto
         var falta = new FotoPorApagar { EventoId = eventoId, FotoId = id, Grupo = grupo, Desde = tempo.GetUtcNow().UtcDateTime };
         db.Add(falta);
-        await db.SaveChangesAsync(CancellationToken.None);
-        if (await fotos.TentarApagar(eventoId, id, grupo, registro)) { falta.Saiu = true; await db.SaveChangesAsync(CancellationToken.None); }
+        var anotada = await Gravar();   // com o banco fora do ar também tenta apagar: é a única chance desta foto
+        if (await fotos.TentarApagar(eventoId, id, grupo, registro) && anotada) { falta.Saiu = true; await Gravar(); }
         Avisar();
+
+        async Task<bool> Gravar()
+        {
+            try { await db.SaveChangesAsync(CancellationToken.None); return true; }
+            catch (Exception x) { registro.LogError(x, "A lista de fotos por apagar não gravou: {Motivo}", x.Message); db.ChangeTracker.Clear(); return false; }
+        }
     }
 
     protected override async Task ExecuteAsync(CancellationToken ct)

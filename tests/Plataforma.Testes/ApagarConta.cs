@@ -175,7 +175,7 @@ public class ApagarConta(SiteComPlanos site) : IClassFixture<SiteComPlanos>
         var n = site.Abrir();
         var email = await n.CriarConta("Solta");
         await site.NoBanco(db => db.Users.Where(u => u.Email == email).ExecuteUpdateAsync(s => s.SetProperty(u => u.EmailConfirmed, false)));
-        Assert.Equal("/", await Apagar(n));
+        Assert.Equal("/?carta=nao", await Apagar(n));
         Assert.Equal(0, await site.NoBanco(db => db.Users.CountAsync(u => u.Email == email)));
 
         var fora = site.Abrir();
@@ -273,6 +273,144 @@ public class ApagarConta(SiteComPlanos site) : IClassFixture<SiteComPlanos>
         var aviso = Assert.Single(await site.EmailsPara(dele, 3), t => t.Contains("apagou a própria conta"));   // os outros dois são das mudanças de Pix
         Assert.Contains("foi cancelada", aviso);
         Assert.DoesNotContain("Atenção", aviso);   // a que vale é de quem ficou
+        Assert.Contains("Continua valendo a que estava antes", aviso);
+
+        // Sem chave valendo, o aviso não pode dizer que outra continua.
+        var (outra, e2, id2, _) = await Cheio("Lia");
+        var (_, dela) = await Entra(site, outra, e2, "Rui");
+        await site.NoBanco(async db => { db.AbrirEvento(id2); db.Add(new ContaPix { Tipo = Plataforma.Nucleo.TipoDeChave.Email, Chave = "x", Nome = "Lia", PostaPor = await db.Membros.Where(m => m.EventoId == id2).OrderBy(m => m.EntrouEm).Select(m => m.UsuarioId).FirstAsync(), CriadaEm = DateTime.UtcNow, ValeEm = DateTime.UtcNow.AddHours(20) }); return await db.SaveChangesAsync(); });
+        Assert.Equal("/", await Apagar(outra));
+        aviso = Assert.Single(await site.EmailsPara(dela, 1), t => t.Contains("apagou a própria conta"));
+        Assert.Contains("não há nenhuma chave valendo", aviso);
+        Assert.DoesNotContain("Continua valendo", aviso);
+    }
+
+    [Fact]
+    public async Task O_ultimo_e_mail_so_vai_para_quem_confirmou_e_tem_teto()
+    {
+        async Task<string> CriarEApagar(string email, bool confirmado)
+        {
+            var n = site.Abrir();
+            await Pede(n, "/conta/criar", new() { ["nome"] = "Alguém", ["email"] = email, ["senha"] = Senha });
+            if (confirmado) await site.NoBanco(db => db.Users.Where(u => u.Email == email).ExecuteUpdateAsync(s => s.SetProperty(u => u.EmailConfirmed, true)));
+            return await Apagar(n);
+        }
+        var (estranho, minha) = ($"estranho{Guid.NewGuid():N}@exemplo.test", $"minha{Guid.NewGuid():N}@exemplo.test");
+        for (var i = 0; i < 3; i++) Assert.Equal("/?carta=nao", await CriarEApagar(estranho, false));
+        for (var i = 0; i < 3; i++) Assert.Equal("/", await CriarEApagar(minha, true));
+        Assert.Equal("/?carta=nao", await CriarEApagar(minha.Replace("@", "+outra@"), true));
+        await Task.Delay(500);
+        string[] Fim(string email) => [.. Directory.GetFiles(site.PastaDeEmails, "*.txt").Select(File.ReadAllText).Where(t => t.Contains(email) && t.Contains("foi apagada"))];
+        Assert.Empty(Fim(estranho));
+        Assert.Equal(3, Fim(minha).Length);
+    }
+
+    [Fact]
+    public async Task A_tela_de_uma_pessoa_nao_apaga_a_conta_de_outra()
+    {
+        var (n, e, _, _) = await Cheio("Marina");
+        var (_, dele) = await Entra(site, n, e, "Davi");
+        var tela = await Retrato(n);
+        await n.Enviar("/conta/sair", new());
+        await n.Enviar("/conta/entrar", new() { ["email"] = dele, ["senha"] = Senha });   // outra aba, com a mesma senha
+        Assert.Equal("/apagar-conta?erro=contamudou", await Apagar(n, tela));
+        Assert.Equal(1, await site.NoBanco(db => db.Users.CountAsync(u => u.Email == dele)));
+    }
+
+    [Fact]
+    public async Task O_convidado_que_escolhe_enquanto_a_conta_e_apagada_nunca_ve_um_erro()
+    {
+        for (var volta = 0; volta < 6; volta++)
+        {
+            var (n, _, id, _) = await Cheio("Iris");
+            var endereco = "c" + Guid.NewGuid().ToString("N")[..12];
+            var (presente, codigo) = await site.NoBanco(async db =>
+            {
+                await db.Eventos.Where(x => x.Id == id).ExecuteUpdateAsync(s => s.SetProperty(x => x.Endereco, endereco).SetProperty(x => x.Publicado, true));
+                return (await db.Presentes.IgnoreQueryFilters().Where(p => p.EventoId == id).Select(p => p.Id).SingleAsync(), await db.Convites.IgnoreQueryFilters().Where(c => c.EventoId == id).Select(c => c.Codigo).SingleAsync());
+            });
+            var (convidado, retrato) = (site.Abrir(), await Retrato(n));
+            await convidado.Token();
+            Task<string> apagar;
+            Task<(HttpStatusCode Status, string? Destino)> escolher;
+            await using (var escopo = site.Services.CreateAsyncScope())
+            {
+                // Com o casamento preso, os dois pedidos se encontram no mesmo ponto.
+                var db = escopo.ServiceProvider.GetRequiredService<Plataforma.Web.Dados.AppDb>();
+                await using var t = await db.Database.BeginTransactionAsync();
+                await db.Database.ExecuteSqlAsync($"select 1 from \"Eventos\" where \"Id\" = {id} for update");
+                apagar = Apagar(n, retrato);
+                await Task.Delay(400);
+                escolher = Escolher();
+                await Task.Delay(150);
+                await t.RollbackAsync();
+            }
+            async Task<(HttpStatusCode, string?)> Escolher() { var r = await convidado.Enviar($"/c/{endereco}/{codigo}/presentes/{presente}", new() { ["partes"] = "1", ["mes"] = "2080-01", ["id"] = Guid.NewGuid().ToString() }); return (r.Status, r.Destino); }
+            Assert.Equal("/", await apagar);
+            var r = await escolher;
+            Assert.True(r.Status == HttpStatusCode.NotFound || r.Destino?.Contains("aviso=prometido") == true, $"{r.Status} {r.Destino}");   // chegou depois, ou gravou antes e saiu junto
+            Assert.All(await Linhas(id), x => Assert.Equal(0, x.Value));
+        }
+    }
+
+    [Fact]
+    public async Task Aceitar_um_convite_com_a_propria_conta_sendo_apagada_nao_quebra()
+    {
+        var (dona, e, id, _) = await Cheio("Bia");
+        Assert.Contains("aviso=salvo", await Pede(dona, e + "/convite/novo", new()));
+        var codigo = await site.NoBanco(db => db.Eventos.Where(x => x.Id == id).Select(x => x.CodigoConvite).SingleAsync());
+        var n = site.Abrir();
+        await n.CriarConta("Xis");
+        var retrato = await Retrato(n);
+        Task<HttpStatusCode> aceitar;
+        await using (var escopo = site.Services.CreateAsyncScope())
+        {
+            var db = escopo.ServiceProvider.GetRequiredService<Plataforma.Web.Dados.AppDb>();
+            await using var t = await db.Database.BeginTransactionAsync();
+            await db.Database.ExecuteSqlAsync($"select 1 from \"Eventos\" where \"Id\" = {id} for update");
+            aceitar = Aceitar();
+            await Task.Delay(400);
+            Assert.Equal("/", await Apagar(n, retrato));
+            await t.RollbackAsync();
+        }
+        async Task<HttpStatusCode> Aceitar() => (await n.Enviar("/convite/" + codigo, new())).Status;
+        Assert.InRange((int)await aceitar, 300, 499);
+        Assert.Equal((1, codigo), await site.NoBanco(async db => (await db.Membros.CountAsync(m => m.EventoId == id), await db.Eventos.Where(x => x.Id == id).Select(x => x.CodigoConvite).SingleAsync())));   // o link não foi gasto
+    }
+
+    [Fact]
+    public async Task Foto_de_presente_espera_a_faxina_e_a_limpeza_tenta_mesmo_sem_banco()
+    {
+        var (n, e, id, _) = await Cheio("Nair");
+        var presente = await site.NoBanco(db => db.Presentes.IgnoreQueryFilters().Where(p => p.EventoId == id).Select(p => p.Id).SingleAsync());
+        await Plataforma.Web.Rotas.RotasDoAlbum.UmaPorVez(id, presente, async () => { Assert.EndsWith("erro=fotoocupada", await Mandar(n, $"{e}/presentes/{presente}/foto")); return true; });
+        Assert.Contains("aviso=salvo", await Mandar(n, $"{e}/presentes/{presente}/foto"));
+
+        var fotos = new FotosTeimosas { NoAr = true };
+        await using var fora = new Plataforma.Web.Dados.AppDb(new DbContextOptionsBuilder<Plataforma.Web.Dados.AppDb>().UseNpgsql("Host=127.0.0.1;Port=1;Database=x;Username=x;Timeout=2").Options);
+        await site.Services.GetRequiredService<FaxinaDeFotos>().Limpar(fora, fotos, id, presente, IFotos.Presentes);
+        Assert.Contains(IFotos.Nome(id, presente, IFotos.Presentes), fotos.Apagadas);
+    }
+
+    /// <summary>O arquivo que o PUBLICAR.md manda usar depois de restaurar uma cópia antiga do banco.</summary>
+    [Fact]
+    public async Task O_roteiro_de_apagar_de_novo_tira_so_o_que_era_da_pessoa()
+    {
+        var (dela, _, so, email) = await Cheio("Olivia");
+        var (dona, e, junto, _) = await Cheio("Tina");
+        Assert.Contains("aviso=salvo", await Pede(dona, e + "/convite/novo", new()));
+        var codigo = await site.NoBanco(db => db.Eventos.Where(x => x.Id == junto).Select(x => x.CodigoConvite).SingleAsync());
+        Assert.Contains("aviso=entrou", await Pede(dela, "/convite/" + codigo, new()));
+        var antes = await Linhas(junto);
+        var pasta = new DirectoryInfo(AppContext.BaseDirectory);
+        while (!Directory.Exists(Path.Combine(pasta!.FullName, "src", "Plataforma.Web"))) pasta = pasta.Parent;
+        var sql = await File.ReadAllTextAsync(Path.Combine(pasta.FullName, "src", "Plataforma.Web", "Dados", "apagar-de-novo.sql"));
+        var pessoa = await site.NoBanco(db => db.Users.Where(u => u.Email == email).Select(u => u.Id).SingleAsync());
+        await site.NoBanco(db => db.Database.ExecuteSqlRawAsync(sql.Replace(":'pessoa'", $"'{pessoa}'")));
+        Assert.All(await Linhas(so), x => Assert.Equal(0, x.Value));
+        antes["Membros"]--;
+        Assert.Equal(antes, await Linhas(junto));
+        Assert.Equal(0, await site.NoBanco(db => db.Users.CountAsync(u => u.Id == pessoa)));
     }
 
     private class RelogioDeTeste : TimeProvider

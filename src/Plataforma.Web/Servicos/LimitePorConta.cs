@@ -80,6 +80,9 @@ public class LimiteDeCodigosPorDia(TimeProvider tempo, IConfiguration config) : 
 /// <summary>Chutes por conta, e só por ela: errar em uma conta não pode travar o código certo de outra.</summary>
 public class LimiteDeTentativasDoCodigo(TimeProvider tempo) : LimitePorConta(tempo, 10, TimeSpan.FromHours(1));
 
+/// <summary>O último e-mail de quem apaga a conta, pela caixa de e-mail: criar e apagar de novo não vira um jeito de encher a caixa de ninguém.</summary>
+public class LimiteDeContaApagada(TimeProvider tempo) : LimitePorConta(tempo, 3, TimeSpan.FromDays(1));
+
 /// <summary>Mensagens da página de contato, pela rede de quem escreve.</summary>
 public class LimiteDeContato(TimeProvider tempo, IConfiguration config) : LimitePorConta(tempo, config.GetValue("Limites:ContatoPorHora", 5), TimeSpan.FromHours(1));
 
