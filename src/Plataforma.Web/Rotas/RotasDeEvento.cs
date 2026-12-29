@@ -147,7 +147,7 @@ public static class RotasDeEvento
             return Voltar($"/e/{eventoId}/ajustes", "aviso", "salvo");
         });
 
-        g.MapPost("/foto", async (Guid eventoId, IFormCollection campos, AcessoAoEvento acesso, AppDb db, IFotos fotos, ILogger<IFotos> registro, CancellationToken ct) =>
+        g.MapPost("/foto", async (Guid eventoId, IFormCollection campos, AcessoAoEvento acesso, AppDb db, IFotos fotos, FaxinaDeFotos faxina, ILogger<IFotos> registro, CancellationToken ct) =>
         {
             var arquivo = campos.Files["foto"];
             if (arquivo is null or { Length: 0 or > Imagem.Maximo }) return Voltar($"/e/{eventoId}/ajustes", "erro", "foto");
@@ -158,7 +158,7 @@ public static class RotasDeEvento
             if (await fotos.Tentar(eventoId, bytes, null, registro, ct) is not { } foto) return Voltar($"/e/{eventoId}/ajustes", "erro", "fotofora");
             acesso.Evento!.Foto = foto;
             try { await db.SaveChangesAsync(CancellationToken.None); }
-            catch (DbUpdateConcurrencyException) { await fotos.TentarApagar(eventoId, null, IFotos.Presentes, registro); return Results.NotFound(); }   // o casamento foi apagado enquanto a foto subia
+            catch (DbUpdateConcurrencyException) { await faxina.Limpar(db, fotos, eventoId, null, IFotos.Presentes); return Results.NotFound(); }   // o casamento foi apagado enquanto a foto subia
             return Voltar($"/e/{eventoId}/ajustes", "aviso", "salvo");
         }).WithMetadata(new RequestSizeLimitAttribute(Imagem.Maximo + 1024 * 1024));
 

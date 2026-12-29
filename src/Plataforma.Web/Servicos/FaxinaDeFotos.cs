@@ -17,6 +17,19 @@ public class FaxinaDeFotos(IServiceScopeFactory escopos, TimeProvider tempo, ILo
 
     public void Avisar() { try { aviso.Release(); } catch (SemaphoreFullException) { /* já foi avisada */ } }
 
+    /// <summary>
+    /// Um envio que não entrou no site. Apaga já e deixa na lista de qualquer jeito: o serviço pode responder "não existe" e só depois terminar de guardar a foto.
+    /// </summary>
+    public async Task Limpar(AppDb db, IFotos fotos, Guid eventoId, Guid? id, string grupo)
+    {
+        db.ChangeTracker.Clear();   // uma gravação que falhou não vai junto
+        var falta = new FotoPorApagar { EventoId = eventoId, FotoId = id, Grupo = grupo, Desde = tempo.GetUtcNow().UtcDateTime };
+        db.Add(falta);
+        await db.SaveChangesAsync(CancellationToken.None);
+        if (await fotos.TentarApagar(eventoId, id, grupo, registro)) { falta.Saiu = true; await db.SaveChangesAsync(CancellationToken.None); }
+        Avisar();
+    }
+
     protected override async Task ExecuteAsync(CancellationToken ct)
     {
         while (!ct.IsCancellationRequested)

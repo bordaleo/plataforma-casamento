@@ -122,14 +122,15 @@ public static partial class RotasDosPresentes
             if (p is null) return Results.NotFound();
             if (await db.Promessas.AnyAsync(x => x.PresenteId == id)) return Erro(eventoId, "promessa");
             db.Remove(p);
-            if (p.Foto is not null) db.Add(new FotoPorApagar { EventoId = eventoId, FotoId = id, Grupo = IFotos.Presentes, Desde = tempo.GetUtcNow().UtcDateTime });
+            // Também sem foto anotada: um envio pode ter chegado ao serviço e não ter voltado para cá.
+            db.Add(new FotoPorApagar { EventoId = eventoId, FotoId = id, Grupo = IFotos.Presentes, Desde = tempo.GetUtcNow().UtcDateTime });
             try { await db.SaveChangesAsync(); }
             catch (DbUpdateException) { return Erro(eventoId, "promessa"); }
             faxina.Avisar();
             return Salvo(eventoId);
         });
 
-        g.MapPost("/presentes/{id:guid}/foto", async (Guid eventoId, Guid id, IFormCollection campos, AppDb db, IFotos fotos, ILogger<IFotos> registro, CancellationToken ct) =>
+        g.MapPost("/presentes/{id:guid}/foto", async (Guid eventoId, Guid id, IFormCollection campos, AppDb db, IFotos fotos, FaxinaDeFotos faxina, ILogger<IFotos> registro, CancellationToken ct) =>
         {
             var p = await db.Presentes.FirstOrDefaultAsync(x => x.Id == id, ct);
             if (p is null) return Results.NotFound();
@@ -142,7 +143,7 @@ public static partial class RotasDosPresentes
             if (await fotos.Tentar(eventoId, bytes, id, registro, ct) is not { } foto) return Erro(eventoId, "fotofora");
             p.Foto = foto;
             try { await db.SaveChangesAsync(CancellationToken.None); }
-            catch (DbUpdateConcurrencyException) { await fotos.TentarApagar(eventoId, id, IFotos.Presentes, registro); return Results.NotFound(); }   // o presente saiu enquanto a foto subia
+            catch (DbUpdateConcurrencyException) { await faxina.Limpar(db, fotos, eventoId, id, IFotos.Presentes); return Results.NotFound(); }   // o presente saiu enquanto a foto subia
             return Salvo(eventoId);
         }).WithMetadata(new RequestSizeLimitAttribute(Imagem.Maximo + 1024 * 1024));
 

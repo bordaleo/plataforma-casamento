@@ -2,6 +2,7 @@ using System.Data;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
+using Npgsql;
 using Plataforma.Web.Dados;
 using Plataforma.Web.Dominio;
 using Plataforma.Web.Servicos;
@@ -42,19 +43,27 @@ public static class RotasDeApagarConta
             if (await ErroDaSenha(usuarios, limite, eu, campos) is { } erro) return Voltar(pagina, "erro", erro);
             var agora = tempo.GetUtcNow().UtcDateTime;
             var avisos = new List<(string?[] Para, string Texto)>();
-            bool apagouCasamento;
-            await using (var t = await db.Database.BeginTransactionAsync(IsolationLevel.ReadCommitted))
+            var apagouCasamento = false;
+            for (var vez = 1; ; vez++)
+                try { if (await Apagar() is { } recusa) return Voltar(pagina, "erro", recusa); break; }
+                // Um convidado escolhendo um presente no mesmo instante segura a linha que esta apaga. O banco solta um dos dois, e aqui basta tentar de novo.
+                catch (Exception x) when (vez < 4 && (x as PostgresException ?? x.InnerException as PostgresException)?.SqlState == PostgresErrorCodes.DeadlockDetected) { }
+
+            async Task<string?> Apagar()
             {
+                db.ChangeTracker.Clear(); avisos.Clear();
+                await using var t = await db.Database.BeginTransactionAsync(IsolationLevel.ReadCommitted);
                 // Primeiro os casamentos, sempre na mesma ordem, e depois a pessoa: ninguém entra, sai ou cria outro no meio.
                 foreach (var id in (await Meus(db, eu.Id)).Select(e => e.Id)) await db.Database.ExecuteSqlAsync($"select 1 from \"Eventos\" where \"Id\" = {id} for update");
                 await db.Database.ExecuteSqlAsync($"select 1 from \"AspNetUsers\" where \"Id\" = {eu.Id} for update");
                 var meus = await Meus(db, eu.Id);
-                if (campos["retrato"].ToString() != Retrato(meus)) return Voltar(pagina, "erro", "contamudou");
+                if (campos["retrato"].ToString() != Retrato(meus)) return "contamudou";
 
                 var sos = meus.Where(e => e.Outros.Length == 0).Select(e => e.Id).ToArray();
                 apagouCasamento = sos.Length > 0;
-                db.AddRange((await db.Eventos.Where(e => sos.Contains(e.Id) && e.Foto != null).Select(e => e.Id).ToListAsync()).Select(e => Foto(e, null, IFotos.Presentes)));
-                db.AddRange((await db.Presentes.IgnoreQueryFilters().Where(p => sos.Contains(p.EventoId) && p.Foto != null).Select(p => new { p.EventoId, p.Id }).ToListAsync()).Select(p => Foto(p.EventoId, p.Id, IFotos.Presentes)));
+                // Toda foto que pode existir lá, mesmo sem estar anotada aqui: um envio pode ter chegado ao serviço e não ter voltado.
+                db.AddRange(sos.Select(e => Foto(e, null, IFotos.Presentes)));
+                db.AddRange((await db.Presentes.IgnoreQueryFilters().Where(p => sos.Contains(p.EventoId)).Select(p => new { p.EventoId, p.Id }).ToListAsync()).Select(p => Foto(p.EventoId, p.Id, IFotos.Presentes)));
                 db.AddRange((await db.Album.IgnoreQueryFilters().Where(f => sos.Contains(f.EventoId)).Select(f => new { f.EventoId, f.Id }).ToListAsync()).Select(f => Foto(f.EventoId, f.Id, IFotos.Album)));
                 await db.SaveChangesAsync();
                 await db.Promessas.IgnoreQueryFilters().Where(p => sos.Contains(p.EventoId)).ExecuteDeleteAsync();   // elas seguram o presente e o convite
@@ -66,17 +75,19 @@ public static class RotasDeApagarConta
                     var tinhaBuffet = await db.Eventos.AnyAsync(x => x.Id == e.Id && x.CodigoDoBuffet != null);
                     await db.Eventos.Where(x => x.Id == e.Id).ExecuteUpdateAsync(s => s.SetProperty(x => x.CodigoConvite, (string?)null).SetProperty(x => x.CodigoDoBuffet, (string?)null));
                     var chaves = db.ContasPix.IgnoreQueryFilters().Where(c => c.EventoId == e.Id && c.SaiuEm == null);
-                    await chaves.Where(c => c.PostaPor == eu.Id && c.ValeEm > agora).ExecuteUpdateAsync(s => s.SetProperty(c => c.SaiuEm, agora));
+                    var trocaParou = await chaves.Where(c => c.PostaPor == eu.Id && c.ValeEm > agora).ExecuteUpdateAsync(s => s.SetProperty(c => c.SaiuEm, agora)) > 0;
                     var pixDela = await chaves.Where(c => c.ValeEm <= agora).OrderByDescending(c => c.ValeEm).Select(c => c.PostaPor).FirstOrDefaultAsync() == eu.Id;
                     var para = await db.Membros.Where(m => m.EventoId == e.Id && m.UsuarioId != eu.Id).Select(m => m.Usuario!.Email).ToArrayAsync();
                     avisos.Add((para, $"Oi.\n\n{eu.Nome} apagou a própria conta e não faz mais parte de {e.Nome}. Tudo o que vocês anotaram continua aí."
                         + (pixDela ? $"\n\nAtenção: a chave Pix que recebe os presentes agora foi posta por essa pessoa. Abra o {marca.Value.Nome}, confira a chave em Presentes e, se não for mais para usar, tire." : "")
+                        + (trocaParou ? "\n\nA troca da chave Pix que essa pessoa pediu foi cancelada. Continua valendo o que estava antes dela." : "")
                         + (tinhaBuffet ? "\n\nO link do buffet foi desligado, porque essa pessoa podia ter guardado. Crie outro em Mesas e mande ao buffet." : "")
                         + "\n\nO link para chamar alguém também não vale mais. Em Ajustes dá para criar outro."));
                 }
                 await db.Membros.Where(m => m.UsuarioId == eu.Id).ExecuteDeleteAsync();
                 await db.Users.Where(u => u.Id == eu.Id).ExecuteDeleteAsync();
                 await t.CommitAsync();
+                return null;
             }
             FotoPorApagar Foto(Guid evento, Guid? id, string grupo) => new() { EventoId = evento, FotoId = id, Grupo = grupo, Desde = agora };
 

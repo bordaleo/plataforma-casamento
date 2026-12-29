@@ -32,3 +32,5 @@ services:
         sync: false
       - key: Brevo__ApiKey
         sync: false
+      - key: Contato__Email
+        sync: false

@@ -127,7 +127,7 @@ public class ApagarConta(SiteComPlanos site) : IClassFixture<SiteComPlanos>
         var d = await Json(par, "/api" + e);
         Assert.Equal(JsonValueKind.Null, d.GetProperty("buffet").ValueKind);
         Assert.Null(await site.NoBanco(db => db.Eventos.Where(x => x.Id == id).Select(x => x.CodigoConvite).SingleAsync()));
-        var aviso = (await site.EmailsPara(dele)).Last();
+        var aviso = Assert.Single(await site.EmailsPara(dele, 2), t => t.Contains("apagou a própria conta"));   // o outro é da mudança de Pix
         Assert.Contains("Duda apagou a própria conta", aviso);
         Assert.Contains("chave Pix", aviso);
         Assert.Contains("link do buffet foi desligado", aviso);
@@ -231,6 +231,49 @@ public class ApagarConta(SiteComPlanos site) : IClassFixture<SiteComPlanos>
         Assert.DoesNotContain(Nome(ids[1]), fotos.Apagadas);
     }
 
+    [Fact]
+    public async Task Apagar_a_conta_enquanto_convidados_escolhem_presentes_da_certo()
+    {
+        for (var volta = 0; volta < 6; volta++)
+        {
+            var (n, _, id, _) = await Cheio("Iara");
+            var (presente, convite) = await site.NoBanco(async db => (await db.Presentes.IgnoreQueryFilters().Where(p => p.EventoId == id).Select(p => p.Id).SingleAsync(), await db.Convites.IgnoreQueryFilters().Where(c => c.EventoId == id).Select(c => c.Id).SingleAsync()));
+            var retrato = await Retrato(n);
+            // O mesmo que o convidado faz: segura o presente e, com ele na mão, grava a promessa, que precisa do casamento.
+            var segurou = new TaskCompletionSource();
+            var convidado = site.NoBanco(async db =>
+            {
+                db.AbrirEvento(id);
+                await using var t = await db.Database.BeginTransactionAsync();
+                await db.Database.ExecuteSqlAsync($"select 1 from \"Presentes\" where \"Id\" = {presente} for update");
+                segurou.SetResult();
+                await Task.Delay(400);
+                db.Add(new Promessa { PresenteId = presente, ConviteId = convite, Partes = 1, Valor = 100, Mes = new(2027, 6, 1) });
+                try { await db.SaveChangesAsync(); await t.CommitAsync(); return true; }
+                catch (DbUpdateException) { return false; }
+                catch (InvalidOperationException) { return false; }
+            });
+            await segurou.Task;
+            Assert.Equal("/", await Apagar(n, retrato));
+            await convidado;
+            Assert.All(await Linhas(id), x => Assert.Equal(0, x.Value));
+        }
+    }
+
+    [Fact]
+    public async Task Quem_fica_sabe_que_a_troca_do_pix_parou()
+    {
+        var (dona, e, _, _) = await Cheio("Eva");
+        var (par, dele) = await Entra(site, dona, e, "Ivo");
+        Dictionary<string, string> Chave(string x) => new() { ["acao"] = "guardar", ["tipo"] = "Email", ["chave"] = x, ["nome"] = "Ivo", ["senha"] = Senha };
+        Assert.Contains("aviso=", await Pede(par, e + "/pix", Chave("ivo@exemplo.test")));
+        Assert.Contains("aviso=", await Pede(dona, e + "/pix", Chave("eva@exemplo.test")));
+        Assert.Equal("/", await Apagar(dona));
+        var aviso = Assert.Single(await site.EmailsPara(dele, 3), t => t.Contains("apagou a própria conta"));   // os outros dois são das mudanças de Pix
+        Assert.Contains("foi cancelada", aviso);
+        Assert.DoesNotContain("Atenção", aviso);   // a que vale é de quem ficou
+    }
+
     private class RelogioDeTeste : TimeProvider
     {
         private TimeSpan passou;
@@ -264,8 +307,13 @@ public class ApagarConta(SiteComPlanos site) : IClassFixture<SiteComPlanos>
         Assert.Contains("true", pagina.Html);
         Assert.DoesNotContain("dono@", pagina.Html);
         Assert.Equal("/contato?erro=texto", await Pede(n, "/contato", Carta(mensagem: " ")));
-        foreach (var ruim in new[] { "sem arroba", "a@b.c, outro@exemplo.test", "Nome <a@exemplo.test>" }) Assert.Equal("/contato?erro=emailerrado", await Pede(n, "/contato", Carta(ruim)));
-        for (var i = 0; i < 5; i++) Assert.Equal("/contato?aviso=enviado", await Pede(n, "/contato", Carta(mensagem: "Linha 1\nLinha 2")));
+        foreach (var ruim in new[] { "sem arroba", "maria@gmail", "a@b.c, outro@exemplo.test", "Nome <a@exemplo.test>" }) Assert.Equal("/contato?erro=emailerrado", await Pede(n, "/contato", Carta(ruim)));
+        var repetida = Carta(mensagem: "Linha 1\nLinha 2");
+        repetida["id"] = Guid.NewGuid().ToString();
+        // A mesma carta, tocada de novo, também ao mesmo tempo, sai uma vez só.
+        Assert.All(await Task.WhenAll(Enumerable.Range(0, 4).Select(_ => Pede(n, "/contato", repetida))), r => Assert.Equal("/contato?aviso=enviado", r));
+        Assert.Single(servico.Saiu);
+        for (var i = 0; i < 4; i++) Assert.Equal("/contato?aviso=enviado", await Pede(n, "/contato", Carta(mensagem: "Outra " + i)));
         Assert.Equal("/contato?erro=contatodemais", await Pede(n, "/contato", Carta()));
         Assert.Equal(5, servico.Saiu.Count);
         Assert.Equal(("dono@exemplo.test", "visita@exemplo.test"), (servico.Saiu[0].Para, servico.Saiu[0].ResponderA));
@@ -273,6 +321,6 @@ public class ApagarConta(SiteComPlanos site) : IClassFixture<SiteComPlanos>
 
         await using var quebrado = site.WithWebHostBuilder(b => { b.UseSetting("Contato:Email", "dono@exemplo.test"); b.ConfigureTestServices(s => s.AddSingleton<IEnviaEmail>(new Correio(false))); });
         var q = new Navegador(quebrado.CreateClient(new() { AllowAutoRedirect = false }));
-        for (var i = 0; i < 7; i++) Assert.Equal("/contato?erro=contatofora", await Pede(q, "/contato", Carta()));   // o que não saiu não gasta a vez
+        for (var i = 0; i < 7; i++) Assert.Equal("/contato?erro=contatofora", await Pede(q, "/contato", Carta()));   // o que não saiu não gasta a vez nem fica como enviado
     }
 }

@@ -83,6 +83,9 @@ public class LimiteDeTentativasDoCodigo(TimeProvider tempo) : LimitePorConta(tem
 /// <summary>Mensagens da página de contato, pela rede de quem escreve.</summary>
 public class LimiteDeContato(TimeProvider tempo, IConfiguration config) : LimitePorConta(tempo, config.GetValue("Limites:ContatoPorHora", 5), TimeSpan.FromHours(1));
 
+/// <summary>A mesma rede fica com um quinto do dia: sozinha, ela não fecha o contato dos outros.</summary>
+public class LimiteDeContatoPorRedeNoDia(TimeProvider tempo) : LimitePorConta(tempo, 8, TimeSpan.FromDays(1));
+
 /// <summary>Teto do dia para o contato do site todo: a cota de e-mails é a mesma dos códigos e avisos.</summary>
 public class LimiteDeContatoPorDia(TimeProvider tempo) : LimitePorConta(tempo, 40, TimeSpan.FromDays(1));
 

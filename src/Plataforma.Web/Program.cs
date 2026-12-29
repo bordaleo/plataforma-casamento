@@ -72,6 +72,8 @@ builder.Services.AddSingleton<FaxinaDeFotos>();
 builder.Services.AddHostedService(s => s.GetRequiredService<FaxinaDeFotos>());
 builder.Services.AddSingleton<LimiteDeContato>();
 builder.Services.AddSingleton<LimiteDeContatoPorDia>();
+builder.Services.AddSingleton<LimiteDeContatoPorRedeNoDia>();
+builder.Services.AddSingleton<CartasDoContato>();
 builder.Services.AddHostedService(s => s.GetRequiredService<Correio>());
 if (Configuracao.UsaBrevo(config)) builder.Services.AddHttpClient<IEnviaEmail, EmailBrevo>(h => h.Timeout = TimeSpan.FromSeconds(10));
 else builder.Services.AddSingleton<IEnviaEmail, EmailEmArquivo>();

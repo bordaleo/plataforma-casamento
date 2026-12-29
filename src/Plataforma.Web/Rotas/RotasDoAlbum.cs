@@ -39,7 +39,7 @@ public static class RotasDoAlbum
         static IResult Salvo(Guid eventoId) => Voltar($"/e/{eventoId}", "aviso", "salvo");
         static IResult Erro(Guid eventoId, string erro) => Voltar($"/e/{eventoId}", "erro", erro);
 
-        g.MapPost("", async (Guid eventoId, IFormCollection campos, AcessoAoEvento acesso, AppDb db, Planos planos, IFotos fotos, FaxinaDeFotos faxina, TimeProvider tempo, ILogger<IFotos> registro, CancellationToken ct) =>
+        g.MapPost("", async (Guid eventoId, IFormCollection campos, AcessoAoEvento acesso, AppDb db, Planos planos, IFotos fotos, FaxinaDeFotos faxina, ILogger<IFotos> registro, CancellationToken ct) =>
         {
             if (!planos.TemAlbum(acesso.Evento!)) return Erro(eventoId, "plano");
             var arquivo = campos.Files["foto"];
@@ -60,7 +60,7 @@ public static class RotasDoAlbum
                 if (await fotos.Tentar(eventoId, bytes, id, registro, CancellationToken.None, IFotos.Album) is not { } endereco)
                 {
                     // Sem resposta, a foto pode ter chegado lá mesmo assim.
-                    await Limpar();
+                    await faxina.Limpar(db, fotos, eventoId, id, IFotos.Album);
                     return Erro(eventoId, "fotofora");
                 }
                 var sobra = "sumiu";
@@ -77,19 +77,10 @@ public static class RotasDoAlbum
                         }
                     }
                 // Não entrou no convite: o arquivo que já subiu não pode ficar ocupando espaço.
-                await Limpar();
+                await faxina.Limpar(db, fotos, eventoId, id, IFotos.Album);
                 return sobra == "sumiu" ? Results.NotFound() : Erro(eventoId, sobra);
             }
             finally { Mexendo.TryRemove((eventoId, id), out _); }
-
-            async Task Limpar()
-            {
-                if (await fotos.TentarApagar(eventoId, id, IFotos.Album, registro)) return;
-                db.ChangeTracker.Clear();   // uma gravação que falhou não vai junto
-                db.Add(new FotoPorApagar { EventoId = eventoId, FotoId = id, Grupo = IFotos.Album, Desde = tempo.GetUtcNow().UtcDateTime });
-                await db.SaveChangesAsync(CancellationToken.None);
-                faxina.Avisar();
-            }
         }).WithMetadata(new RequestSizeLimitAttribute(Imagem.Maximo + 1024 * 1024));
 
         g.MapPost("/{id:guid}/mover", async (Guid eventoId, Guid id, IFormCollection campos, AcessoAoEvento acesso, AppDb db) =>

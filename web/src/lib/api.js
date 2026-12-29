@@ -22,7 +22,7 @@ export async function enviar(caminho, campos = {}, repetindo = false) {
   let r;
   try { r = await fetch('/api' + caminho, { method: 'POST', body: corpo }); }
   catch { throw new Error('A conexão falhou. Podem tocar de novo: nada entra duas vezes.'); }
-  if (r.status === 401) throw new Error('A sessão terminou. Entrem de novo em outra aba e voltem aqui: o que está escrito continua.');
+  if (r.status === 401) throw Object.assign(new Error('A sessão terminou. Entrem de novo em outra aba e voltem aqui: o que está escrito continua.'), { status: 401 });
   if (r.status === 400 && !repetindo) {   // o código de segurança venceu: busca outro, se a conta ainda for a mesma
     const antes = dono;
     await pedir('/eu').catch(() => {});
