@@ -3,7 +3,6 @@ import { lerReais, reais } from '../../lib/contas.js';
 import { fotoDoItem, quemFaz, semFornecedor, tipos, totalDe, pessoasNaConta } from '../../lib/fornecedores.js';
 import { emReais, foraDoContrato, noDia } from '../../lib/frases.js';
 import { andamento, situacaoDaParte, tituloDaFesta } from '../../lib/pagamento.js';
-import { semPrefixo } from '../../lib/festa.js';
 import { Pt } from '../Marca.jsx';
 import PodemosFechar from '../PodemosFechar.jsx';
 import { Icone, Subir, Trilha, useFoco, ValorNaHora } from './pecas.jsx';
@@ -54,5 +53,5 @@ export function Fechar({ d, s, abrir }) {
   return <><header className="cabeca-da-tela no-vinho" ref={topo}><h1>Podemos fechar?</h1><p>Vejam aqui, antes de assinar, se uma proposta cabe no dinheiro de vocês. Nada é gravado.</p>
     {total != null ? <button className="quieto" onClick={() => setTotal(null)}>Outra proposta</button> : <><form className="proposta" onSubmit={(e) => { e.preventDefault(); if (lido > 0) setTotal(lido); else setErro('Escrevam só o valor, como 5.000.'); }}><label>De quanto é a proposta?<span className="com-cifra">R$<input inputMode="decimal" value={texto} onChange={(e) => { setTexto(e.target.value); setErro(''); }} aria-invalid={!!erro} placeholder="Ex.: 5.000" required /></span></label><p className="erro" role="alert">{erro}</p><button className="botao ouro">Fazer a conta</button></form>
       {prontas.length > 0 && <div className="sugestoes"><span>Ou usem uma daqui:</span>{prontas.slice(0, 8).map((x) => <button key={x.id} type="button" onClick={() => setTotal(x.valor)}>{x.nome}, {reais(x.valor)}</button>)}</div>}</>}</header>
-    {total != null && <><PodemosFechar key={total} noPainel nomes={semPrefixo(d.evento.nome)} outras={s.outras} combinado={d.evento.porMes > 0} semData={!d.evento.data} base={{ total, entrada: Math.round(total / 200) * 100, guardado: s.naConta, porMes: s.plano, meses: s.mesesDeCaixa, festa: s.ateLa }} /><p className="faixa">Fecharam? <button className="elo" onClick={() => abrir({ tipo: 'pagamento' })}>Registrar o pagamento</button></p></>}</>;
+    {total != null && <><PodemosFechar key={total} noPainel outras={s.outras} combinado={d.evento.porMes > 0} semData={!d.evento.data} base={{ total, entrada: Math.round(total / 200) * 100, guardado: s.naConta, porMes: s.plano, meses: s.mesesDeCaixa, festa: s.ateLa }} /><p className="faixa">Fecharam? <button className="elo" onClick={() => abrir({ tipo: 'pagamento' })}>Registrar o pagamento</button></p></>}</>;
 }

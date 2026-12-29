@@ -94,7 +94,7 @@ form.valor-na-hora { display: flex; gap: 6px; } form.valor-na-hora label { displ
 .filtros { display: flex; flex-wrap: wrap; gap: 8px; } .filtros button { min-height: 44px; padding: 0 18px; border: 0; border-radius: 99px; background: var(--chao); font-weight: 600; font-size: 16px; } .filtros [aria-pressed=true] { background: var(--vinho); color: var(--branco); }
 
 /* Podemos fechar? */
-.fechar[data-no-painel] { margin-inline: calc(var(--margem) * -1); margin-top: -24px; } .conteudo > .fechar .contrato { padding: 48px clamp(20px, 4vw, 64px) 48px var(--margem); } .conteudo > .fechar .veredito { padding: 48px var(--margem) 48px clamp(20px, 4vw, 64px); }
+.fechar[data-no-painel] { margin-top: 8px; padding: 0; background: none; }
 .cabeca-da-tela .proposta { display: flex; flex-wrap: wrap; align-items: end; gap: 12px; } .proposta label { display: grid; gap: 8px; font-weight: 600; } .proposta .com-cifra { width: 260px; min-height: 60px; font-size: 22px; color: var(--tinta); } .proposta .com-cifra input { width: 100%; border: 0; border-radius: 14px; font-weight: 650; } .proposta .com-cifra ::placeholder { color: var(--apagado); opacity: 1; } .proposta .botao { min-height: 60px; }
 
 /* Convidados */
@@ -180,7 +180,6 @@ fieldset.linha-de-cores { display: flex; flex-wrap: wrap; align-items: center; g
   .topo.do-sistema nav { position: fixed; z-index: 40; inset: auto 0 0; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 2px; padding: 6px 6px calc(6px + env(safe-area-inset-bottom)); background: var(--vinho); }
   .topo.do-sistema nav a { flex-direction: column; justify-content: center; gap: 2px; min-height: 56px; padding: 0; border-radius: 16px; font-size: 13px; } .do-sistema nav svg { display: block; } .topo.do-sistema:has(.topo-fim select) { grid-template-columns: 1fr auto; } .do-sistema .topo-fim:has(select) { display: contents; } .do-sistema .topo-fim select { grid-area: 2 / 1 / auto / -1; width: 100%; max-width: none; }
   .conteudo { padding-bottom: 120px; } .recado { bottom: 92px; }
-  .conteudo > .fechar :is(.contrato, .veredito) { padding: 36px var(--margem) !important; }
   .montar-site { grid-template-columns: minmax(0, 1fr); } .da-previa { display: flex; justify-content: center; margin-top: 18px; } .quieto.ver-previa { display: inline-flex; justify-self: end; } .ver-previa[data-mexeu] { position: sticky; z-index: 3; bottom: calc(92px + env(safe-area-inset-bottom)); min-height: 50px; background: var(--ouro); border-color: var(--ouro); color: var(--tinta); } .visuais { gap: 10px; }
   .grande-dia { grid-template-columns: minmax(0, 1fr); gap: 18px; min-height: 0; padding-top: 12px; padding-bottom: 88px; } .grande-dia-foto { justify-self: start; width: min(56vw, 300px); } .grande-dia-texto { order: 0; } .grande-dia h1 { margin: 12px 0 16px; } .grande-dia h1 strong { font-size: min(23vw, 150px); } .grande-dia-texto > p:not(.grande-dia-nomes) { font-size: 18px; }
   .portas li, .portas li:is(:nth-child(2), :nth-child(3)) { grid-column: 1 / -1; min-height: 270px; } .agora .botao { width: 100%; }

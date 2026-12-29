@@ -1,45 +1,38 @@
 import { useEffect, useState } from 'react';
 import { pedir } from '../lib/api.js';
 import { useCasalDoSite } from '../lib/casal-do-site.js';
-import { projetar, reais, seFosseHoje, taxaDoMes } from '../lib/contas.js';
+import { reais, taxaDoMes } from '../lib/contas.js';
+import { porMesParaTudo, tresMontes } from '../lib/duas-contas.js';
 import { itens as base } from '../lib/exemplo.js';
-import { Pt, useVar } from './Marca.jsx';
-import Regua from './Regua.jsx';
+import Degrau from './Degrau.jsx';
+import { Pt } from './Marca.jsx';
 
 const itens = base.map((i) => ({ ...i, contratado: false }));
-const total = itens.reduce((s, i) => s + i.valor, 0), porAlto = (c) => reais(Math.floor(c / 10000) * 10000);
-
 const FOTOS = { cartorio: 'maos-dadas', dj: 'pista-2', jantar: 'mesa-varal', foto: 'fotografa', roupa: 'corrida', salao: 'mesa-longa' };
+const MONTES = [['hoje', 'Já dá para pagar'], ['ate', 'Vai dar até a festa'], ['naoDa', 'Ainda falta dinheiro']];
 
-/** Cada parte da festa é uma foto. A cor entra com o que já dá hoje; o ouro, com o que ainda vai dar até o dia. */
-function Parte({ hoje, dia }) {
-  const parte = (c) => c.usado / c.item.valor, ref = useVar('--parte', parte(hoje)), dentro = useVar('--dia', parte(dia)), { id, nome, valor } = hoje.item;
-  const quando = hoje.estado === 'coberto' ? 'Dá para pagar hoje' : hoje.estado === 'em-parte' ? `Paga ${hoje.cobertas} convidados` : dia.estado === 'coberto' ? 'Vai dar até a festa' : dia.estado === 'em-parte' ? `Vai pagar ${dia.cobertas} convidados` : 'Vai faltar dinheiro';
-  const foto = `/fotos/${FOTOS[id]}-640.webp`;
-  return <li data-estado={hoje.estado === 'coberto' ? 'hoje' : hoje.usado ? 'em-parte' : dia.usado ? 'dia' : 'falta'} data-foto={id} ref={dentro}><div ref={ref} aria-hidden="true"><img src={foto} alt="" loading="lazy" /><img className="no-dia" src={foto} alt="" loading="lazy" /><img className="acesa" src={foto} alt="" loading="lazy" /></div><strong>{nome}</strong><small>{reais(valor)}</small><span>{quando}</span></li>;
-}
-
-/** Três réguas e seis fotos: a festa vai acendendo com o que têm hoje e com o que vão juntar. */
+/** Três perguntas e a festa dividida em três montes: o que dá hoje, o que vai dar e o que falta. */
 export default function QuantoJaDa() {
   const { valores: { guardado, porMes, meses }, mudar } = useCasalDoSite(), [taxas, setTaxas] = useState(null);
   useEffect(() => { pedir('/taxas').then((x) => setTaxas(x.taxas), () => {}); }, []);
   // Sem a taxa do dia, a conta segue sem rendimento em vez de inventar um.
-  const taxa = taxaDoMes({ rende: 'Cdi' }, taxas), dia = projetar({ guardado, caixa: guardado, porMes, meses, taxa }).at(-1);
-  const hoje = seFosseHoje(guardado, itens), festa = seFosseHoje(dia.junto, itens), falta = total - dia.junto;
+  const taxa = taxaDoMes({ rende: 'Cdi' }, taxas), m = tresMontes({ guardado, porMes, meses, taxa }, itens), paraTudo = m.falta > 0 ? porMesParaTudo({ guardado, meses, taxa }, itens) : null, dao = m.hoje.length + m.ate.length;
   const levar = () => { try { localStorage.conta = JSON.stringify({ guardado, porMes, meses, itens: itens.map(({ nome, valor, unidades }) => ({ nome, valor, unidades })) }); } catch { /* navegador sem armazenamento */ } };
   return (
     <section className="quanto" id="quanto-ja-da">
-      <h2>Arrastem e vejam a festa acender<Pt /></h2>
-      <div className="quanto-reguas">
-        <Regua nome="Já guardamos" valor={guardado / 100} min={0} max={60000} passo={100} mostrar={(v) => reais(v * 100)} mudar={(v) => mudar({ guardado: v * 100 })} />
-        <Regua nome="Guardamos por mês" valor={porMes / 100} min={0} max={8000} passo={50} mostrar={(v) => reais(v * 100)} mudar={(v) => mudar({ porMes: v * 100 })} />
-        <Regua nome="A festa é daqui a" valor={meses} min={1} max={36} mostrar={(v) => (v === 1 ? '1 mês' : `${v} meses`)} mudar={(v) => mudar({ meses: v })} />
+      <header><h2>O que o dinheiro de vocês já paga?</h2><p className="chamada">Troquem os números deste exemplo pelos de vocês.</p></header>
+      <div className="quanto-perguntas">
+        <Degrau nome="Quanto já guardaram?" dinheiro valor={guardado} max={6000000} passo={50000} mudar={(v) => mudar({ guardado: v })} />
+        <Degrau nome="Quanto guardam por mês?" dinheiro valor={porMes} max={3000000} passo={10000} mudar={(v) => mudar({ porMes: v })} />
+        <Degrau nome="Faltam quantos meses?" valor={meses} min={1} max={36} passo={1} unidade={meses === 1 ? 'mês' : 'meses'} mudar={(v) => mudar({ meses: v })} />
       </div>
-      <ul className="partes">{hoje.itens.map((c, n) => <Parte key={c.item.id} hoje={c} dia={festa.itens[n]} />)}</ul>
+      <p className="quanto-resposta" aria-live="polite">{m.falta === 0 ? <><b>Dá para a festa inteira<Pt /></b> Até o dia, o dinheiro chega para as {itens.length} partes.</> : <><b>{dao ? `Dá para ${dao} das ${itens.length} partes da festa` : 'Ainda não dá para nenhuma parte'}<Pt /></b> Para a festa inteira, faltariam uns {reais(Math.ceil(m.falta / 10000) * 10000)}.</>}</p>
+      <div className="montes">{MONTES.filter(([id]) => m[id].length).map(([id, nome]) => <section key={id} data-monte={id} data-quantos={m[id].length}>
+        <h3><svg viewBox="0 0 20 20" aria-hidden="true"><path d={id === 'hoje' ? 'm4.5 10.500 3.700 3.700L15.500 6' : id === 'ate' ? 'M10 4v6l4 2.500' : 'M4.5 10h11'} /></svg>{nome}</h3>
+        <ul>{m[id].map(({ item, nota }) => <li key={item.id} data-foto={item.id}><img src={`/fotos/${FOTOS[item.id]}-640.webp`} alt="" loading="lazy" /><strong>{item.nome}</strong><span>{reais(item.valor)}</span>{nota && <small>{nota}</small>}</li>)}</ul></section>)}</div>
       <div className="quanto-fim">
-        <p aria-live="polite">{falta > 0 ? <>No dia, vocês teriam uns <b>{porAlto(dia.junto)}</b>. Para a festa inteira, faltariam uns {reais(Math.ceil(falta / 10000) * 10000)}.</> : <>No dia, vocês teriam uns <b>{porAlto(dia.junto)}</b>. Dá para a festa inteira.</>}</p>
-        <a className="botao" href="/criar-conta" onClick={levar}>Começar com estes números</a>
-        <p className="miudo">Preços de exemplo, com jantar para 90 a R$ 160 por pessoa.{taxa > 0 && ' O valor do dia inclui um rendimento estimado a 100% do CDI, já sem imposto.'} O dinheiro continua no banco de vocês.</p>
+        <div className="acoes">{paraTudo && paraTudo <= Math.max(porMes * 2, 200000) && <button type="button" className="quieto" onClick={() => mudar({ porMes: paraTudo })}>E se guardássemos {reais(paraTudo)} por mês?</button>}<a className="botao" href="/criar-conta" onClick={levar}>Começar com estes números</a></div>
+        <p className="miudo">Preços de exemplo, com jantar para 90 pessoas, na ordem do que importa mais.{taxa > 0 && ' A conta inclui o que o dinheiro rende guardado no banco.'} O dinheiro continua no banco de vocês.</p>
       </div>
     </section>
   );

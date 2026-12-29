@@ -10,7 +10,7 @@ const duvidas = [
   ['Os dois usam a mesma conta?', 'Sim, sem pagar a mais. Um chama o outro por um link, e os dois veem e mudam os mesmos números.'],
 ];
 ---
-<section class="planos no-ouro" id="planos">
+<section class="planos no-vinho" id="planos">
   <PlanosDoSite hoje={hoje} client:load />
 </section>
-<section class="duvidas no-vinho" id="duvidas"><h2>Antes de vocês perguntarem<i class="pt">.</i></h2><div>{duvidas.map(([p, r]) => <details><summary>{p}</summary><p>{r}</p></details>)}</div></section>
+<section class="duvidas" id="duvidas"><h2>Antes de vocês perguntarem<i class="pt">.</i></h2><div>{duvidas.map(([p, r]) => <details><summary>{p}</summary><p>{r}</p></details>)}</div></section>
