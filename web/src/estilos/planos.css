@@ -14,7 +14,7 @@
 @media (max-width: 1020px) { .planos-lado-a-lado { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } .cartao-do-plano.no-vinho { grid-column: 1 / -1; } }
 @media (max-width: 680px) { .planos-lado-a-lado, .promessas-dos-planos { grid-template-columns: minmax(0, 1fr); } }
 /* A compra que espera pagamento, ou de que ainda dá para desistir. */
-.compra { display: grid; gap: 14px; justify-items: start; max-width: 720px; margin-top: 24px; padding: clamp(20px, 2.4vw, 32px); border-radius: var(--raio); background: var(--branco); color: var(--tinta); } .compra h2 { font-size: 26px; } .compra .botoes { flex-wrap: wrap; }
+.compra { display: grid; gap: 14px; justify-items: start; max-width: 720px; margin-top: 24px; padding: clamp(20px, 2.4vw, 32px); border-radius: var(--raio); background: var(--branco); color: var(--tinta); } .compra h2 { font-size: 26px; } .compra .botoes { flex-wrap: wrap; } .cabeca-da-tela .compra .quieto { border-color: var(--borda); color: var(--tinta); }
 /* Avisos de plano perto do que se está provando. */
 .do-plano { display: block; font-size: 13px; font-weight: 500; opacity: .8; }
 .pede-plano { margin: 0; padding: 14px 18px; border-radius: 14px; border: 1.5px solid var(--borda); background: var(--branco); color: var(--tinta); font-size: 17px; } .cabeca-da-tela .pede-plano { max-width: 38em; margin-top: 18px; border-color: transparent; } .pede-plano .elo { color: inherit; }
