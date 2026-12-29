@@ -76,3 +76,12 @@ test('o exemplo recusa e guarda como o servidor', () => {
   const depois = agir(d, `/convites/${v.id}`, { [`r_${v.pessoas[0].id}`]: 'NaoVai' }).convites[0];
   assert.deepEqual([depois.nome, depois.pessoas[0].nome, depois.pessoas[0].resposta], [v.nome, v.pessoas[0].nome, 'NaoVai']);
 });
+test('fechar a partir da proposta dá o mesmo que escolher antes e registrar depois', () => {
+  const base = agir(painelDeExemplo(), '/orcamento', { id: 'novo', descricao: 'Banda', previsto: '3.000' }), item = 'novo';
+  const f = { id: 'f9', itemId: item, nome: 'Buffet Bom', tipo: 'comida', preco: 30000, porPessoa: true, porFora: 0, situacao: 'Conversando', respostas: [] }, d = { ...base, fornecedores: [...base.fornecedores, f] };
+  const lista = paraEnviar(montarParcelas({ total: 300000, entrada: 0, entradaEm: null, vezes: 1, primeira: '2027-02-28' })), contrato = { lista, pessoas: '10' };
+  const junto = agir(d, `/orcamento/${item}/contrato`, { ...contrato, fornecedor: 'f9' }), separado = agir(agir(d, '/fornecedores/f9/escolher'), `/orcamento/${item}/contrato`, contrato);
+  const ver = (x) => { const { parcelas, ...i } = x.itens.find((y) => y.id === item); return [i, parcelas.map((p) => p.valor), x.fornecedores.find((y) => y.id === 'f9').situacao, situacao(x).orcado]; };
+  assert.deepEqual(ver(junto), ver(separado));
+  assert.deepEqual([ver(junto)[0].porPessoa, ver(junto)[0].contratadas, ver(junto)[2]], [30000, 10, 'Escolhido']);
+});

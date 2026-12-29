@@ -74,6 +74,47 @@ public class Fornecedores(Site site)
         Assert.Equal((null, 0, 100_000), await Conta());
     }
 
+    /// <summary>Fechar a partir da proposta tem de dar o mesmo que escolher antes e registrar depois, com o item já por pessoa ou com valor único.</summary>
+    [Theory]
+    [InlineData("", "160", "500", false)] [InlineData("", "160", "500", true)] [InlineData("5.000", "", "", false)] [InlineData("5.000", "", "", true)]
+    public async Task Fechar_a_partir_da_proposta_leva_o_preco_por_pessoa_novo(string previsto, string porPessoa, string fixo, bool escolheAntes)
+    {
+        var (n, e) = await site.Casal("Dona");
+        Para(await Mandar(n, e + "/convites", new() { ["lista"] = "A1, A2, A3, A4, A5\n\nB1, B2, B3, B4, B5" }));
+        Para(await Mandar(n, e + "/orcamento", new() { ["categoria"] = "Festa", ["descricao"] = "Jantar", ["previsto"] = previsto, ["porPessoa"] = porPessoa, ["fixo"] = fixo }));
+        var item = S(await Item(n, e, "Jantar"), "id");
+        foreach (var (nome, preco) in new[] { ("Buffet Bom", "300"), ("Buffet Velho", "250") }) { var c = Campos(nome, preco, item: item); c["porPessoa"] = "sim"; Para(await Mandar(n, e + "/fornecedores", c)); }
+        var (bom, velho) = (S(await Um(n, e, "Buffet Bom"), "id"), S(await Um(n, e, "Buffet Velho"), "id"));
+        Para(await Mandar(n, $"{e}/fornecedores/{velho}/escolher", []));
+        var rota = $"{e}/orcamento/{item}/contrato";
+        var envio = Plano(3000, 0, 1, "2089-01-31"); envio["pessoas"] = "10";
+        if (escolheAntes) Para(await Mandar(n, $"{e}/fornecedores/{bom}/escolher", []));
+        else (envio["fornecedor"], envio["de_preco"], envio["de_porFora"]) = (bom, "300", "0");
+        for (var k = 0; k < 2; k++) Assert.Contains("aviso=salvo", Para(await Mandar(n, rota, new(envio))));   // o segundo é o mesmo envio depois de uma queda
+        var i = await Item(n, e, "Jantar");
+        Assert.Equal((300_000, 30_000, 0, 10), (i.GetProperty("contratado").GetInt64(), i.GetProperty("porPessoa").GetInt64(), i.GetProperty("fixo").GetInt64(), i.GetProperty("contratadas").GetInt32()));
+        Assert.Equal(("Escolhido", "Conversando"), (S(await Um(n, e, "Buffet Bom"), "situacao"), S(await Um(n, e, "Buffet Velho"), "situacao")));
+        Para(await Mandar(n, e + "/convites", new() { ["lista"] = "C1, C2, C3, C4" }));
+        Assert.Equal((30_000, 10, 420_000), ((await Item(n, e, "Jantar")).GetProperty("porPessoa").GetInt64(), (await Item(n, e, "Jantar")).GetProperty("contratadas").GetInt32(), (await Item(n, e, "Jantar")).GetProperty("previsto").GetInt64()));
+    }
+
+    [Fact]
+    public async Task Contrato_de_proposta_que_mudou_ou_de_outro_item_nao_grava_nada()
+    {
+        var (n, e) = await site.Casal("Dona");
+        foreach (var nome in new[] { "Som", "Foto" }) Para(await Mandar(n, e + "/orcamento", new() { ["categoria"] = "Festa", ["descricao"] = nome, ["previsto"] = "900" }));
+        var (som, foto) = (S(await Item(n, e, "Som"), "id"), S(await Item(n, e, "Foto"), "id"));
+        Para(await Mandar(n, e + "/fornecedores", Campos("DJ Léo", "2.000", item: som)));
+        var dj = S(await Um(n, e, "DJ Léo"), "id");
+        Dictionary<string, string> Envio(string de) { var c = Plano(2000, 0, 1, "2089-01-31"); (c["fornecedor"], c["de_preco"], c["de_porFora"]) = (dj, de, "0"); return c; }
+        Assert.Contains("erro=propostamudou", Para(await Mandar(n, $"{e}/orcamento/{som}/contrato", Envio("1.800"))));
+        Assert.Equal(System.Net.HttpStatusCode.NotFound, (await Mandar(n, $"{e}/orcamento/{foto}/contrato", Envio("2.000"))).StatusCode);
+        foreach (var nome in new[] { "Som", "Foto" }) { var i = await Item(n, e, nome); Assert.Equal((JsonValueKind.Null, 90_000), (i.GetProperty("contratado").ValueKind, i.GetProperty("previsto").GetInt64())); }
+        Assert.NotEqual("Escolhido", S(await Um(n, e, "DJ Léo"), "situacao"));
+        Assert.Contains("aviso=salvo", Para(await Mandar(n, $"{e}/orcamento/{som}/contrato", Envio("2.000"))));
+        Assert.Equal((200_000, "Escolhido"), ((await Item(n, e, "Som")).GetProperty("contratado").GetInt64(), S(await Um(n, e, "DJ Léo"), "situacao")));
+    }
+
     [Fact]
     public async Task Sem_lista_o_preco_por_pessoa_nao_zera_o_item()
     {

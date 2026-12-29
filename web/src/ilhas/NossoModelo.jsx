@@ -1,5 +1,6 @@
 import '../estilos/visuais.css';
 import { useLayoutEffect, useRef, useState } from 'react';
+import { levarParaAConta } from '../lib/casal-do-site.js';
 import { reais } from '../lib/contas.js';
 import { ajustes, escreverVisual, lerVisual, pintar, umaIdeia } from '../lib/visuais.js';
 import Aparelho from './Aparelho.jsx';
@@ -13,7 +14,9 @@ const comeco = { ...lerVisual(''), visual: 'cor', cor: '#a99ac7', montagem: 'mol
 export default function NossoModelo() {
   const [v, setV] = useState(comeco), peca = useRef(null), p = usarPlanos(), trocar = (o) => setV((x) => ({ ...x, ...o }));
   useLayoutEffect(() => { pintar(peca.current, v); }, [v]);
-  const levar = () => { try { localStorage.modelo = escreverVisual(v); } catch { /* navegador sem armazenamento */ } };
+  // Quem mexeu no modelo e criou a conta por outro botão também o encontra lá.
+  const levar = () => levarParaAConta('modelo', () => escreverVisual(v));
+  useLayoutEffect(() => { if (v !== comeco) levar(); }, [v]);
   const opcoes = (qual, desenho) => <fieldset data-qual={qual}><legend>{ajustes[qual].nome}</legend><div>{ajustes[qual].opcoes.map(([id, nome]) => <label key={id}><input type="radio" name={`modelo-${qual}`} checked={v[qual] === id} onChange={() => trocar({ [qual]: id })} /><span>{desenho(id)}{nome}</span></label>)}</div></fieldset>;
   return (
     <section className="modelo" id="nosso-modelo" ref={peca}>

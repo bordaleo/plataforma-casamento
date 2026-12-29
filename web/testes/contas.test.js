@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { conferirSaldo, fluxo, pagaPeloBanco, lerReais, maiorQueCabe, pagamentos, parcelar, podemosFechar, seFosseHoje, situacao, mesesRestantes, historico, projetar, taxaDoMes } from '../src/lib/contas.js';
+import { conferirSaldo, fluxo, pagaPeloBanco, lerReais, pontuar, maiorQueCabe, pagamentos, parcelar, podemosFechar, seFosseHoje, situacao, mesesRestantes, historico, projetar, taxaDoMes } from '../src/lib/contas.js';
 import { casal, itens, parcelasDoCartorio, ritmo } from '../src/lib/exemplo.js';
 import { agirNoExemplo } from '../src/lib/agir-no-exemplo.js';
 import { painelDeExemplo } from '../src/lib/painel-exemplo.js';
@@ -207,4 +207,14 @@ test('dividir em mais vezes nunca passa das 24 que a tela oferece', () => {
     const s = podemosFechar({ guardado: 0, porMes: 200000, meses, total, entrada: 0, vezes: 3 }).saidas.find((x) => x.tipo === 'vezes');
     assert.ok(!s || s.valor <= 24, `${meses} meses, ${total}: ${s?.valor}`);
   }
+});
+
+test('mais um algarismo em um valor com pontos refaz os pontos', () => {
+  for (const [texto, antes, fica] of [['7.4000', '7.400', '74.000'], ['7.40', '7.400', '740'], ['74.0000', '74.000', '740.000'], ['17.400', '7.400', '17.400'], ['7.4000,50', '7.400,50', '74.000,50'], ['1.000.0000', '1.000.000', '10.000.000'], ['7.5', '7', '7.5'], ['7.400a', '7.400', '7.400a'], ['', '7.400', ''], ['.400', '7.400', '400'], ['0.500', '1.500', '500']]) assert.equal(pontuar(texto, antes), fica, `${antes} > ${texto}`);
+});
+test('o que haverá no banco no dia parte do que há hoje, e não do que já foi pago', () => {
+  const d = { hoje: '2026-06-10', evento: { meta: 0, data: '2027-07-10', porMes: 50000, rende: 'NaoRende' }, aportes: [{ quem: 'A', valor: 1000000, data: '2026-01-10', tipo: 'Inicial' }], itens: [{ id: 'j', nome: 'Jantar', previsto: 0, contratado: 600000, nomes: [], minimo: 1, parcelas: [{ id: 'p', numero: 1, valor: 600000, vencimento: '2026-06-01', pagoEm: '2026-06-01' }] }] };
+  const s = situacao(d); assert.equal(s.mesesDeCaixa, 13);
+  assert.deepEqual([s.caixa, s.noBancoNoDia, s.noDia], [400000, 1050000, 1650000]);
+  d.aportes = []; assert.equal(situacao(d).noBancoNoDia, 650000);   // sem dizer de onde veio, a conta parte do zero
 });

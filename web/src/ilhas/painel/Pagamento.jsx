@@ -21,7 +21,7 @@ export function Parcelas({ lista, hoje, marcar, nome }) {
       <span className="parcela-topo">{lista.length > 1 ? `${n + 1}ª` : 'Única'}<i aria-hidden="true">{paga && <Icone nome="certo" />}</i></span><b>{reais(p.valor)}</b><span>{semDia ? 'Falta a data' : `${paga ? 'Paga' : atrasada ? 'Venceu' : 'Vence'} ${diaCurto(p.pagoEm ?? p.vencimento, hoje)}`}</span></button></li>; })}</ol>;
 }
 
-function Plano({ d, s, item, nome, plano, registrou, agir }) {
+function Plano({ d, s, item, nome, plano, proposta, registrou, agir }) {
   // O pagamento como estava quando a janela abriu: se a outra pessoa mexer nele, o servidor recusa em vez de apagar o que ela fez.
   const novo = !item, porPessoa = item?.porPessoa > 0, [p, setP] = useState(() => comPlano(abrirPlano(item, d.hoje), d.hoje, plano)), c = calcularPlano(p, d.hoje), por = (x) => setP((a) => ({ ...a, ...x }));
   // Quem já tinha anotado isto vê o que anotou; em um pagamento novo, é opcional e fica recolhido.
@@ -39,8 +39,8 @@ function Plano({ d, s, item, nome, plano, registrou, agir }) {
     const ficou = retratoDe({ contratado: c.total, forma: p.forma, aVista: c.aVista, porPessoa: item?.porPessoa, contratadas: campos.pessoas ? Number(campos.pessoas) : item?.contratadas, parcelas: c.lista });
     const desfazer = item?.contratado == null ? undefined : () => agir(rota, { lista: paraEnviar(item.parcelas), antes: ficou, forma: item.forma ?? '', avista: item.aVista ? emReais(item.aVista) : '', ...(item.contratadas && { pessoas: item.contratadas }) }, { manter: true, recado: 'O pagamento voltou como estava.' });
     const recado = `${item?.nome ?? campos.descricao}: ${c.lista.length > 1 ? `${pagas} de ${c.lista.length} parcelas pagas` : pagas ? 'pago' : 'falta pagar'}. A conta já mudou.`;
-    await agir(rota, { id: campos.id, ficou, lista: paraEnviar(c.lista), antes: p.retrato, forma: p.forma, avista: aVista, ...(campos.pessoas && { pessoas: campos.pessoas }) }, { recado, desfazer });
-    await registrou?.(recado);
+    await agir(rota, { id: campos.id, ...proposta, ficou, lista: paraEnviar(c.lista), antes: p.retrato, forma: p.forma, avista: aVista, ...(campos.pessoas && { pessoas: campos.pessoas }) }, { recado, desfazer });
+    registrou?.();
   };
 
   // Antes de a pessoa mexer, a data e o jeito de pagar são só um palpite da janela: não é hora de alarme.
@@ -85,13 +85,13 @@ function Plano({ d, s, item, nome, plano, registrou, agir }) {
 }
 
 /** A janela de registrar: escolher a parte da festa e contar como ela é paga. Quem veio marcar uma parcela já encontra as próximas ali. */
-export function RegistrarPagamento({ d, s, item, nome, plano, registrou, agir, pagar }) {
+export function RegistrarPagamento({ d, s, item, nome, plano, proposta, registrou, agir, pagar }) {
   const [alvo, setAlvo] = useState(item?.id ?? (nome ? 'novo' : null)), abertos = d.itens.filter((i) => i.contratado == null);
   const escolhido = d.itens.find((i) => i.id === alvo);
-  if (item) return <Plano key={item.id} d={d} s={s} item={item} plano={plano} registrou={registrou} agir={agir} />;
+  if (item) return <Plano key={item.id} d={d} s={s} item={item} plano={plano} proposta={proposta} registrou={registrou} agir={agir} />;
   return <>
     {!alvo && s.abertas.length > 0 && <section className="contrato-do-item primeira-parte"><h3>É uma destas parcelas?</h3><ul className="contas">{s.abertas.slice(0, 3).map((p) => <li key={p.id}><div><strong>{p.item}</strong><span>{reais(p.valor)}, {quandoVence(d.hoje, p.vencimento)}</span></div><button type="button" className="botao" onClick={() => pagar(p.id, true)} aria-label={`Marcar como paga: ${p.item}, ${reais(p.valor)}`}>Já pagamos</button></li>)}</ul></section>}
     <div className="formulario"><fieldset className="escolhas"><legend>{!alvo && s.abertas.length ? 'Ou é algo novo:' : 'O que vocês fecharam?'}</legend><div className="fichas grandes">{abertos.map((i) => <label key={i.id}><input type="radio" name="alvo" checked={alvo === i.id} onChange={() => podeSair() && setAlvo(i.id)} /><span>{i.nome}</span></label>)}<label><input type="radio" name="alvo" checked={alvo === 'novo'} onChange={() => podeSair() && setAlvo('novo')} /><span>Outra coisa</span></label></div></fieldset></div>
-    {alvo && <Plano key={alvo} d={d} s={s} item={escolhido} nome={nome} plano={plano} agir={agir} />}
+    {alvo && <Plano key={alvo} d={d} s={s} item={escolhido} nome={nome} plano={plano} registrou={registrou} agir={agir} />}
   </>;
 }

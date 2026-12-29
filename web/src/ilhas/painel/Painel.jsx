@@ -95,8 +95,8 @@ export default function Painel() {
   const [recado, setRecado] = useState(null);   // { texto, desfazer }
   const [doSite, setDoSite] = useState(contaDoSite);   // os números montados no site que ainda não chegaram à conta
   useEffect(() => setJanela(null), [d?.evento.id]);   // uma janela aberta enquanto o outro casamento carregava é do anterior
-  const [ola, setOla] = useState(null);   // o casamento que está recebendo o aviso de primeiro acesso
-  useEffect(() => { if (d && !exemplo && !recado && mostrarBoasVindas(d)) setOla(d.evento.id); }, [d?.evento.id, !recado]);   // um recado na tela vem antes: a janela o cobriria
+  const [ola, setOla] = useState(null);   // { id, recado }: o casamento que está recebendo o aviso de primeiro acesso
+  useLayoutEffect(() => { if (d && !exemplo && mostrarBoasVindas(d)) setOla({ id: d.evento.id, recado: recado?.texto }); }, [d?.evento.id]);   // só quando o painel aparece
   const atual = useRef(null); atual.current = d;   // duas ações seguidas no exemplo partem sempre do último estado
   // A cara que o casal está provando, só o que mudou. Vale no painel inteiro, também nas outras telas, até salvar ou desistir.
   const [provas, setProvas] = useState({}), peca = useRef(null), caso = d?.evento.id, prova = provas[caso] ?? '', cara = lerCara(juntarVisual(d?.evento.cara, prova));
@@ -197,7 +197,7 @@ export default function Painel() {
         <Amparo key={`${d.evento.id} ${tela}`}><Tela d={d} s={s} cara={cara} prova={prova} provar={provar} enviando={enviandoCara} setEnviando={setEnviandoCara} abrir={setJanela} ir={(t) => { location.hash = t; }} agir={agir} fazer={(caminho, campos, opcoes) => agir(caminho, campos, opcoes).then(() => true, (x) => { setRecado({ texto: foraDaJanela[x.codigo] ?? x.message, calma: x.codigo in foraDaJanela }); return false; })} pagar={pagar} avisar={(texto) => setRecado({ texto })} /></Amparo>
       </main>
       <p className="recado" role="status" data-visivel={recado ? '' : undefined}>{recado?.texto}{recado?.desfazer && <> <button type="button" className="elo" onClick={() => Promise.resolve(recado.desfazer()).catch((x) => setRecado({ texto: x.message }))}>Desfazer</button></>}</p>
-      {ola === d.evento.id && !janela && <BoasVindas d={d} ir={(t) => { location.hash = t; }} fechar={() => setOla(null)} />}
+      {ola?.id === d.evento.id && !janela && <BoasVindas d={d} recado={ola.recado} ir={(t) => { location.hash = t; }} fechar={() => setOla(null)} />}
       <Janelas qual={janela} abrir={setJanela} d={d} s={s} eu={eu?.nome} ir={(t) => { setJanela(null); location.hash = t; }} fechar={() => setJanela(null)} agir={agir} pagar={pagar} sair={sair} avisar={(texto) => setRecado({ texto })} />
     </div>
   );

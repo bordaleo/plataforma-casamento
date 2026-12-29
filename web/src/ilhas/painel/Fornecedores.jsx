@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { lerReais, reais } from '../../lib/contas.js';
 import { contratos, direitos, perguntas } from '../../lib/perguntas.js';
-import { antecedencia, efeito, falarCom, fotoDoItem, frasesDoEfeito, mudouNaProposta, ondeProcurar, pedirIndicacao, pessoasNaConta, primeiraMensagem, propostaDe, quemFaz, quemProcurar, recadoDaEscolha, roteiro, semResposta, textoDasPerguntas, tipoDe, tipos, totalDe } from '../../lib/fornecedores.js';
+import { antecedencia, efeito, falarCom, fotoDoItem, frasesDoEfeito, mudouNaProposta, ondeProcurar, pedirIndicacao, pessoasNaConta, primeiraMensagem, propostaDe, quemFaz, quemProcurar, recadoDaEscolha, roteiro, semResposta, situacoes, textoDasPerguntas, tipoDe, tipos, totalDe } from '../../lib/fornecedores.js';
 import { reenvio } from '../../lib/reenvio.js';
 import { paraWhatsApp } from '../../lib/festa.js';
 import { dia, emReais } from '../../lib/frases.js';
@@ -26,7 +26,7 @@ function Opcao({ d, f, abrir, fazer }) {
   const pronto = !escolhido && total != null && (f.respostas.some((r) => r.r) || (f.reuniaoDia && f.reuniaoDia < d.hoje)), reuniao = () => abrir({ tipo: 'reuniao', id: f.id }), escolher = () => abrir({ tipo: 'escolher', id: f.id });
   const passar = (para) => fazer(`/fornecedores/${f.id}/situacao`, { para }, { recado: para === 'Descartado' ? `${f.nome} saiu da disputa. Fica guardado em “Não deu”.` : 'Anotado.', ...(para === 'Descartado' && { desfazer: () => fazer(`/fornecedores/${f.id}/situacao`, { para: f.situacao }) }) });
   return <li data-situacao={f.situacao}>
-    <div className="opcao-quem"><strong>{f.nome}</strong><p>{f.reuniaoDia >= d.hoje ? `Reunião em ${dia(f.reuniaoDia)}${f.reuniaoHora ? `, às ${f.reuniaoHora}` : ''}` : f.nota}</p></div>
+    <div className="opcao-quem"><strong>{f.nome}</strong>{!escolhido && <span className="marca-estado">{situacoes[f.situacao]}</span>}<p>{f.reuniaoDia >= d.hoje ? `Reunião em ${dia(f.reuniaoDia)}${f.reuniaoHora ? `, às ${f.reuniaoHora}` : ''}` : f.nota}</p></div>
     <div className="opcao-preco">{total != null ? <><b>{reais(total)}</b><p>{outroValor ? `Na festa está ${item.previsto ? reais(item.previsto) : 'sem valor'}` : e && !escolhido ? frasesDoEfeito(e)[0] : f.porPessoa ? `${reais(f.preco)} por pessoa` : f.porFora ? `${reais(f.porFora)} por fora` : ''}</p></> : f.preco != null ? <b>{reais(f.preco)} por pessoa</b> : <p>Ainda sem proposta</p>}</div>
     <div className="opcao-acoes">{escolhido && <span className="selo">Escolhido</span>}{outroValor ? <button className="botao" onClick={() => fazer(`/fornecedores/${f.id}/escolher`, {}, { recado: 'Valor mudado. A conta já acompanhou.' })}>Usar {reais(total)} na festa</button> : escolhido ? <button className="quieto" onClick={reuniao}>Ver as perguntas</button> : pronto ? <button className="botao" onClick={escolher}>Escolher</button> : <button className="botao" onClick={reuniao}>{f.respostas.some((r) => r.r) ? 'Continuar as perguntas' : 'Preparar a reunião'}</button>}
       <Mais nome={f.nome}><button type="button" onClick={() => abrir({ tipo: 'fornecedor', id: f.id })}>Editar</button>{(pronto || outroValor) && <button type="button" onClick={reuniao}>Ver as perguntas</button>}{!escolhido && !pronto && <button type="button" onClick={escolher}>Escolher</button>}{fala && <a href={falarCom(f.contato, primeiraMensagem(d, item.nome)).href} target="_blank" rel="noreferrer">Chamar no {fala.nome}</a>}

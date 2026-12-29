@@ -13,6 +13,13 @@ export function lerReais(texto) {
   return Number.isSafeInteger(c) ? c : null;
 }
 
+/** Quem mexe em "7.400" escreve um algarismo a mais ou a menos, e não os pontos: "7.4000" vira "74.000". Só refaz os pontos de um texto que já os tinha no lugar. */
+export function pontuar(texto, antes) {
+  const [inteiro, ...resto] = texto.split(',');
+  if (!/^\d{1,3}(\.\d{3})+$/.test(String(antes).split(',')[0]) || !/^[\d.]*\d[\d.]*$/.test(inteiro)) return texto;
+  return [inteiro.replaceAll('.', '').replace(/^0+(?=\d)/, '').replace(/\B(?=(\d{3})+$)/g, '.'), ...resto].join(',');
+}
+
 /**
  * A festa que o dinheiro guardado cobre: contratos primeiro, depois a ordem do casal, até o primeiro que não couber.
  * O que já foi pago (`pago`) é de cada contrato e não volta para a fila: só o que sobrou na conta é distribuído.
@@ -211,7 +218,7 @@ export function situacao({ evento, hoje, aportes, itens, taxas = null }, simulad
   const paraTudo = mesesDeCaixa && Number.isFinite(minimo) ? Math.max(minimo, (orcado - guardado - semOrigem - porFora) / mesesDeCaixa) : 0;
   return {
     guardado, pago, porFora, pagoDaqui, caixa, falta, meses, ritmo, abertas, orcado, doMes, plano, taxa, projecao, mesesDeCaixa, ateLa, outras,
-    rendeu: soma(aportes.filter((x) => tipo(x) === 'Rendimento')), rendePorMes: taxa == null ? null : Math.floor(Math.max(0, caixa) * taxa), noDia, faltaNoDia: Math.max(0, orcado - noDia - semOrigem - porFora),
+    rendeu: soma(aportes.filter((x) => tipo(x) === 'Rendimento')), rendePorMes: taxa == null ? null : Math.floor(Math.max(0, caixa) * taxa), noDia, noBancoNoDia: noDia - pagoDaqui + semOrigem, faltaNoDia: Math.max(0, orcado - noDia - semOrigem - porFora),
     paraAFesta: Math.max(0, Math.ceil(paraTudo / 1000) * 1000),
     linhas, furo, pior: furo && linhas.reduce((a, l) => (l.saldo < a.saldo ? l : a)), semOrigem, naConta,
     semPreco: daFesta.filter((i) => i.valor <= 0).length, foraDoContrato, aMais: soma(foraDoContrato, (i) => i.aMais * i.porPessoa), semNumero: daFesta.filter((i) => i.semNumero),

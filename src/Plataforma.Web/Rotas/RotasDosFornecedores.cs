@@ -41,6 +41,15 @@ public static class RotasDosFornecedores
             (i.PorPessoa, i.Fixo, i.Unidades) = (preco, x.PorFora, null);
     }
 
+    /// <summary>Marca quem vai fazer: o escolhido antes volta para a conversa, e a proposta vira o valor do item.</summary>
+    internal static async Task Escolher(AppDb db, Fornecedor x, ItemOrcamento i)
+    {
+        foreach (var outro in await db.Fornecedores.Where(y => y.ItemId == x.ItemId && y.Id != x.Id && y.Situacao == SituacaoDoFornecedor.Escolhido).ToListAsync())
+            outro.Situacao = SituacaoDoFornecedor.Conversando;
+        x.Situacao = SituacaoDoFornecedor.Escolhido;
+        await Aplicar(db, x, i);
+    }
+
     private static void Preencher(Formulario f, IFormCollection campos, Fornecedor x)
     {
         (x.Nome, x.Contato, x.Nota) = (f.Texto("nome", 120), f.TextoOpcional("contato", 120), f.TextoOpcional("nota", 2000));
@@ -185,10 +194,7 @@ public static class RotasDosFornecedores
             await using var t = await db.Database.BeginTransactionAsync();
             if (!await acesso.EsperarAVez()) return Results.NotFound();
             if (await db.Fornecedores.Include(x => x.Item).FirstOrDefaultAsync(x => x.Id == id) is not { } x) return Results.NotFound();
-            foreach (var outro in await db.Fornecedores.Where(y => y.ItemId == x.ItemId && y.Id != id && y.Situacao == SituacaoDoFornecedor.Escolhido).ToListAsync())
-                outro.Situacao = SituacaoDoFornecedor.Conversando;
-            x.Situacao = SituacaoDoFornecedor.Escolhido;
-            await Aplicar(db, x, x.Item!);
+            await Escolher(db, x, x.Item!);
             await db.SaveChangesAsync();
             await t.CommitAsync();
             return Salvo(eventoId);

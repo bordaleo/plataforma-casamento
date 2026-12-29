@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { pedir } from '../lib/api.js';
-import { useCasalDoSite } from '../lib/casal-do-site.js';
+import { levarParaAConta, contaDoSite, useCasalDoSite } from '../lib/casal-do-site.js';
 import { reais, taxaDoMes } from '../lib/contas.js';
 import { porMesParaTudo, tresMontes } from '../lib/duas-contas.js';
 import { itens as base } from '../lib/exemplo.js';
@@ -17,7 +17,9 @@ export default function QuantoJaDa() {
   useEffect(() => { pedir('/taxas').then((x) => setTaxas(x.taxas), () => {}); }, []);
   // Sem a taxa do dia, a conta segue sem rendimento em vez de inventar um.
   const taxa = taxaDoMes({ rende: 'Cdi' }, taxas), m = tresMontes({ guardado, porMes, meses, taxa }, itens), paraTudo = m.falta > 0 ? porMesParaTudo({ guardado, meses, taxa }, itens) : null, dao = m.hoje.length + m.ate.length;
-  const levar = () => { try { localStorage.conta = JSON.stringify({ guardado, porMes, meses, itens: itens.map(({ nome, valor, unidades }) => ({ nome, valor, unidades })) }); } catch { /* navegador sem armazenamento */ } };
+  // O toque guarda os números mesmo que ninguém tenha mudado nada: o botão diz "com estes números". O modelo do convite, se montaram um, vai junto.
+  const levar = () => levarParaAConta('conta', contaDoSite);
+  const partes = (n) => (n === itens.length ? 'a festa inteira' : `${n} das ${itens.length} partes da festa`), ja = m.hoje.length, guardando = porMes > 0 ? `Guardando ${reais(porMes)} por mês` : 'Só com o que já guardaram';
   return (
     <section className="quanto" id="quanto-ja-da">
       <header><h2>O que o dinheiro de vocês já paga?</h2><p className="chamada">Troquem o valor deste exemplo pelo de vocês.</p></header>
@@ -27,7 +29,7 @@ export default function QuantoJaDa() {
           <Degrau nome="Quanto guardam por mês?" dinheiro valor={porMes} max={5000000} passo={10000} mudar={(v) => mudar({ porMes: v })} />
           <Degrau nome="Faltam quantos meses?" valor={meses} min={1} max={36} passo={1} unidade={meses === 1 ? 'mês' : 'meses'} mudar={(v) => mudar({ meses: v })} /></div></details>
       </div>
-      <p className="quanto-resposta" aria-live="polite">{m.falta === 0 ? <><b>Dá para a festa inteira<Pt /></b> Até o dia, o dinheiro chega para as {itens.length} partes.</> : <><b>{dao ? `Dá para ${dao} das ${itens.length} partes da festa` : 'Ainda não dá para nenhuma parte'}<Pt /></b> Para a festa inteira, faltariam uns {reais(Math.ceil(m.falta / 10000) * 10000)}.</>}</p>
+      <p className="quanto-resposta" aria-live="polite"><b>{ja ? `Hoje já paga ${partes(ja)}` : 'Hoje ainda não paga nenhuma parte'}<Pt /></b>{ja < itens.length && <> {guardando}, até o dia {dao === ja ? 'continua assim' : `vai dar para ${dao === itens.length ? 'a festa inteira' : dao}`}.{m.falta > 0 && ` Para a festa inteira, faltariam uns ${reais(Math.ceil(m.falta / 10000) * 10000)}.`}</>}</p>
       <div className="montes">{MONTES.filter(([id]) => m[id].length).map(([id, nome]) => <section key={id} data-monte={id} data-quantos={m[id].length}>
         <h3><svg viewBox="0 0 20 20" aria-hidden="true"><path d={id === 'hoje' ? 'm4.5 10.500 3.700 3.700L15.500 6' : id === 'ate' ? 'M10 4v6l4 2.500' : 'M4.5 10h11'} /></svg>{nome}</h3>
         <ul>{m[id].map(({ item, nota }) => <li key={item.id} data-foto={item.id}><img src={`/fotos/${FOTOS[item.id]}-640.webp`} alt="" loading="lazy" /><strong>{item.nome}</strong><span>{reais(item.valor)}</span>{nota && <small>{nota}</small>}</li>)}</ul></section>)}</div>

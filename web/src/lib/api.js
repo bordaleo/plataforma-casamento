@@ -5,7 +5,7 @@ let token, dono;
 /** O que cada janela mandou e ficou sem resposta. A conexão pode ter caído depois de gravar: no envio seguinte isto vai junto, e o servidor sabe que quem mudou foi esta mesma pessoa. */
 const pendentes = new Map();
 const semAResposta = (texto) => Object.assign(new Error(texto), { semResposta: true });
-const deOutraPessoa = ['mudouaqui', 'mudouconvite', 'mudouproposta', 'mudoupagamento', 'jarespondido'];
+const deOutraPessoa = ['mudouaqui', 'mudouconvite', 'mudouproposta', 'propostamudou', 'mudoupagamento', 'jarespondido'];
 const compara = (campos) => campos.id && ('versao' in campos || 'ficou' in campos || Object.keys(campos).some((k) => k.startsWith('de_')));
 
 export async function pedir(caminho) {

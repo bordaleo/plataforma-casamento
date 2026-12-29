@@ -18,7 +18,7 @@ export default function Curva({ d, s }) {
   const mover = (e) => { const r = caixa.current.getBoundingClientRect(); setMira(Math.max(0, Math.min(n, Math.round(((e.clientX - r.left - 8) / (r.width - 16)) * n)))); };
   return (
     <figure className="curva">
-      <figcaption aria-hidden="true"><strong>{p.mes > 0 ? `cerca de ${porAlto(p.junto)}` : reais(p.junto)}</strong> <span>{p.mes === 0 ? (s.pagoDaqui > 0 ? 'juntados até hoje, contando o que já pagaram' : 'hoje') : rotulo(i)}{p.mes > 0 && ', se continuarem assim'}</span></figcaption>
+      <figcaption aria-hidden="true"><strong>{p.mes > 0 ? `cerca de ${porAlto(p.junto)}` : reais(p.junto)}</strong> <span>{p.mes === 0 ? (s.pagoDaqui > 0 ? 'juntados até hoje, contando o que já pagaram' : 'hoje') : rotulo(i)}{p.mes > 0 && `, se continuarem assim${s.pagoDaqui > 0 ? ', contando o que já pagaram' : ''}`}</span></figcaption>
       <div ref={caixa} onPointerMove={mover} onPointerDown={mover} onPointerLeave={() => setMira(null)}>
         {L > 0 && <svg width={L} height={A} aria-hidden="true">
           <path className="curva-area" d={`${linha(pontos, 0)}L${x(n)} ${A - BASE}L${x(0)} ${A - BASE}Z`} />

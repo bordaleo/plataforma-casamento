@@ -88,7 +88,8 @@ const rotas = [
   }],
   [/^\/orcamento$/, (d, c) => ({ ...d, itens: [...sem(d.itens, c.id), { id: c.id ?? novoId(), categoria: 'Festa', contratado: null, minimo: 1, parcelas: [], ...lerItem(c) }] })],
   [/^\/orcamento\/([^/]+)$/, (d, c, id) => ({ ...d, itens: trocar(d.itens, id, (i) => ({ ...i, ...lerItem(c) })) })],
-  [/^\/orcamento\/([^/]+)\/contrato$/, (d, c, id) => {
+  [/^\/orcamento\/([^/]+)\/contrato$/, (antes, c, id) => {
+    const quem = c.fornecedor && antes.fornecedores.find((f) => f.id === c.fornecedor && f.itemId === id), d = quem ? escolher(antes, quem) : antes;
     if (c.forma && !formas[c.forma]) falha('texto');
     const como = { forma: c.forma || null, aVista: c.avista ? dinheiro(c.avista) : null }, contratadas = (i) => (i.porPessoa == null ? null : c.pessoas ? inteiro(c.pessoas, 1, 5000, 'quantidade') : i.contratadas ?? null);
     const lista = c.lista ? JSON.parse(c.lista) : [];

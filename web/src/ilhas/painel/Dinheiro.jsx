@@ -29,7 +29,7 @@ function Simular({ d, s, porMes, mudar, fazer }) {
   const e = d.evento, sim = useDeferredValue(porMes), t = useMemo(() => situacao(d, sim), [d, sim]), mexeu = porMes !== (e.porMes || s.plano), teto = Math.max(500000, Math.ceil(s.plano * 2.5 / 100000) * 100000, s.paraAFesta);
   const combinar = () => fazer('/guardar', { porMes: emReais(porMes) }, { recado: `Combinado: ${reais(porMes)} por mês.` });
   const vai = !s.orcado ? null : t.pior ? 'Ainda não' : !t.faltaNoDia ? 'Vai' : t.faltaNoDia <= t.noDia / 3 ? 'Quase' : 'Ainda não';
-  return <div className="simular">{vai && <><h2>Vai dar para {s.semPreco ? 'o que já tem preço' : 'a festa inteira'}? <b>{vai}<Pt /></b></h2>{!t.pior && <Trilha parte={t.faltaNoDia ? t.noDia / (t.noDia + t.faltaNoDia) : 1} />}</>}<p role="status">{sim ? `Guardando ${reais(sim)} por mês, no dia` : 'Sem guardar mais nada, no dia'} vocês teriam uns <b>{porAlto(t.noDia)}</b>. {!s.orcado ? '' : t.pior ? `Mas ${fraseDaFalta(d.hoje, t)}.` : t.faltaNoDia ? `Faltariam uns ${reais(Math.ceil(t.faltaNoDia / 1000) * 1000)} para ${s.semPreco ? 'o que já tem preço' : 'a festa inteira'}.` : s.semPreco ? 'Dá para o que já tem preço.' : 'Dá para a festa inteira.'}</p>
+  return <div className="simular">{vai && <><h2>Vai dar para {s.semPreco ? 'o que já tem preço' : 'a festa inteira'}? <b>{vai}<Pt /></b></h2>{!t.pior && <Trilha parte={t.faltaNoDia ? t.noDia / (t.noDia + t.faltaNoDia) : 1} />}</>}<p role="status">{sim ? `Guardando ${reais(sim)} por mês, no dia` : 'Sem guardar mais nada, no dia'} vocês teriam uns <b>{porAlto(t.noBancoNoDia)}</b>{t.pagoDaqui > 0 && t.orcado > t.pago ? ' para pagar o que falta' : ''}. {!s.orcado ? '' : t.pior ? `Mas ${fraseDaFalta(d.hoje, t)}.` : t.faltaNoDia ? `Faltariam uns ${reais(Math.ceil(t.faltaNoDia / 1000) * 1000)} para ${s.semPreco ? 'o que já tem preço' : 'a festa inteira'}.` : s.semPreco ? 'Dá para o que já tem preço.' : 'Dá para a festa inteira.'}</p>
     <details><summary>E se guardarmos mais?</summary><div><Regua nome="Guardando por mês" valor={porMes / 100} min={0} max={teto / 100} passo={50} mostrar={(v) => reais(v * 100)} mudar={(v) => mudar(v * 100)} />
     <div className="botoes">{mexeu && porMes > 0 && <button className="botao ouro" onClick={combinar}>Combinar este valor</button>}{mexeu ? <button className="quieto" onClick={() => mudar(e.porMes || s.plano)}>Voltar ao que era</button> : s.faltaNoDia > 0 && s.paraAFesta > 0 && <button className="quieto" onClick={() => mudar(s.paraAFesta)}>Ver quanto paga {s.semPreco ? 'o que já tem preço' : 'a festa inteira'}</button>}</div></div></details></div>;
 }
@@ -69,7 +69,7 @@ function Compra({ d, i, abrir, marcar }) {
 export function Pagar({ d, s, pagar, ir, abrir }) {
   const topo = useRef(null); useFoco(topo, 'h1');
   // Nada muda de lugar depois do toque: a parcela marcada continua onde estava, já como paga, e o segundo toque não acerta a seguinte.
-  const [marcadas, setMarcadas] = useState([]), marcar = (id, sim) => { if (sim) setMarcadas((l) => [...l, id]); return pagar(id, sim); }, lista = proximasParaVer(d, marcadas);
+  const [marcadas, setMarcadas] = useState([]), marcou = d.itens.some((i) => i.parcelas.some((x) => x.pagoEm && marcadas.includes(x.id))), marcar = (id, sim) => { if (sim) setMarcadas((l) => [...l, id]); return pagar(id, sim); }, lista = proximasParaVer(d, marcadas);
   const inicio = new Date(d.hoje + 'T12:00:00'), { linhas, furo, pior } = s, passou = d.evento.data && d.evento.data < d.hoje, [todas, setTodas] = useState(false);
   // Só fala em combinado quando existe um, e só quando ainda dá tempo de guardar.
   const guardando = !s.mesesDeCaixa || !s.plano ? null : d.evento.porMes ? `guardando os ${reais(s.plano)} por mês` : `no ritmo dos últimos três meses, de ${reais(s.plano)} por mês`;
@@ -77,7 +77,7 @@ export function Pagar({ d, s, pagar, ir, abrir }) {
   const fechados = d.itens.filter((i) => i.contratado != null), p = s.abertas[0], livre = semParcelaAberta(s), de = p && d.itens.find((i) => i.id === p.itemId);
   const [ordem] = useState(() => [...fechados].sort((a, b) => (andamento(a, d.hoje).proxima?.vencimento ?? '9999').localeCompare(andamento(b, d.hoje).proxima?.vencimento ?? '9999')).map((i) => i.id));
   const ordenados = [...fechados].sort((a, b) => ordem.indexOf(a.id) - ordem.indexOf(b.id));   // o que acabou de ser registrado vem na frente
-  const jaPagamos = p && !marcadas.length, registrar = <button className={jaPagamos ? 'quieto' : 'botao ouro grande'} onClick={() => abrir({ tipo: 'pagamento' })}><Icone nome="mais" />Registrar pagamento</button>;
+  const jaPagamos = p && !marcou, registrar = <button className={jaPagamos ? 'quieto' : 'botao ouro grande'} onClick={() => abrir({ tipo: 'pagamento' })}><Icone nome="mais" />Registrar pagamento</button>;
   if (!fechados.length) return <header className="cabeca-da-tela no-vinho"><h1>O que vocês já fecharam?</h1><p>Anotem cada contrato ou compra: quanto foi, se foi no Pix ou em parcelas, e quando vence. O dinheiro de vocês se ajusta sozinho.</p><div className="botoes">{registrar}<button className="quieto" onClick={() => ir('fechar')}>Testar uma proposta antes</button></div></header>;
   return (
     <>

@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react';
 import { lerReais, reais } from '../../lib/contas.js';
-import { antecedencia, fotoDoItem, quemFaz, quemProcurar, semFornecedor, tipos, totalDe, pessoasNaConta } from '../../lib/fornecedores.js';
+import { antecedencia, daProposta, fotoDoItem, quemFaz, quemProcurar, semFornecedor, tipos, totalDe, pessoasNaConta } from '../../lib/fornecedores.js';
 import { emReais, foraDoContrato, noDia } from '../../lib/frases.js';
 import { andamento, situacaoDaParte, tituloDaFesta } from '../../lib/pagamento.js';
 import { Pt } from '../Marca.jsx';
@@ -52,19 +52,18 @@ export function Festa({ d, s, abrir, ir, fazer }) {
 
 /** O fornecedor que veio de outra tela já chega escolhido. */
 export const proposta = { fornecedor: null };
-export function Fechar({ d, s, abrir, agir, ir, avisar }) {
+const PRIMEIRAS = 6;
+export function Fechar({ d, s, abrir, ir }) {
   const n = pessoasNaConta(d), aberto = (id) => d.itens.find((i) => i.id === id && i.contratado == null);
-  const prontas = [...d.fornecedores.filter((f) => f.situacao !== 'Descartado' && aberto(f.itemId)).map((f) => ({ id: f.id, item: f.itemId, nome: f.nome, fornecedor: f.id, para: aberto(f.itemId).nome, valor: totalDe(f, n) })).filter((x) => x.valor),
+  const prontas = [...d.fornecedores.filter((f) => f.situacao !== 'Descartado' && aberto(f.itemId)).map((f) => ({ id: f.id, item: f.itemId, nome: f.nome, dela: daProposta(f), para: aberto(f.itemId).nome, valor: totalDe(f, n) })).filter((x) => x.valor),
     ...d.itens.filter((i) => i.contratado == null && i.previsto > 0 && !d.fornecedores.some((f) => f.itemId === i.id && f.situacao !== 'Descartado' && totalDe(f, n))).map((i) => ({ id: i.id, item: i.id, nome: i.nome, valor: i.previsto }))];
-  const [qual, setQual] = useState(() => { const id = proposta.fornecedor; proposta.fornecedor = null; return id; }), [avulsa, setAvulsa] = useState(null);
-  const x = prontas.find((y) => y.id === qual) ?? prontas[0] ?? avulsa, vistas = prontas.slice(0, 8); if (x && x !== avulsa && !vistas.includes(x)) vistas.push(x);
-  // Depois de registrar, a proposta já é contrato: marca quem vai fazer e mostra as parcelas, em vez de deixar a mesma conta aberta.
-  const registrou = async (recado) => {
-    if (x.fornecedor) await agir(`/fornecedores/${x.fornecedor}/escolher`, {}, { manter: true, recado }).catch(() => avisar(`O contrato foi registrado. Falta marcar ${x.nome} em Fornecedores.`));
-    ir('pagar');
-  };
+  const [qual, setQual] = useState(() => { const id = proposta.fornecedor; proposta.fornecedor = null; return id; }), [avulsa, setAvulsa] = useState(null), [todas, setTodas] = useState(false);
+  const x = qual === 'outra' ? avulsa : prontas.find((y) => y.id === qual) ?? prontas[0] ?? avulsa, vistas = todas ? prontas : prontas.slice(0, PRIMEIRAS); if (x && x !== avulsa && !vistas.includes(x)) vistas.push(x);
+  // Depois de registrar, a proposta já é contrato: mostra as parcelas, em vez de deixar a mesma conta aberta.
+  const registrou = () => ir('pagar');
   return <><header className="cabeca-da-tela no-vinho"><h1>Podemos fechar?</h1><p>Antes de assinar, vejam se a proposta cabe no dinheiro de vocês. Nada é gravado.</p>
-    {prontas.length > 1 && <fieldset className="qual-proposta"><legend>Qual proposta?</legend><div>{vistas.map((y) => <button key={y.id} type="button" aria-pressed={y.id === x.id} onClick={() => setQual(y.id)}><b>{y.nome}</b><small>{y.para ? `${y.para}, ` : ''}{reais(y.valor)}</small></button>)}</div></fieldset>}</header>
-    {x ? <PodemosFechar key={x.id} noPainel nome={x.nome} outras={s.outras} combinado={d.evento.porMes > 0} semData={!d.evento.data} combinar={(porMes) => abrir({ tipo: 'plano', porMes })} fechou={(plano) => abrir({ tipo: 'pagamento', id: aberto(x.item)?.id, plano, registrou })} base={{ total: x.valor, entrada: Math.round(x.valor / 200) * 100, guardado: s.naConta, porMes: s.plano, meses: s.mesesDeCaixa, festa: s.ateLa }} />
-      : <section className="cartao folha-solta"><Formulario botao="Ver se cabe" enviar={async ({ valor }) => { const v = lerReais(valor); if (!v || v < 10000) throw new Error('Escrevam o preço inteiro, a partir de R$ 100.'); setAvulsa({ id: 'avulsa', nome: 'O que pediram', valor: Math.min(v, 100000000) }); }}><label>De quanto é a proposta?<span className="com-cifra">R$<input name="valor" inputMode="decimal" autoComplete="off" placeholder="5.000" required /></span></label></Formulario></section>}</>;
+    {prontas.length > 0 && <fieldset className="qual-proposta"><legend>Qual proposta?</legend><div>{vistas.map((y) => <button key={y.id} type="button" aria-pressed={y === x} onClick={() => setQual(y.id)}><b>{y.nome}</b><small>{y.para ? `${y.para}, ` : ''}{reais(y.valor)}</small></button>)}
+      <button type="button" aria-pressed={qual === 'outra'} onClick={() => { setAvulsa(null); setQual('outra'); }}><b>Outra proposta</b><small>Escrever o preço</small></button></div>{prontas.length > PRIMEIRAS && <button type="button" className="elo" aria-expanded={todas} onClick={() => setTodas(!todas)}>{todas ? 'Mostrar menos' : `Ver as ${prontas.length}`}</button>}</fieldset>}</header>
+    {x ? <PodemosFechar key={x.id} noPainel nome={x.nome} outras={s.outras} combinado={d.evento.porMes > 0} semData={!d.evento.data} combinar={(porMes) => abrir({ tipo: 'plano', porMes })} fechou={(plano) => abrir({ tipo: 'pagamento', id: aberto(x.item)?.id, plano, proposta: x.dela, registrou })} base={{ total: x.valor, entrada: Math.round(x.valor / 200) * 100, guardado: s.naConta, porMes: s.plano, meses: s.mesesDeCaixa, festa: s.ateLa }} />
+      : <section className="cartao folha-solta"><Formulario botao="Ver se cabe" enviar={async ({ valor }) => { const v = lerReais(valor); if (!v || v < 10000) throw new Error('Escrevam o preço inteiro, a partir de R$ 100.'); setAvulsa({ id: 'avulsa', nome: 'O que pediram', valor: Math.min(v, 100000000) }); }}><label>De quanto é a proposta?<span className="com-cifra">R$<input name="valor" inputMode="decimal" autoComplete="off" placeholder="5.000" autoFocus={qual === 'outra'} required /></span></label></Formulario></section>}</>;
 }

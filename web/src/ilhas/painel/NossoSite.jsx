@@ -52,7 +52,7 @@ export default function NossoSite({ d, abrir, ir, agir, avisar }) {
     // O Salvar da prévia some quando não há mais nada a salvar: o foco passa para o botão ao lado.
     if (vemDaPrevia && !pede) document.querySelector('.da-previa button')?.focus({ preventScroll: true });
     anotar(oQueFalta(porSalvar[e.id] ?? {}, foi));
-    if (foi.visual) { setSalvos((n) => n + 1); if (!d.exemplo) { esquecerModelo(); setModelo(null); } }
+    if (foi.visual) { setSalvos((n) => n + 1); if (!d.exemplo && lerVisual(v.visual).visual === 'cor') { esquecerModelo(); setModelo(null); } }   // salvar um visual pronto não joga fora o modelo que montaram
     // Enquanto o envio ia, o casal pode ter trocado o visual, o plano ou o casamento, saído da tela ou aberto outra janela: esta só fala do que está na prévia agora, e não cobre nada.
     const cabe = pede && depois && mostrando === e.id && !document.querySelector('dialog[open]');
     const agora = cabe ? faltaParaOVisual(depois, lerVisual(juntarVisual(depois.evento.visual, porSalvar[e.id]?.visual)).visual) : null;
@@ -69,7 +69,7 @@ export default function NossoSite({ d, abrir, ir, agir, avisar }) {
       <header className="cabeca-da-tela"><h1>{e.publicado ? <>O convite está no ar<Pt /></> : <>Montem o convite de vocês<Pt /></>}</h1>
         <p>{e.publicado ? 'Cada família responde pelo link dela, que sai da lista de convidados.' : 'Escolham o visual, escrevam o que já souberem e ponham no ar. O que ficar em branco não aparece.'}</p>
         <div className="botoes">{e.publicado && <button className="botao" onClick={() => { abrirEm.filtro = 'Pendente'; ir('convidados'); }}>Mandar os convites</button>}<a className="quieto" href={d.exemplo ? exemplo : `/casamento?como=${e.id}`} target="_blank" rel="noreferrer">Ver o convite</a>{e.publicado && <Mais><button type="button" onClick={() => navigator.clipboard?.writeText(link).then(() => avisar('Link copiado. Este é para divulgar: não serve para responder presença.'), () => {})}>Copiar o link geral</button><a href={link} target="_blank" rel="noreferrer">Abrir o link geral</a></Mais>}</div></header>
-      {modelo && !e.visual && !rascunho.visual && <p className="faixa modelo-guardado"><span>O modelo que vocês montaram no site está guardado.</span> <button type="button" className="elo" onClick={() => { repor(mudancasDoModelo(modelo, e.visual)); setPasso('visual'); }}>Usar aqui</button> <button type="button" className="elo" onClick={() => { esquecerModelo(); setModelo(null); }}>Não quero</button></p>}
+      {modelo && lerVisual(v.visual).visual !== 'cor' && <p className="faixa modelo-guardado"><span>O modelo que vocês montaram no site está guardado.</span> <button type="button" className="elo" onClick={() => { repor(mudancasDoModelo(modelo, e.visual)); setPasso('visual'); }}>Usar aqui</button> <button type="button" className="elo" onClick={() => { esquecerModelo(); setModelo(null); }}>Não quero</button></p>}
       <div className="passos-do-convite" role="group" aria-label="O que montar">{passos.map(([id, nome]) => <button key={id} type="button" aria-pressed={passo === id} onClick={() => setPasso(id)}>{nome}</button>)}</div>
       <div className="montar-site">
         <div data-passo={passo} onInvalidCapture={(x) => { if (passo !== 'texto') { x.preventDefault(); setPasso('texto'); const campo = x.target; setTimeout(() => campo.reportValidity(), 60); } }}>

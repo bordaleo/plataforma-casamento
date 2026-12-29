@@ -54,7 +54,7 @@ export default function PodemosFechar({ base, outras = parcelasDoCartorio, noPai
   // No painel, a conta pode estar usando números que ainda não são os do casal. Quem fecha precisa saber.
   const outroRitmo = noPainel && d.meses > 0 && d.porMes !== base.porMes, outroGuardado = noPainel && d.guardado !== base.guardado;
   const como = r.furo ? 'nao' : r.apertado ? 'quase' : 'sim', Titulo = noPainel ? 'h2' : 'h3';
-  const metade = Math.round(d.total / 20000) * 10000, atalhos = [['Sem entrada', 0], ['Metade', metade], ['À vista', d.total]];
+  const metade = Math.round(d.total / 200) * 100, atalhos = [['Sem entrada', 0], ['Metade', metade], ['À vista', d.total]];
   return (
     <section className="fechar" id="podemos-fechar" data-no-painel={noPainel ? '' : undefined}>
       {!noPainel && <header><h2>Podemos fechar?</h2><p className="chamada">O dinheiro pode dar até a festa e faltar no mês em que o buffet cobra. Ponham aqui o que pediram, antes de assinar.</p></header>}

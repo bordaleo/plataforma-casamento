@@ -357,10 +357,13 @@ public static class RotasDeEvento
         });
 
         // As parcelas vêm sempre uma a uma (`lista`), cada uma com sua data, e com o que a janela estava vendo (`antes`).
-        g.MapPost("/orcamento/{id:guid}/contrato", async (Guid eventoId, Guid id, IFormCollection campos, AppDb db, Relogio relogio) =>
+        g.MapPost("/orcamento/{id:guid}/contrato", async (Guid eventoId, Guid id, IFormCollection campos, AcessoAoEvento acesso, AppDb db, Relogio relogio) =>
         {
             var pagina = $"/e/{eventoId}/orcamento/{id}";
             await using var t = await db.Database.BeginTransactionAsync();
+            // Quem fecha a partir de uma proposta manda também de quem ela é: escolher e registrar entram juntos, ou nenhum dos dois.
+            var daProposta = Guid.TryParse(campos["fornecedor"], out var deQuem);
+            if (daProposta && !await acesso.EsperarAVez()) return Results.NotFound();
             // Trava o item: um pagamento marcado ao mesmo tempo não pode ser apagado pela troca do contrato.
             await db.Database.ExecuteSqlAsync($"select 1 from \"Itens\" where \"Id\" = {id} for update");
             var i = await db.Itens.Include(x => x.Parcelas).FirstOrDefaultAsync(x => x.Id == id);
@@ -386,6 +389,12 @@ public static class RotasDeEvento
             // A outra pessoa mudou qualquer coisa deste pagamento enquanto esta janela estava aberta: nada se perde calado.
             // "ficou" é o retrato que cada envio deixaria: se um deles gravou e a resposta se perdeu, quem mudou foi esta mesma janela.
             if (campos["antes"].ToString() != RetratoDe(i) && !Visto.SemResposta(campos).Any(x => x["ficou"].ToString() is { Length: > 0 } ficou && ficou == RetratoDe(i))) return Voltar(pagina, "erro", "mudoupagamento");
+            if (daProposta)
+            {
+                if (await db.Fornecedores.FirstOrDefaultAsync(x => x.Id == deQuem && x.ItemId == id) is not { } dela) return Results.NotFound();
+                if (Visto.Mudou(campos, "preco", dela.Preco, -1m) || Visto.Mudou(campos, "porFora", dela.PorFora, -1m)) return Voltar(pagina, "erro", "propostamudou");
+                await RotasDosFornecedores.Escolher(db, dela, i);
+            }
             var pagasEm = i.Parcelas.Where(p => p.PagoEm is not null).ToDictionary(p => p.Id, p => p.PagoEm!.Value);
             db.RemoveRange(i.Parcelas);
             await db.SaveChangesAsync();
