@@ -54,6 +54,13 @@ public static class RotasDeEvento
 
     private const int MaximoDeCasamentos = 20;
 
+    private static void Preencher(Formulario f, ItemOrcamento i)
+    {
+        (i.Categoria, i.Descricao, i.Fornecedor, i.Contato, i.Previsto) = (f.Texto("categoria", 60), f.Texto("descricao", 120),
+            f.TextoOpcional("fornecedor", 120), f.TextoOpcional("contato", 120), f.Valor("previsto", aceitaZero: true));
+        LerUnidades(f, i);
+    }
+
     private static void LerUnidades(Formulario f, ItemOrcamento i)
     {
         var (unidades, porPessoa) = (f.InteiroOpcional("unidades", 1, 5000), f.ValorOpcional("porPessoa"));
@@ -110,7 +117,12 @@ public static class RotasDeEvento
             if (!entradas.Pode(usuarioId)) { entradas.Devolver(evento.Id.ToString()); return Voltar("/eventos", "erro", "muitasentradassuas"); }
             var gastou = await db.Eventos.Where(e => e.Id == evento.Id && e.CodigoConvite == codigo)
                 .ExecuteUpdateAsync(s => s.SetProperty(e => e.CodigoConvite, (string?)null));
-            if (gastou == 0) return Voltar("/eventos", "erro", "link");
+            if (gastou == 0)   // outra pessoa usou o link neste instante: quem não entrou não gasta a vez
+            {
+                entradas.Devolver(evento.Id.ToString());
+                entradas.Devolver(usuarioId);
+                return Voltar("/eventos", "erro", "link");
+            }
             db.Membros.Add(new() { EventoId = evento.Id, UsuarioId = usuarioId, Papel = Papel.Casal });
             await db.SaveChangesAsync();
             await t.CommitAsync();
@@ -329,12 +341,16 @@ public static class RotasDeEvento
             var i = await db.Itens.FirstOrDefaultAsync(x => x.Id == id);
             if (i is null) return Results.NotFound();
             var (f, gravado) = (new Formulario(campos), Visto.De(i));
-            (i.Categoria, i.Descricao, i.Fornecedor, i.Contato, i.Previsto) = (f.Texto("categoria", 60), f.Texto("descricao", 120),
-                f.TextoOpcional("fornecedor", 120), f.TextoOpcional("contato", 120), f.Valor("previsto", aceitaZero: true));
-            LerUnidades(f, i);
+            var minha = Visto.SemResposta(campos).Any(x =>
+            {
+                var como = new ItemOrcamento { Categoria = "", Descricao = "", Contratado = i.Contratado, PorPessoa = i.PorPessoa, Unidades = i.Unidades };
+                Preencher(new(x), como);
+                return Visto.De(como) == gravado;
+            });
+            Preencher(f, i);
             var pagina = $"/e/{eventoId}/orcamento/{id}";
             if (!f.Ok) return Voltar(pagina, "erro", f.Erro!);
-            if (Visto.Mudou(campos, gravado, Visto.De(i))) return Voltar(pagina, "erro", "mudouaqui");
+            if (!minha && Visto.Mudou(campos, gravado, Visto.De(i))) return Voltar(pagina, "erro", "mudouaqui");
             await db.SaveChangesAsync();
             await t.CommitAsync();
             return Voltar(pagina, "aviso", "salvo");
@@ -368,7 +384,8 @@ public static class RotasDeEvento
             if (i.Contratado == lista.Sum(p => p.Valor) && i.Forma == forma && i.AVista == aVista && (i.PorPessoa is null || pessoas is null || i.Unidades == pessoas)
                 && i.Parcelas.OrderBy(p => p.Numero).Select((p, n) => (p.Valor, p.Vencimento, p.PagoEm, p.PagoEm is not null && p.PorFora)).SequenceEqual(lista.Select((p, n) => (p.Valor, p.Vence, Quando(p, i.Parcelas.FirstOrDefault(x => x.Numero == n + 1)?.PagoEm), p.Pago && p.PorFora)))) return Voltar(pagina, "aviso", "salvo");
             // A outra pessoa mudou qualquer coisa deste pagamento enquanto esta janela estava aberta: nada se perde calado.
-            if (campos["antes"].ToString() != RetratoDe(i)) return Voltar(pagina, "erro", "mudoupagamento");
+            // "ficou" é o retrato que cada envio deixaria: se um deles gravou e a resposta se perdeu, quem mudou foi esta mesma janela.
+            if (campos["antes"].ToString() != RetratoDe(i) && !Visto.SemResposta(campos).Any(x => x["ficou"].ToString() is { Length: > 0 } ficou && ficou == RetratoDe(i))) return Voltar(pagina, "erro", "mudoupagamento");
             var pagasEm = i.Parcelas.Where(p => p.PagoEm is not null).ToDictionary(p => p.Id, p => p.PagoEm!.Value);
             db.RemoveRange(i.Parcelas);
             await db.SaveChangesAsync();
@@ -434,9 +451,10 @@ public static class RotasDeEvento
             return Results.LocalRedirect($"/e/{eventoId}/orcamento#i-{id}");
         });
 
-        g.MapPost("/orcamento/{id:guid}/excluir", async (Guid eventoId, Guid id, IFormCollection _, AppDb db) =>
+        g.MapPost("/orcamento/{id:guid}/excluir", async (Guid eventoId, Guid id, IFormCollection _, AcessoAoEvento acesso, AppDb db) =>
         {
             await using var t = await db.Database.BeginTransactionAsync();
+            if (!await acesso.EsperarAVez()) return Results.NotFound();   // os fornecedores do item saem junto, e alguém pode estar salvando um deles
             await db.Database.ExecuteSqlAsync($"select 1 from \"Itens\" where \"Id\" = {id} for update");
             var i = await db.Itens.Include(x => x.Parcelas).FirstOrDefaultAsync(x => x.Id == id);
             if (i is null) return Results.NotFound();

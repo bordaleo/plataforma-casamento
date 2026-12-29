@@ -38,7 +38,7 @@ function Plano({ d, s, item, nome, plano, agir }) {
     if (novo) await agir('/orcamento', { id, descricao: campos.descricao, categoria: 'Festa', previsto: emReais(c.total), minimo: 1 }, { manter: true, recado: '' });
     const ficou = retratoDe({ contratado: c.total, forma: p.forma, aVista: c.aVista, porPessoa: item?.porPessoa, contratadas: campos.pessoas ? Number(campos.pessoas) : item?.contratadas, parcelas: c.lista });
     const desfazer = item?.contratado == null ? undefined : () => agir(rota, { lista: paraEnviar(item.parcelas), antes: ficou, forma: item.forma ?? '', avista: item.aVista ? emReais(item.aVista) : '', ...(item.contratadas && { pessoas: item.contratadas }) }, { manter: true, recado: 'O pagamento voltou como estava.' });
-    await agir(rota, { lista: paraEnviar(c.lista), antes: p.retrato, forma: p.forma, avista: aVista, ...(campos.pessoas && { pessoas: campos.pessoas }) }, { recado: `${item?.nome ?? campos.descricao}: ${c.lista.length > 1 ? `${pagas} de ${c.lista.length} parcelas pagas` : pagas ? 'pago' : 'falta pagar'}. A conta já mudou.`, desfazer });
+    await agir(rota, { id: campos.id, ficou, lista: paraEnviar(c.lista), antes: p.retrato, forma: p.forma, avista: aVista, ...(campos.pessoas && { pessoas: campos.pessoas }) }, { recado: `${item?.nome ?? campos.descricao}: ${c.lista.length > 1 ? `${pagas} de ${c.lista.length} parcelas pagas` : pagas ? 'pago' : 'falta pagar'}. A conta já mudou.`, desfazer });
   };
 
   const falta = depois && avisoDaFalta(d.hoje, s, depois);

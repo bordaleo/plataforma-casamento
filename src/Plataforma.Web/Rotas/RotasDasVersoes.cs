@@ -34,7 +34,7 @@ public static class RotasDasVersoes
     private static (string Peca, int Cadeira)? Lugar(string? texto) => texto?.Split(':') is [var p, var c] && int.TryParse(c, System.Globalization.NumberStyles.None, null, out var n) ? (p, n) : null;
 
     /// <summary>As mesmas regras do salão que vale. Devolve o desenho arrumado, ou o código do primeiro erro.</summary>
-    private static (Desenho? Certo, string? Erro) Conferir(Desenho? d, HashSet<Guid> pessoas)
+    private static (Desenho? Certo, string? Erro) Conferir(Desenho? d, HashSet<Guid> pessoas, HashSet<string> nomesDeAntes)
     {
         if (d is not { Pecas: { Count: > 0 } pecas, Lugares: { } lugares }) return (null, "texto");
         if (pecas.Count > RotasDoSalao.MaximoDePecas) return (null, "muitos");
@@ -44,7 +44,8 @@ public static class RotasDasVersoes
             if (n is not { Id: { Length: > 0 and <= 40 } id, Tipo: { } tipo } || id.Contains(':') || !Enum.GetNames<TipoDePeca>().Contains(tipo)) return (null, "texto");
             var p = new Peca { Tipo = Enum.Parse<TipoDePeca>(tipo), Nome = (n.Nome ?? "").Replace("\0", "").Trim(), Lugares = n.Lugares, X = n.X, Y = n.Y, Giro = n.Giro };
             if (RotasDoSalao.Conferir(p) is { } erro) return (null, erro);
-            if (Pix.EstaNoTexto(p.Nome)) return (null, "nomecomchave");   // quando a versão passar a valer, o convidado lê
+            // Quando a versão passar a valer, o convidado lê. Um nome que já estava aqui antes desta regra não impede de mexer no resto.
+            if (!nomesDeAntes.Contains(p.Nome) && Pix.EstaNoTexto(p.Nome)) return (null, "nomecomchave");
             if (!cabem.TryAdd(id, p.Lugares)) return (null, "texto");
             certas.Add(new(id, tipo, p.Nome, p.Lugares, p.X, p.Y, p.Giro));
         }
@@ -123,7 +124,8 @@ public static class RotasDasVersoes
             if (campos.ContainsKey("desenho"))
             {
                 if (Antiga(campos, v)) return Erro(eventoId, "versao");
-                var (certo, erro) = Conferir(Ler(campos["desenho"].ToString()), [.. await db.Convidados.Select(p => p.Id).ToListAsync()]);
+                var (certo, erro) = Conferir(Ler(campos["desenho"].ToString()), [.. await db.Convidados.Select(p => p.Id).ToListAsync()],
+                    [.. Ler(v.Desenho)?.Pecas?.Select(p => p?.Nome).OfType<string>() ?? [], .. await db.Pecas.Select(p => p.Nome).ToListAsync()]);
                 if (certo is null) return Erro(eventoId, erro!);
                 // Gravado, um acento ocupa mais do que no envio: o que não daria para ler depois não entra.
                 if (Escrever(certo) is not { Length: <= MaximoDoDesenho } texto) return Erro(eventoId, "muitos");

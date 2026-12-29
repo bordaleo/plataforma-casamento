@@ -1,5 +1,6 @@
 using System.Security.Cryptography;
 using System.Text.Json;
+using Microsoft.Extensions.Primitives;
 using Plataforma.Web.Dominio;
 
 namespace Plataforma.Web.Rotas;
@@ -21,7 +22,23 @@ internal static class Visto
 
     internal static string De(Fornecedor f) => Carimbo(f.Tipo, f.Nome, f.Contato, f.Cnpj, Em(f.Preco), f.PorPessoa, Em(f.PorFora), f.ReuniaoDia, f.ReuniaoHora, f.Nota);
 
-    internal static string De(Presente p) => Carimbo(p.Nome, p.Descricao, Em(p.Valor), p.Partes, p.ValorLivre, p.Link, p.Foto, Em(p.LojaDe), Em(p.LojaAte), p.LojaVistoEm);
+    /// <summary>A foto tem carimbo próprio, depois do ponto: ela sobe em um envio separado do resto da ficha.</summary>
+    internal static string De(Presente p) => Carimbo(p.Nome, p.Descricao, Em(p.Valor), p.Partes, p.ValorLivre, p.Link, Em(p.LojaDe), Em(p.LojaAte), p.LojaVistoEm) + "." + Carimbo(p.Foto);
+
+    /// <summary>
+    /// Os envios desta mesma janela que ficaram sem resposta. A conexão pode ter caído depois de gravar: aí o que está no banco é da própria pessoa,
+    /// e não de outra. Quem compara confere se o gravado é igual ao que um deles deixaria.
+    /// </summary>
+    internal static List<IFormCollection> SemResposta(IFormCollection campos)
+    {
+        if (campos["semResposta"].ToString() is not { Length: > 0 and <= 500_000 } texto) return [];
+        try
+        {
+            return [.. (JsonSerializer.Deserialize<List<Dictionary<string, string?>?>>(texto) ?? []).OfType<Dictionary<string, string?>>().Take(5)
+                .Select(x => new FormCollection(x.ToDictionary(y => y.Key, y => new StringValues(y.Value))))];
+        }
+        catch (JsonException) { return []; }
+    }
 
     /// <summary>
     /// Verdade se a outra pessoa mudou isto com a janela aberta. O mesmo envio repetido depois de uma queda não conta, porque já está gravado.
@@ -32,9 +49,11 @@ internal static class Visto
 
     /// <summary>O mesmo para um campo só: "de_x" é o que a tela mostrava em "x".</summary>
     internal static bool Mudou(IFormCollection campos, string campo, string? gravado, string? novo) =>
-        campos.ContainsKey("de_" + campo) && Formulario.Limpo(campos, "de_" + campo) != (gravado ?? "") && (novo ?? "") != (gravado ?? "");
+        campos.ContainsKey("de_" + campo) && Formulario.Limpo(campos, "de_" + campo) != (gravado ?? "") && (novo ?? "") != (gravado ?? "")
+        && !SemResposta(campos).Any(x => x.ContainsKey(campo) && Formulario.Limpo(x, campo) == (gravado ?? ""));
 
     /// <summary>Em dinheiro, vazio e zero são a mesma coisa, e 5000 é igual a 5.000,00.</summary>
     internal static bool Mudou(IFormCollection campos, string campo, decimal? gravado, decimal? novo) =>
-        campos.ContainsKey("de_" + campo) && (new Formulario(campos).ValorOpcional("de_" + campo) ?? 0) != (gravado ?? 0) && (novo ?? 0) != (gravado ?? 0);
+        campos.ContainsKey("de_" + campo) && (new Formulario(campos).ValorOpcional("de_" + campo) ?? 0) != (gravado ?? 0) && (novo ?? 0) != (gravado ?? 0)
+        && !SemResposta(campos).Any(x => x.ContainsKey(campo) && new Formulario(x) is var f && (f.ValorOpcional(campo) ?? 0) == (gravado ?? 0) && f.Ok);
 }

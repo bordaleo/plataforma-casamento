@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { lerReais, reais } from '../../lib/contas.js';
 import { contratos, direitos, perguntas } from '../../lib/perguntas.js';
-import { efeito, falarCom, fotoDoItem, frasesDoEfeito, ondeProcurar, pedirIndicacao, pessoasNaConta, primeiraMensagem, quemFaz, quemProcurar, recadoDaEscolha, roteiro, semResposta, textoDasPerguntas, tipoDe, tipos, totalDe } from '../../lib/fornecedores.js';
+import { efeito, falarCom, fotoDoItem, frasesDoEfeito, mudouNaProposta, ondeProcurar, pedirIndicacao, pessoasNaConta, primeiraMensagem, quemFaz, quemProcurar, recadoDaEscolha, roteiro, semResposta, textoDasPerguntas, tipoDe, tipos, totalDe } from '../../lib/fornecedores.js';
 import { paraWhatsApp } from '../../lib/festa.js';
 import { dia, emReais } from '../../lib/frases.js';
 import { enviar } from '../../lib/api.js';
@@ -88,6 +88,7 @@ function Comparar({ d, l, abrir }) {
 /** Anotar ou corrigir um fornecedor. */
 export function FichaDoFornecedor({ d, f, itemId, agir, abrir }) {
   const [item, setItem] = useState(f?.itemId ?? itemId ?? ''), doItem = d.itens.find((i) => i.id === item), [tipo, setTipo] = useState(f?.tipo ?? (doItem ? tipoDe(doItem.nome) : 'outro')), [cnpj, setCnpj] = useState(f?.cnpj ?? ''), [porPessoa, setPorPessoa] = useState(f?.porPessoa ?? null), [empresa, setEmpresa] = useState(null), [erro, setErro] = useState('');
+  const [envio] = useState(() => crypto.randomUUID?.());   // o mesmo nos dois botões que salvam a ficha
   const [versao, setVersao] = useState(f?.versao);   // a ficha como estava quando a janela abriu
   const conferir = async () => {
     setErro(''); setEmpresa(null);
@@ -99,13 +100,13 @@ export function FichaDoFornecedor({ d, f, itemId, agir, abrir }) {
     const form = e.currentTarget.closest('dialog').querySelector('form[data-mexeu]');
     if (form) {
       if (!form.reportValidity()) return false;
-      try { const ficou = await agir(`/fornecedores/${f.id}`, { porPessoa: 'nao', ...Object.fromEntries(new FormData(form)), versao }, { manter: true, recado: 'O que vocês escreveram foi salvo.' }); setVersao(ficou?.fornecedores.find((x) => x.id === f.id)?.versao); form.removeAttribute('data-mexeu'); } catch (x) { setErro(x.message); return false; }
+      try { const ficou = await agir(`/fornecedores/${f.id}`, { porPessoa: 'nao', ...Object.fromEntries(new FormData(form)), id: envio, versao }, { manter: true, recado: 'O que vocês escreveram foi salvo.' }); setVersao(ficou?.fornecedores.find((x) => x.id === f.id)?.versao); form.removeAttribute('data-mexeu'); } catch (x) { setErro(x.message); return false; }
     }
     return true;
   };
   const seguir = (tipoDaJanela) => async (e) => { if (await salvarAntes(e)) abrir({ tipo: tipoDaJanela, id: f.id }); };
   return <>
-    <Formulario botao={f ? 'Salvar' : 'Guardar'} enviar={(c) => agir(f ? `/fornecedores/${f.id}` : '/fornecedores', { ...c, porPessoa: c.porPessoa ?? 'nao', versao })}>
+    <Formulario botao={f ? 'Salvar' : 'Guardar'} enviar={(c) => agir(f ? `/fornecedores/${f.id}` : '/fornecedores', { ...c, ...(f && { id: envio }), porPessoa: c.porPessoa ?? 'nao', versao })}>
       <label>Nome<input name="nome" maxLength="120" defaultValue={f?.nome} placeholder="Estúdio, pessoa ou empresa" data-foco="" required /></label>
       {f ? null : <label>Para quê<select name="item" value={item} onChange={(e) => { setItem(e.target.value); const i = d.itens.find((x) => x.id === e.target.value); if (i) setTipo(tipoDe(i.nome)); }}><option value="">Algo fora da festa</option>{d.itens.map((i) => <option key={i.id} value={i.id}>{i.nome}</option>)}</select></label>}
       {!f && !item && <label>O que é<input name="novoItem" maxLength="120" placeholder="Bolo, flores, banda" onChange={(e) => setTipo(tipoDe(e.target.value))} required /></label>}
@@ -152,13 +153,14 @@ function Pergunta({ q, n, id, salvar, tirar }) {
 }
 
 export function Reuniao({ d, f, agir, abrir, avisar }) {
+  const [envio] = useState(() => crypto.randomUUID?.());
   const [soPreco, setSoPreco] = useState(false), [minha, setMinha] = useState(''), [erro, setErro] = useState(''), item = itemDe(d, f), todas = roteiro(f), faltam = todas.filter((q) => !q.r).length, lista = soPreco ? todas.filter((q) => q.preco) : todas, texto = textoDasPerguntas(f, item?.nome ?? ''), aberta = useRef(true);
   useEffect(() => { aberta.current = true; return () => { aberta.current = false; }; }, []);
   const mandar = (l) => agir(`/fornecedores/${f.id}/respostas`, { respostas: JSON.stringify(l) }, { manter: true, recado: '' }).then(() => { setErro(''); return true; }, (x) => { if (aberta.current) setErro(x.message); else avisar('Uma resposta não foi salva. Ela está guardada neste aparelho: abram a reunião de novo.'); return false; });
   const porMinha = async () => { const p = minha.trim(); if (!p) return true; if (!await mandar([{ p, r: f.respostas.find((x) => x.p === p)?.r ?? '', minha: true }])) return false; setMinha(''); setSoPreco(false); return true; };
   const seguir = (tipo) => async (e) => {
     const janela = e.currentTarget.closest('dialog'), preco = janela.querySelector('.na-conversa form[data-mexeu]');
-    if (preco) try { await agir(`/fornecedores/${f.id}/proposta`, mudouNaProposta(f, Object.fromEntries(new FormData(preco))), { manter: true, recado: '' }); } catch (x) { return setErro(x.message); }
+    if (preco) try { await agir(`/fornecedores/${f.id}/proposta`, { id: envio, ...mudouNaProposta(f, Object.fromEntries(new FormData(preco))) }, { manter: true, recado: '' }); } catch (x) { return setErro(x.message); }
     if (!await porMinha()) return;
     janela.querySelectorAll('form[data-mexeu]').forEach((x) => x.removeAttribute('data-mexeu'));   // já foi tudo salvo: não há o que perguntar
     abrir({ tipo, id: f.id });
@@ -166,7 +168,7 @@ export function Reuniao({ d, f, agir, abrir, avisar }) {
   return <div className="reuniao">
     <p>{[item?.nome, f.reuniaoDia && `${dia(f.reuniaoDia)}${f.reuniaoHora ? `, às ${f.reuniaoHora}` : ''}`].filter(Boolean).join(', ')}. {faltam ? `${faltam === 1 ? 'Falta 1 resposta' : `Faltam ${faltam} respostas`}.` : 'Tudo respondido.'} O que vocês escrevem aqui se salva sozinho.</p>
     <div className="botoes"><Copiar texto={texto}>Copiar as perguntas</Copiar><a className="quieto" href={paraWhatsApp(texto)} target="_blank" rel="noreferrer">Mandar no WhatsApp</a>{!f.reuniaoDia && <button className="quieto" onClick={seguir('fornecedor')}>Marcar o dia</button>}</div>
-    <PorFora d={d} f={f} agir={agir} />
+    <PorFora d={d} f={f} agir={(...x) => agir(...x).then((r) => { setErro(''); return r; })} envio={envio} />
     <div className="filtros" role="group" aria-label="Mostrar"><button type="button" aria-pressed={!soPreco} onClick={() => setSoPreco(false)}>Todas</button><button type="button" aria-pressed={soPreco} onClick={() => setSoPreco(true)}>As que mexem no preço</button></div>
     {erro && <p className="erro" role="alert">{erro}</p>}
     <ol className="perguntas">{lista.map((q) => <Pergunta key={q.p} q={q} n={todas.indexOf(q) + 1} id={d.exemplo ? null : f.id} salvar={(x, r, antes) => mandar([{ p: x.p, r, minha: !!x.minha, antes }])} tirar={q.minha && !q.r ? () => mandar([{ p: q.p, r: '', antes: '' }]) : null} />)}</ol>
@@ -176,15 +178,10 @@ export function Reuniao({ d, f, agir, abrir, avisar }) {
   </div>;
 }
 
-/** Só o que mudou nesta tela, com o que ela mostrava: a outra pessoa pode ter corrigido a proposta com a reunião aberta. */
-const mudouNaProposta = (f, { preco, porFora }) => ({
-  ...((lerReais(preco) ?? null) !== f.preco && { preco, de_preco: f.preco != null ? emReais(f.preco) : '' }),
-  ...((porFora?.trim() ? lerReais(porFora) : 0) !== f.porFora && { porFora, de_porFora: emReais(f.porFora) }),
-});
 /** O preço e o que apareceu por fora, mexidos ali mesmo durante a conversa. */
-function PorFora({ d, f, agir }) {
+function PorFora({ d, f, agir, envio }) {
   const e = efeito(d, f);
-  return <section className="na-conversa no-vinho"><Formulario botao="Refazer a conta" enviar={({ preco, porFora }) => agir(`/fornecedores/${f.id}/proposta`, mudouNaProposta(f, { preco, porFora }), { manter: true, recado: f.situacao === 'Escolhido' && itemDe(d, f)?.contratado == null && ((lerReais(preco) ?? null) !== f.preco || (lerReais(porFora) ?? 0) !== f.porFora) ? 'Anotado. A festa já mudou.' : 'Proposta anotada.' })}>
+  return <section className="na-conversa no-vinho"><Formulario botao="Refazer a conta" enviar={({ preco, porFora }) => agir(`/fornecedores/${f.id}/proposta`, { id: envio, ...mudouNaProposta(f, { preco, porFora }) }, { manter: true, recado: f.situacao === 'Escolhido' && itemDe(d, f)?.contratado == null && ((lerReais(preco) ?? null) !== f.preco || (lerReais(porFora) ?? 0) !== f.porFora) ? 'Anotado. A festa já mudou.' : 'Proposta anotada.' })}>
     <div className="lado-a-lado"><label>A proposta{f.porPessoa && ', por pessoa'}<span className="com-cifra">R$<input key={f.preco} name="preco" inputMode="decimal" defaultValue={f.preco != null ? emReais(f.preco) : ''} /></span></label><label>Apareceu algo por fora?<span className="com-cifra">R$<input key={f.porFora} name="porFora" inputMode="decimal" defaultValue={f.porFora ? emReais(f.porFora) : ''} placeholder="0" /></span></label></div></Formulario>
     <div role="status">{e ? <><p className="grande">{reais(e.total)}</p>{frasesDoEfeito(e).map((x) => <p key={x}>{x}</p>)}</> : <p>Com a proposta, a conta diz na hora se cabe na festa de vocês.</p>}</div></section>;
 }

@@ -5,6 +5,7 @@ import { mostrarBoasVindas } from '../../lib/boas-vindas.js';
 import { lerCara, vestir } from '../../lib/cara.js';
 import { reais, situacao } from '../../lib/contas.js';
 import { contagem, daquiAMeses } from '../../lib/festa.js';
+import { foraDaJanela } from '../../lib/erros.js';
 import { levarConta } from '../../lib/levar.js';
 import { quandoVence } from '../../lib/pagamento.js';
 import { juntarVisual } from '../../lib/visuais.js';
@@ -135,7 +136,7 @@ export default function Painel() {
     return () => { document.removeEventListener('visibilitychange', voltou); removeEventListener('hashchange', voltou); removeEventListener('pageshow', guardada); };
   }, []);
   useEffect(() => { const f = () => { setTela(telaDaUrl()); scrollTo(0, 0); }; addEventListener('hashchange', f); return () => removeEventListener('hashchange', f); }, []);
-  useEffect(() => { if (!recado) return; const t = setTimeout(() => setRecado(null), recado.desfazer ? 9000 : 4500); return () => clearTimeout(t); }, [recado]);
+  useEffect(() => { if (!recado) return; const t = setTimeout(() => setRecado(null), recado.desfazer || recado.calma ? 9000 : 4500); return () => clearTimeout(t); }, [recado]);
 
   if (fora) return <main className="primeiro"><h1>Você não faz mais parte desta conta.</h1><p>Se foi engano, peça um link novo a quem ficou nela.</p><a className="botao" href="/">Ir para a página inicial</a></main>;
   if (falhou) return <main className="primeiro"><h1>Não deu para abrir.</h1><p>Pode ser a conexão. O que vocês guardaram continua salvo.</p><button className="botao" onClick={() => carregar()}>Tentar de novo</button></main>;
@@ -192,7 +193,7 @@ export default function Painel() {
         {prova && tela !== 'aparencia' && <p className="faixa de-prova">{enviandoCara ? 'Salvando.' : <>Assim fica o painel. Ainda não foi salvo. <span><a className="elo" href="#aparencia">Continuar e salvar</a> <button type="button" className="elo" onClick={() => provar('')}>Desistir</button></span></>}</p>}
         {!exemplo && doSite?.levada?.evento === d.evento.id && <FaltaTrazer trazer={trazer} deixar={() => { guardarConta(null); setDoSite(null); }} />}
         {grupo !== doAjuste && grupo.telas.length > 1 && <nav className="abas" aria-label={grupo.nome}>{grupo.telas.map(([id, nome]) => <a key={id} href={`#${id}`} aria-current={tela === id ? 'page' : dentroDe === id ? 'true' : undefined}><Icone nome={abas[id][0]} /><span><b>{nome}</b> <small>{abas[id][1](d, s)}</small></span></a>)}</nav>}
-        <Amparo key={`${d.evento.id} ${tela}`}><Tela d={d} s={s} cara={cara} prova={prova} provar={provar} enviando={enviandoCara} setEnviando={setEnviandoCara} abrir={setJanela} ir={(t) => { location.hash = t; }} agir={agir} fazer={(caminho, campos, opcoes) => agir(caminho, campos, opcoes).then(() => true, (x) => { setRecado({ texto: x.message }); return false; })} pagar={pagar} avisar={(texto) => setRecado({ texto })} /></Amparo>
+        <Amparo key={`${d.evento.id} ${tela}`}><Tela d={d} s={s} cara={cara} prova={prova} provar={provar} enviando={enviandoCara} setEnviando={setEnviandoCara} abrir={setJanela} ir={(t) => { location.hash = t; }} agir={agir} fazer={(caminho, campos, opcoes) => agir(caminho, campos, opcoes).then(() => true, (x) => { setRecado({ texto: foraDaJanela[x.codigo] ?? x.message, calma: x.codigo in foraDaJanela }); return false; })} pagar={pagar} avisar={(texto) => setRecado({ texto })} /></Amparo>
       </main>
       <p className="recado" role="status" data-visivel={recado ? '' : undefined}>{recado?.texto}{recado?.desfazer && <> <button type="button" className="elo" onClick={() => Promise.resolve(recado.desfazer()).catch((x) => setRecado({ texto: x.message }))}>Desfazer</button></>}</p>
       {ola === d.evento.id && !janela && <BoasVindas d={d} ir={(t) => { location.hash = t; }} fechar={() => setOla(null)} />}
