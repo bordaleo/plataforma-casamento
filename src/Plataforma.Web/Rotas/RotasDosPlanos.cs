@@ -19,23 +19,25 @@ public static class RotasDosPlanos
 
     public static object Resumo(Planos p) => new { p.Ligados, p.Teste, p.Precos };
 
-    /// <summary>A compra que espera pagamento, ou a última paga, se ainda dá para desistir. Nulo se não há nada para mostrar.</summary>
+    /// <summary>A compra que espera pagamento e a última paga, se ainda dá para desistir dela. As duas podem existir juntas: uma subida aberta não esconde o direito de desistir.</summary>
     public static async Task<object?> Compra(AppDb db, Planos planos, DateOnly hoje, DateTime agora)
     {
         if (!planos.Ligados || !planos.Teste) return null;
-        var c = await Aberta(db, agora) ?? (await UltimaPaga(db) is { } x && x.DesisteAte >= hoje ? x : null);
-        return c is null ? null : new { c.Id, De = c.De.ToString(), Para = c.Para.ToString(), Valor = Painel.Centavos(c.Valor), Paga = c.Situacao == SituacaoDaCompra.Paga, c.DesisteAte };
+        static object? Ver(Compra? c) => c is null ? null : new { c.Id, De = c.De.ToString(), Para = c.Para.ToString(), Valor = Painel.Centavos(c.Valor), c.DesisteAte };
+        return new { Esperando = Ver(await Aberta(db, agora)), Paga = Ver(await UltimaPaga(db) is { } x && x.DesisteAte >= hoje ? x : null) };
     }
 
     private static Task<Compra?> Aberta(AppDb db, DateTime agora) => db.Compras.FirstOrDefaultAsync(c => c.Situacao == SituacaoDaCompra.Esperando && c.CriadaEm > agora - Validade);
     private static Task<Compra?> UltimaPaga(AppDb db) => db.Compras.Where(c => c.Situacao == SituacaoDaCompra.Paga).OrderByDescending(c => c.PagaEm).FirstOrDefaultAsync();
 
+    /// <summary>Se o plano mudou depois que o preço foi mostrado, a diferença cobrada não seria mais a certa.</summary>
+    private static bool DaParaPagar(Compra c, Evento e, DateTime agora) => c.Situacao == SituacaoDaCompra.Esperando && c.CriadaEm > agora - Validade && c.De == e.Plano;
+
     /// <summary>O pagamento chegou. O mesmo aviso repetido não faz nada de novo. Falso se esta compra não pode mais ser paga.</summary>
     private static bool Aprovar(Compra c, Evento e, DateOnly hoje, DateTime agora)
     {
         if (c.Situacao == SituacaoDaCompra.Paga) return true;
-        // O plano mudou depois que o preço foi mostrado: a diferença cobrada não seria mais a certa.
-        if (c.Situacao != SituacaoDaCompra.Esperando || c.CriadaEm <= agora - Validade || c.De != e.Plano) return false;
+        if (!DaParaPagar(c, e, agora)) return false;
         (c.Situacao, c.PagaEm, c.DesisteAte, e.Plano) = (SituacaoDaCompra.Paga, agora, hoje.AddDays(7), c.Para);
         return true;
     }
@@ -96,7 +98,7 @@ public static class RotasDosPlanos
             var e = acesso.Evento!;
             if (await db.Compras.FirstOrDefaultAsync(c => c.Id == id) is not { } c) return Results.NotFound();
             // Recusado não encerra a compra: dá para tentar outro cartão.
-            if (resposta == "recusado") return Erro(eventoId, c.Situacao == SituacaoDaCompra.Esperando ? "pagamentorecusado" : "compramudou");
+            if (resposta == "recusado") return Erro(eventoId, DaParaPagar(c, e, tempo.GetUtcNow().UtcDateTime) ? "pagamentorecusado" : "compramudou");
             var jaEra = c.Situacao == SituacaoDaCompra.Paga;
             if (!Aprovar(c, e, relogio.Hoje, tempo.GetUtcNow().UtcDateTime)) return Erro(eventoId, "compramudou");
             await db.SaveChangesAsync();
@@ -126,7 +128,7 @@ public static class RotasDosPlanos
             var e = acesso.Evento!;
             if (await db.Compras.FirstOrDefaultAsync(c => c.Id == id) is not { } c) return Results.NotFound();
             if (c.Situacao == SituacaoDaCompra.Devolvida) return Salvo(eventoId);
-            if ((await UltimaPaga(db))?.Id != c.Id) return Erro(eventoId, "compramudou");
+            if ((await UltimaPaga(db))?.Id != c.Id || c.Para != e.Plano) return Erro(eventoId, "compramudou");
             if (c.DesisteAte < relogio.Hoje) return Erro(eventoId, "passoudoprazo");
             (c.Situacao, c.DevolvidaEm, e.Plano) = (SituacaoDaCompra.Devolvida, tempo.GetUtcNow().UtcDateTime, c.De);
             // Uma subida que esperava pagamento foi calculada sobre o plano que acabou de sair.

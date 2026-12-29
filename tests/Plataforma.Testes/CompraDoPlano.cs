@@ -33,7 +33,7 @@ public class CompraDoPlano(SiteComCompra site) : IClassFixture<SiteComCompra>
 {
     private static async Task<JsonElement> Ler(Navegador n, string e) => JsonDocument.Parse((await n.Ver("/api" + e)).Html).RootElement;
     private static async Task<string> Plano(Navegador n, string e) => (await Ler(n, e)).GetProperty("evento").GetProperty("plano").GetString()!;
-    private static async Task<JsonElement> Compra(Navegador n, string e) => (await Ler(n, e)).GetProperty("compra");
+    private static async Task<JsonElement> Compra(Navegador n, string e) { var c = (await Ler(n, e)).GetProperty("compra"); return c.GetProperty("esperando") is { ValueKind: JsonValueKind.Object } x ? x : c.GetProperty("paga"); }
     private static async Task<string> Id(Navegador n, string e) => (await Compra(n, e)).GetProperty("id").GetString()!;
     private static async Task<string> Pede(Navegador n, string caminho, Dictionary<string, string>? campos = null) => (await n.Enviar(caminho, campos ?? [])).Destino!.Split('?')[1];
     private static Task<string> Comprar(Navegador n, string e, string plano, int valor) => Pede(n, e + "/plano/comprar", new() { ["plano"] = plano, ["valor"] = valor.ToString() });
@@ -54,7 +54,8 @@ public class CompraDoPlano(SiteComCompra site) : IClassFixture<SiteComCompra>
         Assert.All(await Task.WhenAll(Enumerable.Range(0, 4).Select(_ => Comprar(n, e, "FestaCompleta", 2000))), r => Assert.Equal("aviso=salvo", r));
         Assert.Equal((1, 0), (await Quantas(e, SituacaoDaCompra.Esperando), await Quantas(e, SituacaoDaCompra.Cancelada)));
         var c = await Compra(n, e);
-        Assert.Equal((2000L, false, "Gratis"), (c.GetProperty("valor").GetInt64(), c.GetProperty("paga").GetBoolean(), await Plano(n, e)));
+        Assert.Equal((2000L, "Gratis"), (c.GetProperty("valor").GetInt64(), await Plano(n, e)));
+        Assert.Equal(JsonValueKind.Null, c.GetProperty("desisteAte").ValueKind);
 
         var id = c.GetProperty("id").GetString()!;
         Assert.Equal("erro=texto", await Ensaio(n, e, id, "talvez"));
@@ -90,6 +91,7 @@ public class CompraDoPlano(SiteComCompra site) : IClassFixture<SiteComCompra>
         // Desistir com uma subida esperando: a subida cai junto, porque o preço dela contava com o plano que saiu.
         await Comprar(n, e, "FestaCompleta", 950);
         var terceira = await Id(n, e);
+        Assert.Equal(primeira, (await Ler(n, e)).GetProperty("compra").GetProperty("paga").GetProperty("id").GetString());   // a subida aberta não esconde o direito de desistir
         Assert.Equal("aviso=salvo", await Fazer(n, e, primeira, "desistir"));
         Assert.Equal("erro=compramudou", await Ensaio(n, e, terceira));
         Assert.Equal("Gratis", await Plano(n, e));
@@ -119,6 +121,7 @@ public class CompraDoPlano(SiteComCompra site) : IClassFixture<SiteComCompra>
         site.Relogio.Avancar(TimeSpan.FromHours(25));
         Assert.Equal(JsonValueKind.Null, (await Compra(n, e)).ValueKind);
         Assert.Equal("erro=compramudou", await Ensaio(n, e, velha));
+        Assert.Equal("erro=compramudou", await Ensaio(n, e, velha, "recusado"));   // vencida: não adianta tentar de novo
         Assert.Equal("aviso=salvo", await Comprar(n, e, "Cerimonia", 1050));
         var id = await Id(n, e);
         Assert.NotEqual(velha, id);
