@@ -80,6 +80,12 @@ public class LimiteDeCodigosPorDia(TimeProvider tempo, IConfiguration config) : 
 /// <summary>Chutes por conta, e só por ela: errar em uma conta não pode travar o código certo de outra.</summary>
 public class LimiteDeTentativasDoCodigo(TimeProvider tempo) : LimitePorConta(tempo, 10, TimeSpan.FromHours(1));
 
+/// <summary>Mensagens da página de contato, pela rede de quem escreve.</summary>
+public class LimiteDeContato(TimeProvider tempo, IConfiguration config) : LimitePorConta(tempo, config.GetValue("Limites:ContatoPorHora", 5), TimeSpan.FromHours(1));
+
+/// <summary>Teto do dia para o contato do site todo: a cota de e-mails é a mesma dos códigos e avisos.</summary>
+public class LimiteDeContatoPorDia(TimeProvider tempo) : LimitePorConta(tempo, 40, TimeSpan.FromDays(1));
+
 /// <summary>De que rede veio o pedido. Em IPv6 uma casa tem bilhões de endereços, então conta o pedaço que é dela (/64).</summary>
 public static class Rede
 {

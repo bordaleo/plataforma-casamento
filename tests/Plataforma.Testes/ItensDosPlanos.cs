@@ -96,7 +96,7 @@ public class ItensDosPlanos(SiteComPlanos site) : IClassFixture<SiteComPlanos>
             await Parar();
             return Falha ? throw new HttpRequestException("fora do ar") : "https://exemplo.test/f.jpg";
         }
-        public async Task Apagar(Guid eventoId, Guid id, string grupo, CancellationToken ct = default) { await Parar(); Arquivos.TryRemove(IFotos.Nome(eventoId, id, grupo), out _); }
+        public async Task Apagar(Guid eventoId, Guid? id, string grupo, CancellationToken ct = default) { await Parar(); Arquivos.TryRemove(IFotos.Nome(eventoId, id, grupo), out _); }
     }
 
     [Fact]

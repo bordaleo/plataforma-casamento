@@ -3,7 +3,7 @@ using System.Threading.Channels;
 
 namespace Plataforma.Web.Servicos;
 
-public record Email(string Para, string Assunto, string Texto);
+public record Email(string Para, string Assunto, string Texto, string? ResponderA = null);
 
 public interface IEnviaEmail { Task Enviar(Email email, CancellationToken ct = default); }
 
@@ -62,7 +62,7 @@ public class EmailEmArquivo(IConfiguration config, IHostEnvironment ambiente, IL
         Directory.CreateDirectory(pasta);
         var arquivo = Path.Combine(pasta, $"{DateTime.UtcNow:yyyyMMdd-HHmmss-fff}-{Guid.NewGuid():N}.txt");
         // Escreve com outro nome e troca no fim: quem lê a pasta nunca pega um arquivo pela metade.
-        await File.WriteAllTextAsync(arquivo + ".parte", $"SIMULADO, não enviado\nPara: {email.Para}\nAssunto: {email.Assunto}\n\n{email.Texto}\n", ct);
+        await File.WriteAllTextAsync(arquivo + ".parte", $"SIMULADO, não enviado\nPara: {email.Para}\n{(email.ResponderA is { } r ? $"Responder a: {r}\n" : "")}Assunto: {email.Assunto}\n\n{email.Texto}\n", ct);
         File.Move(arquivo + ".parte", arquivo);
     }
 }
@@ -78,11 +78,12 @@ public class EmailBrevo(HttpClient http, IConfiguration config) : IEnviaEmail
         {
             Content = JsonContent.Create(new
             {
+                replyTo = email.ResponderA is { } r ? new { email = r } : null,
                 sender = new { email = config["Email:Remetente"], name = config["Marca:Nome"] },
                 to = new[] { new { email = email.Para } },
                 subject = email.Assunto,
                 textContent = email.Texto,
-            }),
+            }, options: new(System.Text.Json.JsonSerializerDefaults.Web) { DefaultIgnoreCondition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull }),
         };
         pedido.Headers.Add("api-key", config["Brevo:ApiKey"]);
         using var resposta = await http.SendAsync(pedido, ct);

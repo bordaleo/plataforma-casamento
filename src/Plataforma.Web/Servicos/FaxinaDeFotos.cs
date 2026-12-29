@@ -1,0 +1,63 @@
+using Microsoft.EntityFrameworkCore;
+using Plataforma.Web.Dados;
+using Plataforma.Web.Dominio;
+using Plataforma.Web.Rotas;
+
+namespace Plataforma.Web.Servicos;
+
+/// <summary>
+/// Apaga do serviço de fotos o que já saiu do site, e insiste até conseguir. A lista fica no banco: um serviço fora do ar ou um site
+/// reiniciado não deixa foto de ninguém para trás. Sem nada na lista, dorme e não acorda o banco.
+/// </summary>
+public class FaxinaDeFotos(IServiceScopeFactory escopos, TimeProvider tempo, ILogger<FaxinaDeFotos> registro) : BackgroundService
+{
+    /// <summary>Um envio que estava no meio pode chegar ao serviço depois da primeira limpeza: cada foto é apagada de novo depois deste tempo.</summary>
+    public static readonly TimeSpan Conferir = TimeSpan.FromMinutes(10), Insistir = TimeSpan.FromHours(1);
+    private readonly SemaphoreSlim aviso = new(0, 1);
+
+    public void Avisar() { try { aviso.Release(); } catch (SemaphoreFullException) { /* já foi avisada */ } }
+
+    protected override async Task ExecuteAsync(CancellationToken ct)
+    {
+        while (!ct.IsCancellationRequested)
+        {
+            TimeSpan? volta;
+            try { volta = await Passar(ct); }
+            catch (Exception x) when (!ct.IsCancellationRequested) { registro.LogError(x, "A faxina de fotos parou: {Motivo}", x.Message); volta = Insistir; }
+            catch (OperationCanceledException) { return; }
+            using var acordar = CancellationTokenSource.CreateLinkedTokenSource(ct);
+            try { await Task.WhenAny(aviso.WaitAsync(acordar.Token), Task.Delay(volta ?? Timeout.InfiniteTimeSpan, tempo, acordar.Token)); }
+            finally { await acordar.CancelAsync(); }
+        }
+    }
+
+    /// <summary>Uma passada na lista. Devolve quando voltar, ou nulo se não sobrou nada.</summary>
+    public async Task<TimeSpan?> Passar(CancellationToken ct = default)
+    {
+        await using var escopo = escopos.CreateAsyncScope();
+        var (db, fotos) = (escopo.ServiceProvider.GetRequiredService<AppDb>(), escopo.ServiceProvider.GetRequiredService<IFotos>());
+        TimeSpan? volta = null;
+        foreach (var f in await db.FotosPorApagar.AsNoTracking().OrderBy(x => x.Desde).ToListAsync(ct))
+        {
+            var idade = tempo.GetUtcNow().UtcDateTime - f.Desde;
+            if (f.Saiu && idade < Conferir) { Voltar(Conferir - idade); continue; }
+            var saiu = await RotasDoAlbum.UmaPorVez(f.EventoId, f.FotoId, async () =>
+                await EmUso(db, f, ct) ? (bool?)null : await fotos.TentarApagar(f.EventoId, f.FotoId, f.Grupo, registro));
+            if (saiu.Feito && (saiu.Valor is null || saiu.Valor is true && idade >= Conferir))
+            {
+                await db.FotosPorApagar.Where(x => x.Id == f.Id).ExecuteDeleteAsync(ct);
+                continue;
+            }
+            if (saiu is { Feito: true, Valor: true }) await db.FotosPorApagar.Where(x => x.Id == f.Id).ExecuteUpdateAsync(s => s.SetProperty(x => x.Saiu, true), ct);
+            Voltar(saiu is { Feito: true, Valor: true } ? Conferir - idade : saiu.Feito ? Insistir : Conferir);
+        }
+        void Voltar(TimeSpan falta) { if (volta is null || falta < volta) volta = falta; }
+        return volta is { } v && v < TimeSpan.FromSeconds(1) ? TimeSpan.FromSeconds(1) : volta;
+    }
+
+    /// <summary>A mesma foto pode ter voltado, por um envio repetido: aí ela é de alguém e fica.</summary>
+    private static Task<bool> EmUso(AppDb db, FotoPorApagar f, CancellationToken ct) =>
+        f.FotoId is null ? db.Eventos.AnyAsync(e => e.Id == f.EventoId, ct)
+        : f.Grupo == IFotos.Album ? db.Album.IgnoreQueryFilters().AnyAsync(x => x.EventoId == f.EventoId && x.Id == f.FotoId, ct)
+        : db.Presentes.IgnoreQueryFilters().AnyAsync(x => x.EventoId == f.EventoId && x.Id == f.FotoId, ct);
+}

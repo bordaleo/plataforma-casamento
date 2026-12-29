@@ -24,13 +24,22 @@ public static class RotasDoAlbum
 
     private static readonly System.Collections.Concurrent.ConcurrentDictionary<(Guid Evento, Guid Foto), bool> Mexendo = new();
 
+    /// <summary>Uma mudança por vez para cada foto, contando a faxina. `Feito` é falso se alguém já está mexendo nela.</summary>
+    internal static async Task<(bool Feito, T? Valor)> UmaPorVez<T>(Guid eventoId, Guid? id, Func<Task<T>> f)
+    {
+        var chave = (eventoId, id ?? Guid.Empty);
+        if (!Mexendo.TryAdd(chave, true)) return (false, default);
+        try { return (true, await f()); }
+        finally { Mexendo.TryRemove(chave, out _); }
+    }
+
     public static void MapAlbum(this WebApplication app)
     {
         var g = app.MapGroup("/e/{eventoId:guid}/album").RequireAuthorization().AddEndpointFilter<SomenteMembros>();
         static IResult Salvo(Guid eventoId) => Voltar($"/e/{eventoId}", "aviso", "salvo");
         static IResult Erro(Guid eventoId, string erro) => Voltar($"/e/{eventoId}", "erro", erro);
 
-        g.MapPost("", async (Guid eventoId, IFormCollection campos, AcessoAoEvento acesso, AppDb db, Planos planos, IFotos fotos, ILogger<IFotos> registro, CancellationToken ct) =>
+        g.MapPost("", async (Guid eventoId, IFormCollection campos, AcessoAoEvento acesso, AppDb db, Planos planos, IFotos fotos, FaxinaDeFotos faxina, TimeProvider tempo, ILogger<IFotos> registro, CancellationToken ct) =>
         {
             if (!planos.TemAlbum(acesso.Evento!)) return Erro(eventoId, "plano");
             var arquivo = campos.Files["foto"];
@@ -51,7 +60,7 @@ public static class RotasDoAlbum
                 if (await fotos.Tentar(eventoId, bytes, id, registro, CancellationToken.None, IFotos.Album) is not { } endereco)
                 {
                     // Sem resposta, a foto pode ter chegado lá mesmo assim.
-                    await fotos.TentarApagar(eventoId, id, IFotos.Album, registro);
+                    await Limpar();
                     return Erro(eventoId, "fotofora");
                 }
                 var sobra = "sumiu";
@@ -68,10 +77,19 @@ public static class RotasDoAlbum
                         }
                     }
                 // Não entrou no convite: o arquivo que já subiu não pode ficar ocupando espaço.
-                await fotos.TentarApagar(eventoId, id, IFotos.Album, registro);
+                await Limpar();
                 return sobra == "sumiu" ? Results.NotFound() : Erro(eventoId, sobra);
             }
             finally { Mexendo.TryRemove((eventoId, id), out _); }
+
+            async Task Limpar()
+            {
+                if (await fotos.TentarApagar(eventoId, id, IFotos.Album, registro)) return;
+                db.ChangeTracker.Clear();   // uma gravação que falhou não vai junto
+                db.Add(new FotoPorApagar { EventoId = eventoId, FotoId = id, Grupo = IFotos.Album, Desde = tempo.GetUtcNow().UtcDateTime });
+                await db.SaveChangesAsync(CancellationToken.None);
+                faxina.Avisar();
+            }
         }).WithMetadata(new RequestSizeLimitAttribute(Imagem.Maximo + 1024 * 1024));
 
         g.MapPost("/{id:guid}/mover", async (Guid eventoId, Guid id, IFormCollection campos, AcessoAoEvento acesso, AppDb db) =>
@@ -90,18 +108,22 @@ public static class RotasDoAlbum
         });
 
         // Tirar vale em qualquer plano: a foto é do casal.
-        g.MapPost("/{id:guid}/excluir", async (Guid eventoId, Guid id, IFormCollection campos, AppDb db, IFotos fotos, ILogger<IFotos> registro) =>
-        {
+        g.MapPost("/{id:guid}/excluir", async (Guid eventoId, Guid id, IFormCollection _, AppDb db, IFotos fotos, FaxinaDeFotos faxina, TimeProvider tempo, ILogger<IFotos> registro) =>
             // A mesma trava do envio: enquanto o arquivo é apagado, um envio repetido não grava outro no lugar.
-            if (!Mexendo.TryAdd((eventoId, id), true)) return Erro(eventoId, "fotoocupada");
-            try
+            (await UmaPorVez(eventoId, id, async () =>
             {
-                if (await db.Album.Where(f => f.Id == id).ExecuteDeleteAsync() == 0) return Results.NotFound();
-                await fotos.TentarApagar(eventoId, id, IFotos.Album, registro);
+                var falta = new FotoPorApagar { EventoId = eventoId, FotoId = id, Grupo = IFotos.Album, Desde = tempo.GetUtcNow().UtcDateTime };
+                await using (var t = await db.Database.BeginTransactionAsync())
+                {
+                    if (await db.Album.Where(f => f.Id == id).ExecuteDeleteAsync() == 0) return Results.NotFound();
+                    db.Add(falta);
+                    await db.SaveChangesAsync();
+                    await t.CommitAsync();
+                }
+                if (await fotos.TentarApagar(eventoId, id, IFotos.Album, registro)) { falta.Saiu = true; await db.SaveChangesAsync(); }   // some já; a faxina confere depois
+                faxina.Avisar();
                 return Salvo(eventoId);
-            }
-            finally { Mexendo.TryRemove((eventoId, id), out _); }
-        });
+            })).Valor ?? Erro(eventoId, "fotoocupada"));
 
         static async Task<IResult> Entregar(Guid id, HttpContext http, AppDb db, IFotos fotos, CancellationToken ct)
         {

@@ -516,6 +516,34 @@ namespace Plataforma.Web.Dados.Migracoes
                     b.ToTable("Album");
                 });
 
+            modelBuilder.Entity("Plataforma.Web.Dominio.FotoPorApagar", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("Desde")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("EventoId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("FotoId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Grupo")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<bool>("Saiu")
+                        .HasColumnType("boolean");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("FotosPorApagar");
+                });
+
             modelBuilder.Entity("Plataforma.Web.Dominio.ItemOrcamento", b =>
                 {
                     b.Property<Guid>("Id")

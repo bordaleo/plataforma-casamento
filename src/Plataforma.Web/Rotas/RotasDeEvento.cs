@@ -157,7 +157,8 @@ public static class RotasDeEvento
             if (Imagem.Tipo(bytes) is null) return Voltar($"/e/{eventoId}/ajustes", "erro", "foto");
             if (await fotos.Tentar(eventoId, bytes, null, registro, ct) is not { } foto) return Voltar($"/e/{eventoId}/ajustes", "erro", "fotofora");
             acesso.Evento!.Foto = foto;
-            await db.SaveChangesAsync(ct);
+            try { await db.SaveChangesAsync(CancellationToken.None); }
+            catch (DbUpdateConcurrencyException) { await fotos.TentarApagar(eventoId, null, IFotos.Presentes, registro); return Results.NotFound(); }   // o casamento foi apagado enquanto a foto subia
             return Voltar($"/e/{eventoId}/ajustes", "aviso", "salvo");
         }).WithMetadata(new RequestSizeLimitAttribute(Imagem.Maximo + 1024 * 1024));
 

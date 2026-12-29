@@ -10,7 +10,7 @@ public interface IFotos
     /// <returns>O endereço da foto, para usar na página.</returns>
     /// <remarks>O lugar leva sempre o evento: o id vem do navegador e poderia ser o de outro casal. O grupo separa o álbum dos presentes.</remarks>
     Task<string> Guardar(Guid eventoId, byte[] foto, Guid? id = null, CancellationToken ct = default, string grupo = Presentes);
-    Task Apagar(Guid eventoId, Guid id, string grupo, CancellationToken ct = default);
+    Task Apagar(Guid eventoId, Guid? id, string grupo, CancellationToken ct = default);
 
     const string Presentes = "presentes", Album = "album";
     static string Nome(Guid eventoId, Guid? id, string grupo) => id is { } i ? grupo == Presentes ? $"{eventoId:N}-{i:N}" : $"{eventoId:N}-{grupo}-{i:N}" : eventoId.ToString("N");
@@ -25,11 +25,11 @@ public static class GuardarFoto
         catch (Exception x) when (!ct.IsCancellationRequested) { registro.LogError(x, "Foto não guardada: {Motivo}", x.Message); return null; }
     }
 
-    /// <summary>A foto já saiu do convite: se o arquivo não puder ser apagado agora, isso não vira erro para o casal.</summary>
-    public static async Task TentarApagar(this IFotos fotos, Guid eventoId, Guid id, string grupo, ILogger registro)
+    /// <summary>A foto já saiu da tela: se o arquivo não puder ser apagado agora, isso não vira erro para o casal. Falso pede nova tentativa.</summary>
+    public static async Task<bool> TentarApagar(this IFotos fotos, Guid eventoId, Guid? id, string grupo, ILogger registro)
     {
-        try { await fotos.Apagar(eventoId, id, grupo); }
-        catch (Exception x) { registro.LogError(x, "Arquivo de foto não apagado: {Motivo}", x.Message); }
+        try { await fotos.Apagar(eventoId, id, grupo); return true; }
+        catch (Exception x) { registro.LogError(x, "Arquivo de foto não apagado: {Motivo}", x.Message); return false; }
     }
 }
 
@@ -64,9 +64,9 @@ public class FotosEmPasta(IConfiguration config, IHostEnvironment ambiente) : IF
     public async Task<byte[]?> Ler(Guid eventoId, Guid? id, CancellationToken ct, string grupo = IFotos.Presentes) =>
         File.Exists(Caminho(eventoId, id, grupo)) ? await File.ReadAllBytesAsync(Caminho(eventoId, id, grupo), ct) : null;
 
-    public Task Apagar(Guid eventoId, Guid id, string grupo, CancellationToken ct = default)
+    public Task Apagar(Guid eventoId, Guid? id, string grupo, CancellationToken ct = default)
     {
-        File.Delete(Caminho(eventoId, id, grupo));
+        if (File.Exists(Caminho(eventoId, id, grupo))) File.Delete(Caminho(eventoId, id, grupo));   // a pasta pode nem existir ainda
         return Task.CompletedTask;
     }
 }
@@ -83,7 +83,7 @@ public class FotosCloudinary(HttpClient http, IConfiguration config, TimeProvide
     }
 
     /// <summary>"invalidate" pede para as cópias espalhadas pela rede saírem também. Isso pode demorar: a tela não promete que some na hora.</summary>
-    public async Task Apagar(Guid eventoId, Guid id, string grupo, CancellationToken ct = default) =>
+    public async Task Apagar(Guid eventoId, Guid? id, string grupo, CancellationToken ct = default) =>
         (await Pedir("destroy", new() { ["public_id"] = $"{Pasta}/{IFotos.Nome(eventoId, id, grupo)}", ["invalidate"] = "true" }, null, ct)).Dispose();
 
     private async Task<JsonDocument> Pedir(string acao, Dictionary<string, string> pedido, byte[]? foto, CancellationToken ct)

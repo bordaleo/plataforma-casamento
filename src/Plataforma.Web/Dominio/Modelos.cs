@@ -83,6 +83,19 @@ public class Evento
     public string QuemTira() => QuemCriou() is null ? "quem está na conta desde o começo" : "quem criou a conta do casamento";
 }
 
+/// <summary>Um arquivo de foto que ainda precisa sair do serviço de fotos. Não é "do evento": o casamento pode nem existir mais.</summary>
+public class FotoPorApagar
+{
+    public Guid Id { get; set; } = Guid.CreateVersion7();
+    public Guid EventoId { get; set; }
+    /// <summary>Nula é a capa.</summary>
+    public Guid? FotoId { get; set; }
+    public required string Grupo { get; set; }
+    public DateTime Desde { get; set; }
+    /// <summary>Já foi apagada uma vez. Falta só conferir, mais tarde, se um envio atrasado não a trouxe de volta.</summary>
+    public bool Saiu { get; set; }
+}
+
 public class Membro
 {
     public Guid EventoId { get; set; }

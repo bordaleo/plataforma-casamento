@@ -27,6 +27,7 @@ public class AppDb(DbContextOptions<AppDb> opcoes) : IdentityUserContext<Usuario
     public DbSet<Presente> Presentes => Set<Presente>();
     public DbSet<Promessa> Promessas => Set<Promessa>();
     public DbSet<ContaPix> ContasPix => Set<ContaPix>();
+    public DbSet<FotoPorApagar> FotosPorApagar => Set<FotoPorApagar>();
     public DbSet<DataProtectionKey> DataProtectionKeys => Set<DataProtectionKey>();
 
     public void AbrirEvento(Guid id)
@@ -161,6 +162,7 @@ public class AppDb(DbContextOptions<AppDb> opcoes) : IdentityUserContext<Usuario
             DoEvento(e);
             e.Property(x => x.Endereco).HasMaxLength(300);
         });
+        m.Entity<FotoPorApagar>().Property(x => x.Grupo).HasMaxLength(20);
         m.Entity<Presente>(e =>
         {
             DoEvento(e);

@@ -116,14 +116,16 @@ public static partial class RotasDosPresentes
             return Salvo(eventoId);
         });
 
-        g.MapPost("/presentes/{id:guid}/excluir", async (Guid eventoId, Guid id, IFormCollection _, AppDb db) =>
+        g.MapPost("/presentes/{id:guid}/excluir", async (Guid eventoId, Guid id, IFormCollection _, AppDb db, FaxinaDeFotos faxina, TimeProvider tempo) =>
         {
             var p = await db.Presentes.FirstOrDefaultAsync(x => x.Id == id);
             if (p is null) return Results.NotFound();
             if (await db.Promessas.AnyAsync(x => x.PresenteId == id)) return Erro(eventoId, "promessa");
             db.Remove(p);
+            if (p.Foto is not null) db.Add(new FotoPorApagar { EventoId = eventoId, FotoId = id, Grupo = IFotos.Presentes, Desde = tempo.GetUtcNow().UtcDateTime });
             try { await db.SaveChangesAsync(); }
             catch (DbUpdateException) { return Erro(eventoId, "promessa"); }
+            faxina.Avisar();
             return Salvo(eventoId);
         });
 
@@ -139,7 +141,8 @@ public static partial class RotasDosPresentes
             if (Imagem.Tipo(bytes) is null) return Erro(eventoId, "foto");
             if (await fotos.Tentar(eventoId, bytes, id, registro, ct) is not { } foto) return Erro(eventoId, "fotofora");
             p.Foto = foto;
-            await db.SaveChangesAsync(ct);
+            try { await db.SaveChangesAsync(CancellationToken.None); }
+            catch (DbUpdateConcurrencyException) { await fotos.TentarApagar(eventoId, id, IFotos.Presentes, registro); return Results.NotFound(); }   // o presente saiu enquanto a foto subia
             return Salvo(eventoId);
         }).WithMetadata(new RequestSizeLimitAttribute(Imagem.Maximo + 1024 * 1024));
 
