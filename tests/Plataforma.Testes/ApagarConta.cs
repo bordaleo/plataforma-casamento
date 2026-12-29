@@ -311,7 +311,7 @@ public class ApagarConta(SiteComPlanos site) : IClassFixture<SiteComPlanos>
         var repetida = Carta(mensagem: "Linha 1\nLinha 2");
         repetida["id"] = Guid.NewGuid().ToString();
         // A mesma carta, tocada de novo, também ao mesmo tempo, sai uma vez só.
-        Assert.All(await Task.WhenAll(Enumerable.Range(0, 4).Select(_ => Pede(n, "/contato", repetida))), r => Assert.Equal("/contato?aviso=enviado", r));
+        Assert.All(await Task.WhenAll(Enumerable.Range(0, 4).Select(_ => Pede(n, "/contato", new(repetida)))), r => Assert.Equal("/contato?aviso=enviado", r));
         Assert.Single(servico.Saiu);
         for (var i = 0; i < 4; i++) Assert.Equal("/contato?aviso=enviado", await Pede(n, "/contato", Carta(mensagem: "Outra " + i)));
         Assert.Equal("/contato?erro=contatodemais", await Pede(n, "/contato", Carta()));

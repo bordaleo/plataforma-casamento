@@ -49,6 +49,7 @@ public class FaxinaDeFotos(IServiceScopeFactory escopos, TimeProvider tempo, ILo
     {
         await using var escopo = escopos.CreateAsyncScope();
         var (db, fotos) = (escopo.ServiceProvider.GetRequiredService<AppDb>(), escopo.ServiceProvider.GetRequiredService<IFotos>());
+        if (!fotos.Pronto) return null;   // pôr as chaves reinicia o site, e a lista continua daqui
         TimeSpan? volta = null;
         foreach (var f in await db.FotosPorApagar.AsNoTracking().OrderBy(x => x.Desde).ToListAsync(ct))
         {

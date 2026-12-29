@@ -4,7 +4,9 @@ using Microsoft.AspNetCore.Hosting;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Hosting.Internal;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+using Plataforma.Web.Dominio;
 using Plataforma.Web.Servicos;
 using static Plataforma.Testes.PainelNovo;
 
@@ -72,6 +74,13 @@ public class SemAsChaves(SiteSemChaves site) : IClassFixture<SiteSemChaves>
         using var corpo = new MultipartFormDataContent { { new StringContent(await n.Token()), "__RequestVerificationToken" }, { new ByteArrayContent([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 1]), "foto", "foto.png" } };
         Assert.Contains("erro=fotofora", Para(await n.Http.PostAsync($"/api{e}/foto", corpo)));
         await site.Espera("Foto não guardada: Falta Cloudinary__Nuvem");
+
+        // Sem as chaves nenhuma foto chegou ao serviço: a faxina guarda a lista e dorme, sem reclamar de hora em hora.
+        var evento = Guid.NewGuid();
+        await site.NoBanco(async db => { db.Add(new FotoPorApagar { EventoId = evento, Grupo = IFotos.Presentes, Desde = DateTime.UtcNow }); return await db.SaveChangesAsync(); });
+        Assert.Null(await site.Services.GetRequiredService<FaxinaDeFotos>().Passar());
+        Assert.Equal(1, await site.NoBanco(db => db.FotosPorApagar.CountAsync(f => f.EventoId == evento)));
+        Assert.DoesNotContain(site.Registro, x => x.Contains("não apagado"));
     }
 
     [Fact]

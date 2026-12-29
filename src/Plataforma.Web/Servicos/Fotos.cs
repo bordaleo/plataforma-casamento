@@ -12,6 +12,9 @@ public interface IFotos
     Task<string> Guardar(Guid eventoId, byte[] foto, Guid? id = null, CancellationToken ct = default, string grupo = Presentes);
     Task Apagar(Guid eventoId, Guid? id, string grupo, CancellationToken ct = default);
 
+    /// <summary>Falso enquanto faltam as chaves do serviço: nada foi para lá, e nada adianta pedir.</summary>
+    bool Pronto => true;
+
     const string Presentes = "presentes", Album = "album";
     static string Nome(Guid eventoId, Guid? id, string grupo) => id is { } i ? grupo == Presentes ? $"{eventoId:N}-{i:N}" : $"{eventoId:N}-{grupo}-{i:N}" : eventoId.ToString("N");
 }
@@ -75,6 +78,9 @@ public class FotosEmPasta(IConfiguration config, IHostEnvironment ambiente) : IF
 public class FotosCloudinary(HttpClient http, IConfiguration config, TimeProvider tempo) : IFotos
 {
     public const string Pasta = "casamento";   // separada de qualquer outro projeto
+    private static readonly string[] Chaves = ["Cloudinary:Nuvem", "Cloudinary:Chave", "Cloudinary:Segredo"];
+
+    public bool Pronto => Chaves.All(x => !string.IsNullOrWhiteSpace(config[x]));
 
     public async Task<string> Guardar(Guid eventoId, byte[] foto, Guid? id = null, CancellationToken ct = default, string grupo = IFotos.Presentes)
     {
@@ -88,7 +94,7 @@ public class FotosCloudinary(HttpClient http, IConfiguration config, TimeProvide
 
     private async Task<JsonDocument> Pedir(string acao, Dictionary<string, string> pedido, byte[]? foto, CancellationToken ct)
     {
-        foreach (var nome in new[] { "Cloudinary:Nuvem", "Cloudinary:Chave", "Cloudinary:Segredo" })
+        foreach (var nome in Chaves)
             if (string.IsNullOrWhiteSpace(config[nome])) throw new InvalidOperationException("Falta " + Configuracao.NoServidor(nome));
         var campos = new SortedDictionary<string, string>(pedido, StringComparer.Ordinal)
         {
