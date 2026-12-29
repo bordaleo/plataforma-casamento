@@ -47,6 +47,7 @@ public class ApagarConta(SiteComPlanos site) : IClassFixture<SiteComPlanos>
             db.AddRange(c, p, a);
             await db.SaveChangesAsync();
             db.AddRange(new Promessa { PresenteId = p.Id, ConviteId = c.Id, Partes = 1, Valor = 100, Mes = new(2027, 5, 1) }, new Fornecedor { Nome = "Som", Tipo = "musica", Preco = 100, ItemId = i.Id },
+                new Compra { De = Plano.Gratis, Para = Plano.FestaCompleta, Valor = 20, Situacao = SituacaoDaCompra.Cancelada, CriadaEm = DateTime.UtcNow },
                 new VersaoDoSalao { Nome = "Se chover", Desenho = "{\"pecas\":[],\"lugares\":{}}" });
             return await db.SaveChangesAsync();
         });

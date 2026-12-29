@@ -109,7 +109,7 @@ public static class Painel
             return c is null ? Results.NotFound() : Results.Json(c);
         }).RequireAuthorization();
 
-        app.MapGet("/api/e/{eventoId:guid}", async (HttpContext http, AcessoAoEvento acesso, AppDb db, Relogio relogio, Taxas taxas, PixDoCasal pix, Planos planos) =>
+        app.MapGet("/api/e/{eventoId:guid}", async (HttpContext http, AcessoAoEvento acesso, AppDb db, Relogio relogio, Taxas taxas, PixDoCasal pix, Planos planos, TimeProvider tempo) =>
         {
             http.Response.Headers.CacheControl = "no-store";
             var e = acesso.Evento!;
@@ -136,6 +136,7 @@ public static class Painel
                 Buffet = RotasDoBuffet.Aberto(e, planos, relogio.Hoje) ? e.CodigoDoBuffet : null,
                 Taxas = taxas.Atuais,
                 Planos = RotasDosPlanos.Resumo(planos),
+                Compra = await RotasDosPlanos.Compra(db, planos, relogio.Hoje, tempo.GetUtcNow().UtcDateTime),
                 Evento = new { e.Id, e.Nome, e.Data, Meta = Centavos(e.Meta), PorMes = Centavos(e.PorMes), e.OndeGuarda, Rende = e.Rende.ToString(), e.PorcentoDoCdi, e.ConferidoEm, e.Foto, e.Endereco, e.Publicado, Hora = e.Hora?.ToString("HH:mm"), e.Local, e.EnderecoDoLocal, e.Traje, e.Recado, e.ComoPresentear, Visual = planos.Visual(e), Cara = planos.Cara(e), Plano = planos.De(e).ToString(), Assinatura = planos.Assina(e), e.NomeDoSalao, Pix = Pix(vale), PixNovo = Pix(espera), JaTevePix = jaTevePix, e.ConfirmarAte, e.EscolherLugar, e.MostrarNomes, Convite = e.CodigoConvite, Pessoas = e.Membros.OrderBy(m => m.Usuario!.Nome).ThenBy(m => m.UsuarioId).Select(m => m.Usuario!.Nome),
                     Membros = e.Membros.OrderBy(m => m.EntrouEm).ThenBy(m => m.UsuarioId).Select(m => new { Id = m.UsuarioId, m.Usuario!.Nome, Criou = m == e.QuemCriou(), PodeTirar = e.PodeTirar(eu, m), Eu = m == eu }) },
                 Aportes = aportes.Select(a => new { a.Id, Tipo = a.Tipo.ToString(), a.Quem, Valor = Centavos(a.Valor), a.Data, a.Nota, Presente = dePresente.Contains(a.Id) }),

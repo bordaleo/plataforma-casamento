@@ -18,7 +18,7 @@ export const erros = {
   naopode: 'Só quem está na conta há mais tempo pode tirar outra pessoa.', semcriador: 'Não dá para saber quem de vocês criou esta conta. Por isso, um não pode tirar o outro.',
   jaavisou: 'Você avisou que já pagou. Se foi engano, abra o presente e desfaça o aviso antes de desistir. Se pagou, o casal vai conferir no banco.', fotoocupada: 'Esta foto ainda está sendo guardada ou apagada. Esperem um instante e tentem de novo.', fotofora: 'Não deu para guardar a foto agora. O resto continua salvo. Tentem mais tarde.',
   valor: 'Confiram o valor. Vale 1500 ou 1.500,50.', data: 'Confiram a data.', texto: 'Preencham os campos obrigatórios.',
-  plano: 'Isto é de um plano maior. Vejam em Ajustes, em “O plano de vocês”.', semcompra: 'A compra ainda não abriu.',
+  plano: 'Isto é de um plano maior. Vejam em Ajustes, em “O plano de vocês”.', compramudou: 'Esta compra mudou enquanto a tela estava aberta. Ela já aparece como ficou: confiram e tentem de novo.', precodoplano: 'O preço mudou agora há pouco. Nada foi cobrado. Confiram o valor novo antes de comprar.', pagamentorecusado: 'O pagamento não passou. Nada foi cobrado, e o plano continua o mesmo. Podem tentar de novo.', passoudoprazo: 'O prazo de 7 dias para desistir terminou.', semcompra: 'A compra ainda não abriu.',
   cara: 'Não deu para guardar estas cores. Escolham de novo e salvem.',
   visual: 'Não deu para guardar este visual. Escolham de novo e salvem.',
   futuro: 'Aqui só entra dinheiro que já chegou. Escolham uma data até hoje.', pago: 'Este contrato já tem parcela paga. Para apagar, desfaçam antes o pagamento.',

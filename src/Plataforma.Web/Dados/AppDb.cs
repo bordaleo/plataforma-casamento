@@ -27,6 +27,7 @@ public class AppDb(DbContextOptions<AppDb> opcoes) : IdentityUserContext<Usuario
     public DbSet<Presente> Presentes => Set<Presente>();
     public DbSet<Promessa> Promessas => Set<Promessa>();
     public DbSet<ContaPix> ContasPix => Set<ContaPix>();
+    public DbSet<Compra> Compras => Set<Compra>();
     public DbSet<FotoPorApagar> FotosPorApagar => Set<FotoPorApagar>();
     public DbSet<DataProtectionKey> DataProtectionKeys => Set<DataProtectionKey>();
 
@@ -47,6 +48,7 @@ public class AppDb(DbContextOptions<AppDb> opcoes) : IdentityUserContext<Usuario
         c.Properties<TipoAporte>().HaveConversion<string>().HaveMaxLength(20);
         c.Properties<Rende>().HaveConversion<string>().HaveMaxLength(20);
         c.Properties<Plano>().HaveConversion<string>().HaveMaxLength(20);
+        c.Properties<SituacaoDaCompra>().HaveConversion<string>().HaveMaxLength(20);
         c.Properties<Papel>().HaveConversion<string>().HaveMaxLength(20);
         c.Properties<Plataforma.Nucleo.TipoDeChave>().HaveConversion<string>().HaveMaxLength(20);
     }
@@ -161,6 +163,13 @@ public class AppDb(DbContextOptions<AppDb> opcoes) : IdentityUserContext<Usuario
         {
             DoEvento(e);
             e.Property(x => x.Endereco).HasMaxLength(300);
+        });
+        m.Entity<Compra>(e =>
+        {
+            DoEvento(e);
+            // Uma compra esperando por vez: dois toques, ou os dois do casal juntos, não viram duas cobranças.
+            e.HasIndex(x => x.EventoId, "IX_Compras_UmaEsperando").IsUnique().HasFilter("\"Situacao\" = 'Esperando'");
+            e.ToTable(t => t.HasCheckConstraint("CK_Compras_Valor", "\"Valor\" > 0"));
         });
         m.Entity<FotoPorApagar>().Property(x => x.Grupo).HasMaxLength(20);
         m.Entity<Presente>(e =>

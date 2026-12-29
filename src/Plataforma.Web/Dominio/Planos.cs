@@ -5,6 +5,26 @@ namespace Plataforma.Web.Dominio;
 /// <summary>Do menor para o maior: quem tem um plano tem tudo dos anteriores.</summary>
 public enum Plano { Gratis, Cerimonia, FestaCompleta }
 
+/// <summary>Só anda para a frente: Esperando vira Paga ou Cancelada, e Paga pode virar Devolvida.</summary>
+public enum SituacaoDaCompra { Esperando, Paga, Cancelada, Devolvida }
+
+/// <summary>Uma compra de plano. O valor é o que a tela mostrou: se o preço mudar depois, esta compra não muda.</summary>
+public class Compra : IDoEvento
+{
+    public Guid Id { get; set; } = Guid.CreateVersion7();
+    public Guid EventoId { get; set; }
+    /// <summary>O plano que o casal tinha: é para ele que volta quem desiste.</summary>
+    public Plano De { get; set; }
+    public Plano Para { get; set; }
+    public decimal Valor { get; set; }
+    public SituacaoDaCompra Situacao { get; set; }
+    public DateTime CriadaEm { get; set; }
+    public DateTime? PagaEm { get; set; }
+    /// <summary>Último dia para desistir e receber tudo de volta, no calendário de Brasília.</summary>
+    public DateOnly? DesisteAte { get; set; }
+    public DateTime? DevolvidaEm { get; set; }
+}
+
 /// <summary>
 /// O que é de cada plano, num lugar só. A tela tem a mesma lista em lib/planos.js.
 /// Nada é apagado por falta de plano: o que o casal guardou fica no banco, só não aparece, e volta se o plano mudar.
@@ -17,6 +37,13 @@ public class Planos(IConfiguration config, IHostEnvironment ambiente)
     public bool Teste { get; } = Sim(config["Planos:Teste"]) && ambiente.IsDevelopment();
     /// <summary>Os preços moram na configuração. Sem eles, a tela mostra os planos sem valor.</summary>
     public object Precos { get; } = new { Cerimonia = Centavos(config["Planos:PrecoCerimonia"]), FestaCompleta = Centavos(config["Planos:PrecoFestaCompleta"]) };
+
+    /// <summary>Quanto custa ir de um plano a outro, em centavos: quem já tem o do meio paga só a diferença. Nulo se não há o que comprar.</summary>
+    public long? QuantoPaga(Plano de, Plano para)
+    {
+        long? Preco(Plano p) => p switch { Plano.Gratis => 0, Plano.Cerimonia => Centavos(config["Planos:PrecoCerimonia"]), _ => Centavos(config["Planos:PrecoFestaCompleta"]) };
+        return para > de && Preco(para) - Preco(de) is > 0 and var falta ? falta : null;
+    }
 
     // Um valor mal escrito no servidor não pode derrubar o painel nem os convites: vale como vazio, e Configuracao.Pendencias avisa.
     public static bool Sim(string? texto) => bool.TryParse(texto?.Trim(), out var sim) && sim;

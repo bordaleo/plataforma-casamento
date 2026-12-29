@@ -148,6 +148,60 @@ namespace Plataforma.Web.Dados.Migracoes
                         });
                 });
 
+            modelBuilder.Entity("Plataforma.Web.Dominio.Compra", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("CriadaEm")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("De")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<DateOnly?>("DesisteAte")
+                        .HasColumnType("date");
+
+                    b.Property<DateTime?>("DevolvidaEm")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("EventoId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime?>("PagaEm")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Para")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<string>("Situacao")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<decimal>("Valor")
+                        .HasPrecision(14, 2)
+                        .HasColumnType("numeric(14,2)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("EventoId");
+
+                    b.HasIndex(new[] { "EventoId" }, "IX_Compras_UmaEsperando")
+                        .IsUnique()
+                        .HasFilter("\"Situacao\" = 'Esperando'");
+
+                    b.ToTable("Compras", t =>
+                        {
+                            t.HasCheckConstraint("CK_Compras_Valor", "\"Valor\" > 0");
+                        });
+                });
+
             modelBuilder.Entity("Plataforma.Web.Dominio.ContaPix", b =>
                 {
                     b.Property<Guid>("Id")
@@ -984,6 +1038,15 @@ namespace Plataforma.Web.Dados.Migracoes
                 });
 
             modelBuilder.Entity("Plataforma.Web.Dominio.Aporte", b =>
+                {
+                    b.HasOne("Plataforma.Web.Dominio.Evento", null)
+                        .WithMany()
+                        .HasForeignKey("EventoId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Plataforma.Web.Dominio.Compra", b =>
                 {
                     b.HasOne("Plataforma.Web.Dominio.Evento", null)
                         .WithMany()
